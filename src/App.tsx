@@ -3,6 +3,7 @@ import Canvas from "./components/Canvas";
 import PropertyPanel from "./components/PropertyPanel";
 import StorageManager from "./components/StorageManager";
 import LocalizationTab from "./components/LocalizationTab";
+import { useLocalizationStore } from "./store/localizationStore";
 import LocalizationTools from "./components/LocalizationTools";
 import { useEditorStore } from "./store/editorStore";
 import { globalAsyncOperationManager, type SystemStatus } from "./store/asyncOperationManager";
@@ -21,14 +22,31 @@ type MainTabType = "editor" | "localization";
 function App() {
   const [activeTab, setActiveTab] = useState<MainTabType>("editor");
   
+  // 탭 전환 함수 (동기화 로직 포함)
+  const handleTabChange = (newTab: MainTabType) => {
+    if (newTab === "localization") {
+      // 에디터 → 로컬라이징: 최신 문자열 수집 및 키 부여
+      const { syncFromEditor } = useLocalizationStore.getState();
+      syncFromEditor();
+    } else if (newTab === "editor" && activeTab === "localization") {
+      // 로컬라이징 → 에디터: 수정된 텍스트 내용 반영
+      // 텍스트 변경사항을 에디터에 반영하는 로직은 이미 LocalizationTab에서 처리됨
+    }
+    setActiveTab(newTab);
+  };
+  const [isTemplateNameModalOpen, setIsTemplateNameModalOpen] = useState(false);
+  const [templateNameInput, setTemplateNameInput] = useState("");
+  
   const {
     createTextNode,
     createChoiceNode,
+    createSceneNode,
+    createEventNode,
     templateData,
     currentTemplate,
     currentScene,
+    updateTemplateName,
     exportToJSON,
-    exportToCSV,
     importFromJSON,
     validateAllData,
     setSelectedNode,
@@ -38,6 +56,9 @@ function App() {
     arrangeSelectedNodeDescendants,
     canCreateNewNode,
   } = useEditorStore();
+  
+  // 템플릿 이름 구독
+  const templateName = useEditorStore((state) => ((state as unknown as { templateName?: string }).templateName) || state.currentTemplate);
 
   // 전역 토스트 상태
   const [toastState, setToastState] = useState<ToastState>({
@@ -76,6 +97,11 @@ function App() {
   React.useEffect(() => {
     const editorStore = useEditorStore.getState();
     editorStore.showToast = showToast;
+    // LocalizationStore에 최신 상태 접근 가능한 getter 전달
+    const locStore = useLocalizationStore.getState();
+    if (locStore && typeof locStore._setEditorStore === 'function') {
+      locStore._setEditorStore({ getState: useEditorStore.getState });
+    }
   }, []);
 
   // AsyncOperationManager와 상태 콜백 연결
@@ -125,6 +151,61 @@ function App() {
     }
   };
 
+  // 씬 노드 생성 핸들러
+  const handleCreateSceneNode = () => {
+    try {
+      if (!canCreateNewNode()) {
+        alert("노드 개수가 최대 100개 제한에 도달했습니다.");
+        return;
+      }
+
+      const sceneKey = `scene_${Date.now()}`;
+      const description = "새 씬";
+      const nodeKey = createSceneNode(sceneKey, description);
+      setSelectedNode(nodeKey);
+      showToast("씬 노드가 생성되었습니다.", "success");
+    } catch (error) {
+      alert(error instanceof Error ? error.message : "씬 노드 생성에 실패했습니다.");
+    }
+  };
+
+  // 이벤트 노드 생성 핸들러 (타입 구분 제거)
+  const handleCreateEventNode = () => {
+    try {
+      if (!canCreateNewNode()) {
+        alert("노드 개수가 최대 100개 제한에 도달했습니다.");
+        return;
+      }
+      const eventKey = `event_${Date.now()}`;
+      const nodeKey = createEventNode(eventKey, "onEnter"); // 내부 저장용 필드는 유지하되 의미적 타입은 사용 안 함
+      setSelectedNode(nodeKey);
+      showToast(`이벤트 노드가 생성되었습니다.`, "success");
+    } catch (error) {
+      alert(error instanceof Error ? error.message : "이벤트 노드 생성에 실패했습니다.");
+    }
+  };
+
+  // 템플릿 이름 편집 모달 핸들러들
+  const handleOpenTemplateNameModal = () => {
+    setTemplateNameInput(templateName);
+    setIsTemplateNameModalOpen(true);
+  };
+
+  const handleCloseTemplateNameModal = () => {
+    setIsTemplateNameModalOpen(false);
+    setTemplateNameInput("");
+  };
+
+  const handleSaveTemplateName = () => {
+    try {
+      updateTemplateName(templateNameInput);
+      showToast("템플릿 이름이 변경되었습니다.", "success");
+      handleCloseTemplateNameModal();
+    } catch (error) {
+      alert(error instanceof Error ? error.message : "템플릿 이름 변경에 실패했습니다.");
+    }
+  };
+
   // 새로운 레이아웃 시스템 핸들러들
   const handleNewLayoutAll = async () => {
     await arrangeAllNodes();
@@ -168,6 +249,7 @@ function App() {
     }
 
     try {
+      // JSON은 동기화 강제 아님(요구사항)
       const jsonContent = exportToJSON();
       const timestamp = new Date().toISOString().slice(0, 19).replace(/[:.]/g, "-");
       downloadFile(jsonContent, `dialogue-${timestamp}.json`, "application/json");
@@ -176,34 +258,7 @@ function App() {
     }
   };
 
-  const handleExportCSV = () => {
-    // 빈 프로젝트 체크
-    if (nodeCount === 0) {
-      alert("내보낼 노드가 없습니다. 먼저 노드를 추가해주세요.");
-      return;
-    }
-
-    // Export 시점 검증
-    const result = validateAllData();
-    if (!result.isValid) {
-      const errorMessages = result.errors.map((e) => `${e.nodeKey} - ${e.field}: ${e.message}`);
-      const errorText = errorMessages.slice(0, 5).join("\n");
-      const remainingCount = errorMessages.length > 5 ? `\n... 외 ${errorMessages.length - 5}개` : "";
-
-      alert(`데이터에 오류가 있어 내보낼 수 없습니다:\n\n${errorText}${remainingCount}`);
-      return;
-    }
-
-    try {
-      const { dialogue, localization } = exportToCSV();
-      const timestamp = new Date().toISOString().slice(0, 19).replace(/[:.]/g, "-");
-
-      downloadFile(dialogue, `dialogue-${timestamp}.csv`, "text/csv");
-      downloadFile(localization, `localization-${timestamp}.csv`, "text/csv");
-    } catch (error) {
-      alert(`CSV 내보내기 실패: ${error instanceof Error ? error.message : "알 수 없는 오류"}`);
-    }
-  };
+  // CSV 내보내기는 Localization 탭에서 제공
 
   // Import 핸들러
   const handleImportJSON = async () => {
@@ -241,7 +296,7 @@ function App() {
             {/* 탭 네비게이션 */}
             <nav className="flex space-x-8">
               <button
-                onClick={() => setActiveTab("editor")}
+                onClick={() => handleTabChange("editor")}
                 className={`py-2 px-1 border-b-2 font-medium text-sm ${
                   activeTab === "editor"
                     ? "border-blue-500 text-blue-600"
@@ -250,7 +305,7 @@ function App() {
                 에디터
               </button>
               <button
-                onClick={() => setActiveTab("localization")}
+                onClick={() => handleTabChange("localization")}
                 className={`py-2 px-1 border-b-2 font-medium text-sm ${
                   activeTab === "localization"
                     ? "border-blue-500 text-blue-600"
@@ -263,6 +318,17 @@ function App() {
 
           {/* 우측: 프로젝트 메뉴 + 버전 */}
           <div className="flex items-center space-x-4">
+            {/* 템플릿 이름 */}
+            <div className="flex items-center space-x-2">
+              <span className="text-sm text-gray-600">프로젝트 이름:</span>
+              <span className="text-sm font-medium text-gray-900">{templateName}</span>
+              <button
+                onClick={handleOpenTemplateNameModal}
+                className="px-2 py-1 text-xs bg-gray-50 text-gray-600 border border-gray-200 rounded hover:bg-gray-100 transition-colors">
+                [수정]
+              </button>
+            </div>
+            
             <div className="flex items-center space-x-2">
               <button
                 onClick={handleExportJSON}
@@ -291,6 +357,15 @@ function App() {
                 <h3 className="text-sm font-medium text-gray-900 mb-2">노드 추가</h3>
                 <div className="space-y-2">
                   <button
+                    onClick={handleCreateSceneNode}
+                    disabled={!canCreateNode}
+                    className={`w-full px-3 py-2 text-sm border rounded-md transition-colors ${
+                      canCreateNode ? "bg-orange-50 text-orange-700 border-orange-200 hover:bg-orange-100" : "bg-gray-100 text-gray-400 border-gray-200 cursor-not-allowed"
+                    }`}
+                    title={!canCreateNode ? `노드 개수 제한 (${nodeCount}/${maxNodes})` : "새 씬 노드 추가"}>
+                    + 씬 노드
+                  </button>
+                  <button
                     onClick={handleCreateTextNode}
                     disabled={!canCreateNode}
                     className={`w-full px-3 py-2 text-sm border rounded-md transition-colors ${
@@ -308,8 +383,19 @@ function App() {
                     title={!canCreateNode ? `노드 개수 제한 (${nodeCount}/${maxNodes})` : "새 선택지 노드 추가"}>
                     + 선택지 노드
                   </button>
+                  <button
+                    onClick={handleCreateEventNode}
+                    disabled={!canCreateNode}
+                    className={`w-full px-3 py-2 text-sm border rounded-md transition-colors ${
+                      canCreateNode ? "bg-gray-50 text-gray-700 border-gray-200 hover:bg-gray-100" : "bg-gray-100 text-gray-400 border-gray-200 cursor-not-allowed"
+                    }`}
+                    title={!canCreateNode ? `노드 개수 제한 (${nodeCount}/${maxNodes})` : "이벤트 노드 추가"}
+                  >
+                    + 이벤트 노드
+                  </button>
                 </div>
               </div>
+
 
               <div>
                 <h3 className="text-sm font-medium text-gray-900 mb-2">정렬</h3>
@@ -341,13 +427,7 @@ function App() {
                 </div>
               </div>
 
-              <div>
-                <h3 className="text-sm font-medium text-gray-900 mb-2">프로젝트</h3>
-                <div className="space-y-1">
-                  <p className="text-sm text-gray-600">템플릿: {currentTemplate}</p>
-                  <p className="text-sm text-gray-600">씬: {currentScene}</p>
-                </div>
-              </div>
+              {/* 프로젝트 템플릿/씬 표시 제거 (상단 바/씬 노드로 대체) */}
 
               {/* 저장 공간 관리 */}
               <div className="border-t border-gray-200 pt-4">
@@ -372,7 +452,7 @@ function App() {
                 </div>
 
                 {/* Property Panel */}
-                <PropertyPanel showToast={showToast} />
+                <PropertyPanel />
               </div>
             )}
 
@@ -465,6 +545,45 @@ function App() {
                 />
               </svg>
             </button>
+          </div>
+        </div>
+      )}
+
+      {/* 템플릿 이름 편집 모달 */}
+      {isTemplateNameModalOpen && (
+        <div className="fixed inset-0 bg-black/30 flex items-center justify-center z-50">
+          <div className="bg-white rounded-lg p-6 w-96 max-w-full">
+            <h3 className="text-lg font-semibold mb-4">프로젝트 이름 편집</h3>
+            
+            <div className="space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">프로젝트 이름</label>
+                <input
+                  type="text"
+                  value={templateNameInput}
+                  onChange={(e) => setTemplateNameInput(e.target.value)}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  placeholder="template_key"
+                  maxLength={48}
+                />
+                <p className="text-xs text-gray-500 mt-1">
+                  영어 소문자, 언더바(_), 숫자만 사용 가능 (최대 48자)
+                </p>
+              </div>
+            </div>
+
+            <div className="flex justify-end space-x-2 mt-6">
+              <button
+                onClick={handleCloseTemplateNameModal}
+                className="px-4 py-2 text-sm text-gray-600 border border-gray-300 rounded-md hover:bg-gray-50 transition-colors">
+                취소
+              </button>
+              <button
+                onClick={handleSaveTemplateName}
+                className="px-4 py-2 text-sm bg-blue-600 text-white rounded-md hover:bg-blue-700 transition-colors">
+                저장
+              </button>
+            </div>
           </div>
         </div>
       )}

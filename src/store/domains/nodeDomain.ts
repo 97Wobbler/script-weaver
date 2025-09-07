@@ -28,7 +28,7 @@ import { cleanupUnusedKeysAfterDeletion } from "../../utils/keyCleanup";
  * @description 20개 public 메서드 + 15개 private 헬퍼 메서드
  */
 export class NodeDomain implements Omit<INodeDomain, "lastDraggedNodeKey" | "lastDragActionTime" | "selectedNodeKeys"> {
-  constructor(private getState: () => any, private setState: (partial: any) => void, private coreServices: ICoreServices) {}
+  constructor(private getState: () => Record<string, unknown>, private setState: (partial: Record<string, unknown>) => void, private coreServices: ICoreServices) {}
 
   // ===== 선택 관리 (4개) =====
 
@@ -426,13 +426,21 @@ export class NodeDomain implements Omit<INodeDomain, "lastDraggedNodeKey" | "las
    */
   connectNodes(fromNodeKey: string, toNodeKey: string, choiceKey?: string): void {
     const state = this.getState();
-    const currentScene = state.templateData[state.currentTemplate]?.[state.currentScene];
+    const template = state.templateData[state.currentTemplate] || {};
+    // 전역 탐색: fromNode가 속한 씬 찾기
+    let hostScene: Record<string, EditorNodeWrapper> | null = null;
+    for (const sc of Object.values(template)) {
+      if (sc && fromNodeKey in sc) {
+        hostScene = sc as Record<string, EditorNodeWrapper>;
+        break;
+      }
+    }
 
-    if (!currentScene || !currentScene[fromNodeKey]) {
+    if (!hostScene) {
       return;
     }
 
-    const fromNode = currentScene[fromNodeKey];
+    const fromNode = hostScene[fromNodeKey];
 
     if (fromNode.dialogue.type === "text") {
       // 텍스트 노드의 경우 nextNodeKey 설정
@@ -479,7 +487,7 @@ export class NodeDomain implements Omit<INodeDomain, "lastDraggedNodeKey" | "las
       if (currentChoice) {
         const updatedChoice = {
           ...currentChoice,
-          nextNodeKey: undefined as any, // 타입 강제 캐스팅으로 임시 해결
+          nextNodeKey: undefined,
         };
         const updatedChoices = {
           ...dialogue.choices,
@@ -599,7 +607,6 @@ export class NodeDomain implements Omit<INodeDomain, "lastDraggedNodeKey" | "las
     if (targetType === "choice") {
       // TextNode → ChoiceNode 변환
       const textDialogue = currentDialogue as TextDialogue;
-      const localizationStore = useLocalizationStore.getState();
 
       // 공통 함수로 기본 선택지 생성
       const defaultChoices = this.coreServices.createDefaultChoices();
@@ -743,7 +750,7 @@ export class NodeDomain implements Omit<INodeDomain, "lastDraggedNodeKey" | "las
     const referencingNodes = this._findReferencingNodes(currentScene, nodeKey);
 
     // 참조 정리와 노드 삭제를 하나의 업데이트로 처리
-    let finalScene = { ...currentScene };
+    const finalScene = { ...currentScene };
 
     if (referencingNodes.length > 0) {
       const message = `다음 노드들이 삭제 대상을 참조하고 있습니다:\n${referencingNodes.join(", ")}\n\n참조를 제거하고 삭제를 진행합니다.`;
@@ -754,7 +761,6 @@ export class NodeDomain implements Omit<INodeDomain, "lastDraggedNodeKey" | "las
 
         // 타입 가드: node가 EditorNodeWrapper인지 확인
         const nodeWrapper = node as EditorNodeWrapper;
-        let nodeUpdated = false;
         const dialogue = nodeWrapper.dialogue;
 
         // 텍스트 노드의 nextNodeKey 정리
@@ -767,7 +773,6 @@ export class NodeDomain implements Omit<INodeDomain, "lastDraggedNodeKey" | "las
               nextNodeKey: undefined,
             },
           };
-          nodeUpdated = true;
         }
 
         // 선택지 노드의 choices 정리
@@ -780,7 +785,7 @@ export class NodeDomain implements Omit<INodeDomain, "lastDraggedNodeKey" | "las
             if (choice.nextNodeKey === nodeKey) {
               updatedChoices[choiceKey] = {
                 ...choice,
-                nextNodeKey: undefined as any,
+                nextNodeKey: undefined,
               };
               choicesUpdated = true;
             }
@@ -794,14 +799,14 @@ export class NodeDomain implements Omit<INodeDomain, "lastDraggedNodeKey" | "las
                 choices: updatedChoices,
               },
             };
-            nodeUpdated = true;
           }
         }
       }
     }
 
     // 실제 노드 삭제 수행 (참조 정리된 씬에서)
-    const { [nodeKey]: deletedNode, ...remainingNodes } = finalScene;
+    const { [nodeKey]: _deletedNode, ...remainingNodes } = finalScene;
+    void _deletedNode;
 
     // 한 번의 setState로 참조 정리와 노드 삭제를 동시에 처리
     this.setState({
@@ -888,6 +893,6 @@ export class NodeDomain implements Omit<INodeDomain, "lastDraggedNodeKey" | "las
 /**
  * NodeDomain 인스턴스를 생성합니다.
  */
-export const createNodeDomain = (getState: () => any, setState: (partial: any) => void, coreServices: ICoreServices): NodeDomain => {
+export const createNodeDomain = (getState: () => Record<string, unknown>, setState: (partial: Record<string, unknown>) => void, coreServices: ICoreServices): NodeDomain => {
   return new NodeDomain(getState, setState, coreServices);
 };

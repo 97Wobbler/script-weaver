@@ -12,11 +12,30 @@ export const DialogueActionSchema = z.object({
 // 기본 대화 스키마
 export const BaseDialogueSchema = z.object({
   type: z.enum(["text", "choice", "input"]),
-  speakerKey: z.string().optional(),
-  textKey: z.string().optional(),
+  // 실제 텍스트 필드
+  speakerText: z.string().optional(),
+  contentText: z.string().optional(),
+  // 키 참조 필드 (LocalizationStore 연동)
+  speakerKeyRef: z.string().optional(),
+  textKeyRef: z.string().optional(),
+  // 콜백 키
   onEnterCallbackKey: z.string().optional(),
   onExitCallbackKey: z.string().optional(),
+  // 스킵 가능 여부 및 onTrySkip 연결 정보
   isSkippable: z.boolean().optional(),
+  onTrySkipTarget: z
+    .object({
+      targetType: z.enum(["event", "dialogue"]),
+      targetKey: z.string(),
+    })
+    .optional(),
+  // onShow 이벤트 칩 (텍스트/선택지 공통)
+  onShow: z
+    .object({
+      chipId: z.string(),
+      eventKey: z.string(),
+    })
+    .optional(),
 });
 
 // 텍스트 노드 스키마
@@ -32,7 +51,9 @@ export const ChoiceDialogueSchema = BaseDialogueSchema.extend({
   choices: z
     .record(
       z.object({
-        textKey: z.string(),
+        // 선택지 실제 텍스트 및 키 참조 (둘 다 선택적, 최소 하나만 존재해도 허용)
+        choiceText: z.string().optional(),
+        textKeyRef: z.string().optional(),
         nextNodeKey: z.string(),
         onSelectedCallbackKey: z.string().optional(),
       })

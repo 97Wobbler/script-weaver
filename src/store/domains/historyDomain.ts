@@ -35,7 +35,7 @@ import { globalAsyncOperationManager } from "../asyncOperationManager";
  * 6. pushToHistoryWithTextEdit - 텍스트 편집 전용 히스토리 (3회 호출됨)
  */
 export class HistoryDomain {
-  constructor(private getState: () => any, private setState: (partial: any) => void, private coreServices: ICoreServices, private updateLocalizationStoreRef: () => void) {}
+  constructor(private getState: () => Record<string, unknown>, private setState: (partial: Record<string, unknown>) => void, private coreServices: ICoreServices, private updateLocalizationStoreRef: () => void) {}
 
   /**
    * 복합 액션 시작
@@ -187,6 +187,6 @@ export class HistoryDomain {
  * @param updateLocalizationStoreRef LocalizationStore 참조 업데이트 함수
  * @returns HistoryDomain 인스턴스
  */
-export function createHistoryDomain(getState: () => any, setState: (partial: any) => void, coreServices: ICoreServices, updateLocalizationStoreRef: () => void): HistoryDomain {
+export function createHistoryDomain(getState: () => Record<string, unknown>, setState: (partial: Record<string, unknown>) => void, coreServices: ICoreServices, updateLocalizationStoreRef: () => void): HistoryDomain {
   return new HistoryDomain(getState, setState, coreServices, updateLocalizationStoreRef);
 }

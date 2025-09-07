@@ -35,13 +35,13 @@ let clipboardData: ExtendedClipboardData = { nodes: [], connections: [] };
  */
 export class NodeOperationsDomain {
   constructor(
-    private getState: () => any,
-    private setState: (partial: any) => void,
+    private getState: () => Record<string, unknown>,
+    private setState: (partial: Record<string, unknown>) => void,
     private coreServices: ICoreServices,
     private updateLocalizationStoreRef: () => void,
-    private nodeDomain: any, // NODE CORE DOMAIN 의존성
-    private layoutDomain: any, // LAYOUT DOMAIN 의존성
-    private historyDomain: any // HISTORY DOMAIN 의존성
+    private nodeDomain: { [key: string]: unknown }, // NODE CORE DOMAIN 의존성
+    private layoutDomain: { [key: string]: unknown }, // LAYOUT DOMAIN 의존성
+    private historyDomain: { [key: string]: unknown } // HISTORY DOMAIN 의존성
   ) {}
 
   // === 노드 생성 (2개) ===
@@ -242,7 +242,7 @@ export class NodeOperationsDomain {
     const { newNodes, newNodeKeys, nodeIdMapping } = this._createPastedNodesWithMapping(startX, startY);
 
     // 4. 모든 노드를 한 번에 추가
-    this.setState((currentState: any) => {
+    this.setState((currentState: Record<string, unknown>) => {
       let updatedState = { ...currentState };
 
       newNodes.forEach((node) => {
@@ -461,7 +461,7 @@ export class NodeOperationsDomain {
 
     // 선택지 텍스트들도 새 키 생성
     if (newNode.dialogue.type === "choice" && newNode.dialogue.choices) {
-      Object.entries(newNode.dialogue.choices).forEach(([choiceKey, choice]) => {
+      Object.entries(newNode.dialogue.choices).forEach(([, choice]) => {
         if (choice.choiceText) {
           const result = localizationStore.generateChoiceKey(choice.choiceText);
           localizationStore.setText(result.key, choice.choiceText);
@@ -499,7 +499,7 @@ export class NodeOperationsDomain {
     const minY = Math.min(...originalPositions.map((pos) => pos.y));
 
     // 새 노드들을 준비 (상대적 위치 보존)
-    clipboardData.nodes.forEach((originalNode, index) => {
+    clipboardData.nodes.forEach((originalNode) => {
       const newNodeKey = this.coreServices.generateNodeKey();
 
       // 상대적 위치 계산: 원본의 상대 위치를 유지하면서 새 시작점으로 이동
@@ -614,10 +614,10 @@ export class NodeOperationsDomain {
   ): {
     isValid: boolean;
     fromNode: EditorNodeWrapper | null;
-    choice: any | null;
+    choice: { [key: string]: unknown } | null;
     currentScene: Scene | null;
   } {
-    const compoundActionId = this.historyDomain.startCompoundAction(`선택지에서 새 노드 생성: ${fromNodeKey} -> ${choiceKey}`);
+    this.historyDomain.startCompoundAction(`선택지에서 새 노드 생성: ${fromNodeKey} -> ${choiceKey}`);
 
     const validationResult = this.coreServices.validateNodeCountLimit({ endCompoundAction: true });
     if (!validationResult.isValid) {
@@ -683,11 +683,13 @@ export class NodeOperationsDomain {
     fromNode: EditorNodeWrapper,
     fromNodeKey: string,
     choiceKey: string,
-    choice: any,
+    choice: { [key: string]: unknown },
     newNodeKey: string,
     newNode: EditorNodeWrapper,
-    tempPosition: { x: number; y: number }
+    _tempPosition: { x: number; y: number }
   ): void {
+    // _tempPosition은 향후 위치 조정 기능을 위해 보관
+    void _tempPosition;
     // 새 노드 추가
     this.nodeDomain.addNode(newNode);
 
@@ -721,7 +723,7 @@ export class NodeOperationsDomain {
     fromNode: EditorNodeWrapper | null;
     currentScene: Scene | null;
   } {
-    const compoundActionId = this.historyDomain.startCompoundAction(`텍스트 노드에서 새 노드 생성: ${fromNodeKey}`);
+    this.historyDomain.startCompoundAction(`텍스트 노드에서 새 노드 생성: ${fromNodeKey}`);
 
     const validationResult = this.coreServices.validateNodeCountLimit({ endCompoundAction: true });
     if (!validationResult.isValid) {
@@ -778,8 +780,10 @@ export class NodeOperationsDomain {
     fromNodeKey: string,
     newNodeKey: string,
     newNode: EditorNodeWrapper,
-    tempPosition: { x: number; y: number }
+    _tempPosition: { x: number; y: number }
   ): void {
+    // _tempPosition은 향후 위치 조정 기능을 위해 보관
+    void _tempPosition;
     // 새 노드 추가
     this.nodeDomain.addNode(newNode);
 
@@ -862,9 +866,9 @@ export class NodeOperationsDomain {
     let restoredCount = 0;
 
     // 노드별로 연결을 그룹화하여 한 번에 업데이트
-    const nodeUpdates = new Map<string, any>();
+    const nodeUpdates = new Map<string, { choices?: Record<string, unknown>; nextNodeKey?: string }>();
 
-    clipboardData.connections.forEach((connection, index) => {
+    clipboardData.connections.forEach((connection) => {
       const newSourceKey = nodeIdMapping.get(connection.sourceNodeKey);
       const newTargetKey = nodeIdMapping.get(connection.targetNodeKey);
 
@@ -954,7 +958,7 @@ export class NodeOperationsDomain {
     // 선택지 텍스트들도 새 키 생성 (연결은 그대로 유지)
     if (newNode.dialogue.type === "choice" && newNode.dialogue.choices) {
       const choiceDialogue = newNode.dialogue as ChoiceDialogue;
-      Object.entries(choiceDialogue.choices).forEach(([choiceKey, choice]) => {
+      Object.entries(choiceDialogue.choices).forEach(([, choice]) => {
         if (choice.choiceText) {
           const result = localizationStore.generateChoiceKey(choice.choiceText);
           localizationStore.setText(result.key, choice.choiceText);
@@ -972,13 +976,13 @@ export class NodeOperationsDomain {
  * Node Operations Domain 팩토리 함수
  */
 export function createNodeOperationsDomain(
-  getState: () => any,
-  setState: (partial: any) => void,
+  getState: () => Record<string, unknown>,
+  setState: (partial: Record<string, unknown>) => void,
   coreServices: ICoreServices,
   updateLocalizationStoreRef: () => void,
-  nodeDomain: any,
-  layoutDomain: any,
-  historyDomain: any
+  nodeDomain: { [key: string]: unknown },
+  layoutDomain: { [key: string]: unknown },
+  historyDomain: { [key: string]: unknown }
 ): NodeOperationsDomain {
   return new NodeOperationsDomain(getState, setState, coreServices, updateLocalizationStoreRef, nodeDomain, layoutDomain, historyDomain);
 }

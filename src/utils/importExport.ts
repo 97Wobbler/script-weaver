@@ -37,6 +37,99 @@ export const exportToJSON = (templateData: TemplateDialogues, localizationData?:
   }
 };
 
+// 게임에서 사용할 최종 JSON 형식 생성
+export const exportToGameJSON = (templateData: TemplateDialogues, localizationData?: LocalizationData): string => {
+  try {
+    const gameData: Record<string, Record<string, Record<string, unknown>>> = {};
+
+    Object.entries(templateData).forEach(([templateKey, template]) => {
+      gameData[templateKey] = {};
+
+      Object.entries(template).forEach(([sceneKey, scene]) => {
+        gameData[templateKey][sceneKey] = {};
+
+        Object.entries(scene).forEach(([nodeKey, nodeWrapper]) => {
+          const dialogue = (nodeWrapper as { dialogue: unknown }).dialogue;
+          const dialogueData = dialogue as {
+            type: string;
+            speakerKeyRef?: string;
+            textKeyRef?: string;
+            characterImages?: { left?: { imageUrl?: string }; right?: { imageUrl?: string } };
+            nextNodeKey?: string;
+            choices?: Record<string, { textKeyRef?: string; nextNodeKey?: string }>;
+            isSkippable?: boolean;
+            onEnterCallback?: string;
+            onExitCallback?: string;
+          };
+
+          const nodeData: Record<string, unknown> = {
+            type: dialogueData.type,
+          };
+
+          // 화자 키 처리
+          if (dialogueData.speakerKeyRef && localizationData?.[dialogueData.speakerKeyRef]) {
+            nodeData.speakerKey = dialogueData.speakerKeyRef;
+          }
+
+          // 텍스트 키 처리
+          if (dialogueData.textKeyRef && localizationData?.[dialogueData.textKeyRef]) {
+            nodeData.textKey = dialogueData.textKeyRef;
+          }
+
+          // 캐릭터 이미지 처리
+          if (dialogueData.characterImages) {
+            nodeData.characterImages = dialogueData.characterImages;
+          }
+
+          // 다음 노드 키 처리
+          if (dialogueData.nextNodeKey) {
+            nodeData.nextNodeKey = dialogueData.nextNodeKey;
+          }
+
+          // 선택지 처리
+          if (dialogueData.type === "choice" && dialogueData.choices) {
+            const choices: Record<string, unknown> = {};
+            Object.entries(dialogueData.choices).forEach(([choiceKey, choice]) => {
+              const choiceData = choice as { textKeyRef?: string; nextNodeKey?: string };
+              const choiceObj: Record<string, unknown> = {};
+              
+              if (choiceData.textKeyRef && localizationData?.[choiceData.textKeyRef]) {
+                choiceObj.textKey = choiceData.textKeyRef;
+              }
+              
+              if (choiceData.nextNodeKey) {
+                choiceObj.nextNodeKey = choiceData.nextNodeKey;
+              }
+              
+              choices[choiceKey] = choiceObj;
+            });
+            nodeData.choices = choices;
+          }
+
+          // 기타 속성들
+          if (dialogueData.isSkippable !== undefined) {
+            nodeData.isSkippable = dialogueData.isSkippable;
+          }
+
+          if (dialogueData.onEnterCallback) {
+            nodeData.onEnterCallbackKey = dialogueData.onEnterCallback;
+          }
+
+          if (dialogueData.onExitCallback) {
+            nodeData.onExitCallbackKey = dialogueData.onExitCallback;
+          }
+
+          gameData[templateKey][sceneKey][nodeKey] = nodeData;
+        });
+      });
+    });
+
+    return JSON.stringify(gameData, null, 2);
+  } catch (error) {
+    throw new Error(`게임 JSON 내보내기 실패: ${error instanceof Error ? error.message : "알 수 없는 오류"}`);
+  }
+};
+
 // JSON Import 함수 - 새로운 형식과 레거시 형식 모두 지원
 export const importFromJSON = (
   jsonString: string
@@ -65,7 +158,7 @@ export const importFromJSON = (
         localizationData: {},
         needsMigration: true,
       };
-    } catch (strictError) {
+    } catch {
       const flexibleValidated = FlexibleTemplateDialoguesSchema.parse(parsed);
       return {
         templateData: flexibleValidated as unknown as TemplateDialogues,
@@ -87,6 +180,12 @@ export const exportToCSV = (templateData: TemplateDialogues, localizationData: L
   const dialogueRows: DialogueCSVRow[] = [];
   const localizationRows: LocalizationCSVRow[] = [];
 
+  // 역인덱스(텍스트 -> 키) 구성
+  const textToKey = new Map<string, string>();
+  Object.entries(localizationData).forEach(([key, text]) => {
+    if (text && !textToKey.has(text)) textToKey.set(text, key);
+  });
+
   // 모든 노드를 순회하여 CSV 행 생성
   Object.entries(templateData).forEach(([templateKey, scenes]) => {
     Object.entries(scenes).forEach(([sceneKey, scene]) => {
@@ -98,8 +197,8 @@ export const exportToCSV = (templateData: TemplateDialogues, localizationData: L
           templateKey,
           sceneKey,
           nodeKey,
-          textKey: dialogue.textKeyRef || "",
-          speakerKey: dialogue.speakerKeyRef || "",
+          textKey: (dialogue.contentText && textToKey.get(dialogue.contentText)) || "",
+          speakerKey: (dialogue.speakerText && textToKey.get(dialogue.speakerText)) || "",
           // 실제 텍스트 필드 추가
           speakerText: dialogue.speakerText || "",
           contentText: dialogue.contentText || "",
@@ -112,8 +211,8 @@ export const exportToCSV = (templateData: TemplateDialogues, localizationData: L
         // 선택지 정보 추가 (ChoiceDialogue인 경우)
         if (dialogue.type === "choice") {
           const choices = dialogue.choices || {};
-          const textKeys = Object.values(choices).map((choice) => choice.textKeyRef || "");
           const choiceTexts = Object.values(choices).map((choice) => choice.choiceText || "");
+          const textKeys = Object.values(choices).map((choice) => (choice.choiceText ? textToKey.get(choice.choiceText) || "" : ""));
           const nextKeys = Object.values(choices).map((choice) => choice.nextNodeKey);
 
           dialogueRow.choices_textKeys = textKeys.join(";");
@@ -158,7 +257,7 @@ export const exportToCSV = (templateData: TemplateDialogues, localizationData: L
 };
 
 // CSV 문자열 변환 헬퍼
-const convertToCSVString = <T extends Record<string, any>>(data: T[], headers: (keyof T)[]): string => {
+const convertToCSVString = <T extends Record<string, unknown>>(data: T[], headers: (keyof T)[]): string => {
   const headerRow = headers.join(",");
   const dataRows = data.map((row) =>
     headers
@@ -179,14 +278,17 @@ const convertToCSVString = <T extends Record<string, any>>(data: T[], headers: (
 
 // CSV Import 함수 (기본 구현)
 export const importFromCSV = (
-  dialogueCSV: string,
-  localizationCSV: string
+  _dialogueCSV: string,
+  _localizationCSV: string
 ): {
   templateData: TemplateDialogues;
   localizationData: LocalizationData;
 } => {
   // TODO: CSV 파싱 로직 구현
   // 현재는 기본 구조만 반환
+  // _dialogueCSV와 _localizationCSV는 향후 구현에서 사용될 예정
+  void _dialogueCSV;
+  void _localizationCSV;
   throw new Error("CSV 가져오기 기능은 아직 구현되지 않았습니다.");
 };
 
@@ -195,8 +297,8 @@ export const validateTemplateData = (templateData: TemplateDialogues): Validatio
   const errors: ValidationResult["errors"] = [];
   const warnings: ValidationResult["warnings"] = [];
 
-  Object.entries(templateData).forEach(([templateKey, scenes]) => {
-    Object.entries(scenes).forEach(([sceneKey, scene]) => {
+  Object.entries(templateData).forEach(([, scenes]) => {
+    Object.entries(scenes).forEach(([, scene]) => {
       Object.entries(scene).forEach(([nodeKey, nodeWrapper]) => {
         const { dialogue } = nodeWrapper;
 

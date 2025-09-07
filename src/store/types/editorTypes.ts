@@ -97,7 +97,7 @@ export interface ICoreServices {
    * **사용 빈도**: 공통 헬퍼 함수
    * **호출 도메인**: NODE OPERATIONS
    */
-  getNode(scene: Scene, nodeKey: string): any;
+  getNode(scene: Scene, nodeKey: string): EditorNodeWrapper | undefined;
 
   /**
    * 씬에 노드를 설정합니다 (불변성 유지).
@@ -110,7 +110,7 @@ export interface ICoreServices {
    * **사용 빈도**: 공통 헬퍼 함수
    * **호출 도메인**: NODE OPERATIONS
    */
-  setNode(scene: Scene, nodeKey: string, node: any): Scene;
+  setNode(scene: Scene, nodeKey: string, node: EditorNodeWrapper): Scene;
 
   /**
    * 기본 선택지 구조를 생성합니다.
@@ -964,8 +964,8 @@ export interface NodeRelationMaps {
  * 위치 초기화 데이터 타입
  */
 export interface PositionInitData {
-  currentScene: any;
-  allNodes: any[];
+  currentScene: Scene | undefined;
+  allNodes: EditorNodeWrapper[];
   lastNodePosition: NodePosition;
   constants: {
     DEFAULT_NODE_WIDTH: number;
@@ -1027,6 +1027,21 @@ export type Optional<T, K extends keyof T> = Omit<T, K> & Partial<Pick<T, K>>;
  */
 export interface IEditorStore extends EditorState, IProjectDomain, IHistoryDomain, INodeDomain, INodeOperationsDomain, ILayoutDomain {
   // EditorState에서 모든 상태를 상속받고, 도메인 인터페이스에서 메서드를 상속받음
+  
+  // ===== 씬 노드 관련 함수 =====
+  createSceneNode: (sceneKey: string, description: string) => string;
+  updateSceneNode: (nodeKey: string, sceneKey: string, description: string) => void;
+  deleteSceneNode: (nodeKey: string) => void;
+  connectSceneToDialogue: (sceneNodeKey: string, dialogueNodeKey: string) => void;
+  disconnectSceneFromDialogue: (sceneNodeKey: string) => void;
+  
+  // ===== 템플릿 이름 관련 함수 =====
+  updateTemplateName: (templateName: string) => void;
+  
+  // ===== 이벤트 노드 관련 함수 =====
+  createEventNode: (eventKey: string, eventType: "onEnter" | "onShow" | "onTrySkip" | "onExit") => string;
+  updateEventNode: (nodeKey: string, eventKey: string, eventType: "onEnter" | "onShow" | "onTrySkip" | "onExit") => void;
+  deleteEventNode: (nodeKey: string) => void;
 }
 
 /**
@@ -1096,7 +1111,7 @@ export type StateUpdater<T> = (state: T) => T | Partial<T>;
 /**
  * 스토어 액션 함수 타입
  */
-export type StoreAction<T = void> = (...args: any[]) => T;
+export type StoreAction<T = void> = (...args: unknown[]) => T;
 
 /**
  * 스토어 선택자 함수 타입
@@ -1141,14 +1156,14 @@ export interface StoreFactoryOptions {
 export interface ExecutionResult {
   success: boolean;
   message?: string;
-  data?: any;
+  data?: unknown;
   errors?: string[];
 }
 
 /**
  * 비동기 작업 결과 타입
  */
-export interface AsyncOperationResult<T = any> extends ExecutionResult {
+export interface AsyncOperationResult<T = unknown> extends ExecutionResult {
   data?: T;
   duration?: number;
 }

@@ -1,6 +1,6 @@
 import type { EditorState, TemplateDialogues, ValidationResult } from "../../types/dialogue";
 import type { IEditorStore, ICoreServices } from "../types/editorTypes";
-import { exportToJSON as exportToJSONUtil, exportToCSV as exportToCSVUtil, importFromJSON as importFromJSONUtil, validateTemplateData } from "../../utils/importExport";
+import { exportToGameJSON as exportToGameJSONUtil, exportToCSV as exportToCSVUtil, importFromJSON as importFromJSONUtil, validateTemplateData } from "../../utils/importExport";
 import { useLocalizationStore } from "../localizationStore";
 import { migrateTemplateData, needsMigration } from "../../utils/migration";
 
@@ -101,7 +101,7 @@ const ensureSceneExists = (templateData: TemplateDialogues, templateKey: string,
 /**
  * 씬에서 노드를 조회합니다.
  */
-const getNode = (scene: any, nodeKey: string) => {
+const getNode = (scene: Record<string, unknown>, nodeKey: string) => {
   return scene[nodeKey];
 };
 
@@ -198,7 +198,7 @@ export const createProjectDomain = (
       const state = get();
       const localizationStore = useLocalizationStore.getState();
       const localizationData = localizationStore.exportLocalizationData();
-      return exportToJSONUtil(state.templateData, localizationData);
+      return exportToGameJSONUtil(state.templateData, localizationData);
     },
 
     exportToCSV: () => {
@@ -209,40 +209,38 @@ export const createProjectDomain = (
     },
 
     importFromJSON: (jsonString: string) => {
-      try {
-        const importResult = importFromJSONUtil(jsonString);
+      const importResult = importFromJSONUtil(jsonString);
 
-        // EditorStore 업데이트 및 히스토리 초기화
-        set({
-          templateData: importResult.templateData,
-          currentTemplate: Object.keys(importResult.templateData)[0] || "default",
-          currentScene: "main",
-          selectedNodeKey: undefined,
-          selectedNodeKeys: new Set<string>(),
-          // 히스토리 초기화 - 새로운 프로젝트 시작점 설정
-          history: [
-            {
-              templateData: JSON.parse(JSON.stringify(importResult.templateData)),
-              localizationData: useLocalizationStore.getState().exportLocalizationData(),
-              timestamp: Date.now(),
-              action: "JSON 파일 Import",
-            },
-          ],
-          historyIndex: 0,
-          isUndoRedoInProgress: false,
-        });
+      // EditorStore 업데이트 및 히스토리 초기화
+      set({
+        templateData: importResult.templateData,
+        currentTemplate: Object.keys(importResult.templateData)[0] || "default",
+        currentScene: "main",
+        selectedNodeKey: undefined,
+        selectedNodeKeys: new Set<string>(),
+        // 히스토리 초기화 - 새로운 프로젝트 시작점 설정
+        history: [
+          {
+            templateData: JSON.parse(JSON.stringify(importResult.templateData)),
+            localizationData: useLocalizationStore.getState().exportLocalizationData(),
+            timestamp: Date.now(),
+            action: "JSON 파일 Import",
+          },
+        ],
+        historyIndex: 0,
+        isUndoRedoInProgress: false,
+      });
 
-        // LocalizationStore 업데이트
-        const localizationStore = useLocalizationStore.getState();
-        localizationStore.importLocalizationData(importResult.localizationData);
+      // LocalizationStore 업데이트
+      const localizationStore = useLocalizationStore.getState();
+      localizationStore.importLocalizationData(importResult.localizationData);
 
-        // 마이그레이션이 필요한 경우 실행
-        if (importResult.needsMigration) {
-          get().migrateToNewArchitecture();
-        }
-      } catch (error) {
-        throw error; // 에러를 호출자에게 전파
+      // 마이그레이션이 필요한 경우 실행
+      if (importResult.needsMigration) {
+        get().migrateToNewArchitecture();
       }
+
+      return importResult;
     },
 
     // 데이터 초기화/로드/마이그레이션

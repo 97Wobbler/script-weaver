@@ -25,7 +25,7 @@ import type { ICoreServices, ILayoutDomain, NodePosition, LayoutType, NodeRelati
  * @description 5개 public 메서드 + 20개 private 헬퍼 메서드
  */
 export class LayoutDomain implements Omit<ILayoutDomain, "lastNodePosition"> {
-  constructor(private getState: () => any, private setState: (partial: any) => void, private coreServices: ICoreServices) {}
+  constructor(private getState: () => Record<string, unknown>, private setState: (partial: Record<string, unknown>) => void, private coreServices: ICoreServices) {}
 
   // ===== 위치 계산 (2개) =====
 
@@ -122,8 +122,8 @@ export class LayoutDomain implements Omit<ILayoutDomain, "lastNodePosition"> {
 
     const affectedNodeKeys = Array.from(childNodeKeys);
 
-    // 현재 위치 스냅샷
-    const beforePositions = this._captureNodePositions(affectedNodeKeys);
+    // 현재 위치 스냅샷 (향후 롤백 기능을 위해 보관)
+    // const beforePositions = this._captureNodePositions(affectedNodeKeys);
 
     // 자식 레이아웃 시스템 실행
     await this._runChildLayoutSystem(nodeKey, currentScene, affectedNodeKeys);
@@ -140,28 +140,55 @@ export class LayoutDomain implements Omit<ILayoutDomain, "lastNodePosition"> {
     const state = this.getState();
     const currentScene = state.templateData[state.currentTemplate]?.[state.currentScene];
 
-    if (!currentScene || !currentScene[nodeKey]) {
+    // 1) 대화 노드인 경우: 기존 로직 유지
+    if (currentScene && currentScene[nodeKey]) {
+      // 후손 노드들 찾기
+      const descendantNodeKeys = this._findDescendantNodes(nodeKey, currentScene);
+
+      if (descendantNodeKeys.size === 0) {
+        return;
+      }
+
+      const affectedNodeKeys = Array.from(descendantNodeKeys);
+
+      // 현재 위치 스냅샷 (향후 롤백 기능을 위해 보관)
+      // const beforePositions = this._captureNodePositions(affectedNodeKeys);
+
+      // 후손 레이아웃 시스템 실행 (앵커: 선택 노드)
+      await this._runDescendantLayoutSystem(nodeKey, currentScene, affectedNodeKeys);
+
+      if (!internal) {
+        this.coreServices.pushToHistory(`후손 노드 정렬 (${nodeKey})`);
+      }
       return;
     }
 
-    // 후손 노드들 찾기
-    const descendantNodeKeys = this._findDescendantNodes(nodeKey, currentScene);
+    // 2) 씬/이벤트 노드인 경우: 연결된 시작/자식 대화 노드를 루트로 사용하여 후손 정렬
+    const sceneNodes = (state as { sceneNodes?: Record<string, unknown> }).sceneNodes || {};
+    const eventNodes = (state as { eventNodes?: Record<string, unknown> }).eventNodes || {};
 
-    if (descendantNodeKeys.size === 0) {
+    // 씬 노드: startNodeKey 기준으로 후손 수집
+    if (sceneNodes[nodeKey]) {
+      // 자식 타입(대화/이벤트)과 무관하게 씬 노드를 앵커로 후손 레이아웃 실행
+      await this.coreServices.runLayoutSystem(currentScene, nodeKey, "descendant");
+      if (!internal) {
+        this.coreServices.pushToHistory(`후손 노드 정렬 (씬: ${nodeKey})`);
+      }
       return;
     }
 
-    const affectedNodeKeys = Array.from(descendantNodeKeys);
-
-    // 현재 위치 스냅샷
-    const beforePositions = this._captureNodePositions(affectedNodeKeys);
-
-    // 후손 레이아웃 시스템 실행
-    await this._runDescendantLayoutSystem(nodeKey, currentScene, affectedNodeKeys);
-
-    if (!internal) {
-      this.coreServices.pushToHistory(`후손 노드 정렬 (${nodeKey})`);
+    // 이벤트 노드: childNodeKey 기준으로 후손 수집
+    if (eventNodes[nodeKey]) {
+      // 자식 타입에 상관없이 이벤트 노드를 앵커로 후손 레이아웃 실행
+      await this.coreServices.runLayoutSystem(currentScene, nodeKey, "descendant");
+      if (!internal) {
+        this.coreServices.pushToHistory(`후손 노드 정렬 (이벤트: ${nodeKey})`);
+      }
+      return;
     }
+
+    // 해당 없음
+    return;
   }
 
   // ===== Private 헬퍼 메서드들 (20개) =====
@@ -259,9 +286,7 @@ export class LayoutDomain implements Omit<ILayoutDomain, "lastNodePosition"> {
   /**
    * 폴백 위치를 반환합니다.
    */
-  private _getFallbackPosition(initData: PositionInitData): NodePosition {
-    const { constants } = initData;
-
+  private _getFallbackPosition(): NodePosition {
     return {
       x: Math.random() * 500 + 100,
       y: Math.random() * 400 + 100,
@@ -280,7 +305,6 @@ export class LayoutDomain implements Omit<ILayoutDomain, "lastNodePosition"> {
     }
 
     const node = currentScene[nodeKey];
-    const contentLength = node.dialogue.contentText?.length || 0;
 
     return this._getEstimatedNodeDimensions(node.dialogue.contentText || "");
   }
@@ -319,7 +343,7 @@ export class LayoutDomain implements Omit<ILayoutDomain, "lastNodePosition"> {
    * 선택지 노드의 자식 위치를 계산합니다.
    */
   private _calculateChoiceNodeChildPosition(parentNode: EditorNodeWrapper, parentDimensions: NodeDimensions, choiceKey: string): NodePosition {
-    const dialogue = parentNode.dialogue as any;
+    const dialogue = parentNode.dialogue;
     const choices = Object.keys(dialogue.choices || {});
     const choiceIndex = choices.indexOf(choiceKey);
 
@@ -353,12 +377,10 @@ export class LayoutDomain implements Omit<ILayoutDomain, "lastNodePosition"> {
           parentMap.get(dialogue.nextNodeKey)!.push(nodeKey);
         }
       } else if (dialogue.type === "choice") {
-        const choiceDialogue = dialogue as any;
-        for (const choice of Object.values(choiceDialogue.choices || {})) {
-          const choiceObj = choice as any;
-          if (choiceObj.nextNodeKey && allNodeKeys.includes(choiceObj.nextNodeKey)) {
-            childrenMap.get(nodeKey)!.push(choiceObj.nextNodeKey);
-            parentMap.get(choiceObj.nextNodeKey)!.push(nodeKey);
+        for (const choice of Object.values(dialogue.choices || {})) {
+          if (choice.nextNodeKey && allNodeKeys.includes(choice.nextNodeKey)) {
+            childrenMap.get(nodeKey)!.push(choice.nextNodeKey);
+            parentMap.get(choice.nextNodeKey)!.push(nodeKey);
           }
         }
       }
@@ -455,6 +477,13 @@ export class LayoutDomain implements Omit<ILayoutDomain, "lastNodePosition"> {
   }
 
   /**
+   * 씬/이벤트 노드를 연결된 대화 노드의 좌측으로 정렬합니다.
+   * - 씬 노드: startNodeKey가 가리키는 대화 노드 좌측 고정
+   * - 이벤트 노드: childNodeKey가 가리키는 대화 노드 좌측 고정
+   */
+  // (제거) 후처리 정렬 로직은 레이아웃 입력 통합으로 불필요해져서 삭제
+
+  /**
    * 노드 위치 스냅샷을 캡처합니다.
    */
   private _captureNodePositions(nodeKeys: string[]): PositionMap {
@@ -496,12 +525,10 @@ export class LayoutDomain implements Omit<ILayoutDomain, "lastNodePosition"> {
           findRelated(dialogue.nextNodeKey, depth + 1);
         }
       } else if (dialogue.type === "choice") {
-        const choiceDialogue = dialogue as any;
-        for (const choice of Object.values(choiceDialogue.choices || {})) {
-          const choiceObj = choice as any;
-          if (choiceObj.nextNodeKey && currentScene[choiceObj.nextNodeKey]) {
-            related.add(choiceObj.nextNodeKey);
-            findRelated(choiceObj.nextNodeKey, depth + 1);
+        for (const choice of Object.values(dialogue.choices || {})) {
+          if (choice.nextNodeKey && currentScene[choice.nextNodeKey]) {
+            related.add(choice.nextNodeKey);
+            findRelated(choice.nextNodeKey, depth + 1);
           }
         }
       }
@@ -551,6 +578,6 @@ export class LayoutDomain implements Omit<ILayoutDomain, "lastNodePosition"> {
 /**
  * LayoutDomain 인스턴스를 생성합니다.
  */
-export const createLayoutDomain = (getState: () => any, setState: (partial: any) => void, coreServices: ICoreServices): LayoutDomain => {
+export const createLayoutDomain = (getState: () => Record<string, unknown>, setState: (partial: Record<string, unknown>) => void, coreServices: ICoreServices): LayoutDomain => {
   return new LayoutDomain(getState, setState, coreServices);
 };

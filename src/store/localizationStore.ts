@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import type { TemplateDialogues, EditorNodeWrapper } from "../types/dialogue";
+import { runLocalizationSync } from "./services/localizationSync";
 
 // 로컬라이제이션 데이터 타입
 export interface LocalizationData {
@@ -19,6 +20,14 @@ export interface KeyUpdateOption {
   updateAll: boolean; // true: 모든 텍스트 함께 변경, false: 새 키로 분리
 }
 
+type EditorStateView = {
+  templateData: TemplateDialogues;
+  sceneNodes?: Record<string, unknown>;
+  templateName?: string;
+  currentTemplate: string;
+  currentScene: string;
+};
+
 interface LocalizationStore {
   // 데이터
   localizationData: LocalizationData;
@@ -29,7 +38,7 @@ interface LocalizationStore {
   lastChoiceId: number;
 
   // EditorStore 참조 (실제 저장)
-  editorStoreRef: any;
+  editorStoreRef: { getState: () => EditorStateView } | EditorStateView | null;
 
   // 기본 액션들
   setText: (key: string, text: string) => void;
@@ -62,7 +71,10 @@ interface LocalizationStore {
   exportLocalizationData: () => LocalizationData;
 
   // EditorStore 참조 설정 (임시 해결책)
-  _setEditorStore: (editorStore: any) => void;
+  _setEditorStore: (editorStore: { getState: () => EditorStateView } | EditorStateView) => void;
+
+  // 에디터 데이터로부터 로컬라이제이션 동기화
+  syncFromEditor: () => void;
 }
 
 // 숫자 ID 기반 키 생성 함수들
@@ -203,12 +215,16 @@ export const useLocalizationStore = create<LocalizationStore>()(
 
       findNodesUsingKey: (key) => {
         // EditorStore와 연동하여 해당 키를 사용하는 노드들 찾기
-        // 이 기능은 EditorStore에서 호출할 때 templateData를 받아서 처리
-        const editorStore = get().editorStoreRef as { templateData: TemplateDialogues } | undefined;
-        if (!editorStore) return [];
+        const editorRef = get().editorStoreRef;
+        if (!editorRef) return [];
+        const hasGetter = typeof (editorRef as { getState?: () => EditorStateView }).getState === "function";
+        const editorState: EditorStateView = hasGetter
+          ? (editorRef as { getState: () => EditorStateView }).getState()
+          : (editorRef as EditorStateView);
+        const templateData = editorState?.templateData as TemplateDialogues | undefined;
+        if (!templateData) return [];
 
         const nodes: string[] = [];
-        const templateData = editorStore.templateData;
 
         Object.entries(templateData).forEach(([templateKey, template]) => {
           Object.entries(template).forEach(([sceneKey, scene]) => {
@@ -241,7 +257,6 @@ export const useLocalizationStore = create<LocalizationStore>()(
       },
 
       updateKeyText: (oldKey, newText, option) => {
-        const state = get();
 
         if (option.updateAll) {
           // 모든 텍스트 함께 변경 - 기존 키의 텍스트만 업데이트
@@ -314,11 +329,30 @@ export const useLocalizationStore = create<LocalizationStore>()(
       },
 
       // EditorStore 참조 설정 (임시 해결책)
-      _setEditorStore: (editorStore: any) => {
+      _setEditorStore: (editorStore) => {
         set((state) => ({
           ...state,
           editorStoreRef: editorStore,
         }));
+      },
+
+      // 에디터 데이터로부터 로컬라이제이션 동기화
+      syncFromEditor: () => {
+        const editorRef = get().editorStoreRef;
+        if (!editorRef) return;
+        const hasGetter = typeof (editorRef as { getState?: () => EditorStateView }).getState === "function";
+        const editor: EditorStateView = hasGetter
+          ? (editorRef as { getState: () => EditorStateView }).getState()
+          : (editorRef as EditorStateView);
+        const { localizationData } = runLocalizationSync({
+          templateData: editor.templateData,
+          sceneNodes: editor.sceneNodes as Record<string, { scene?: { key?: string; startNodeKey?: string } }> | undefined,
+          templateName: editor.templateName,
+          currentTemplate: editor.currentTemplate,
+          currentScene: editor.currentScene,
+        });
+        if (Object.keys(localizationData).length === 0) return;
+        set((state) => ({ localizationData, lastSpeakerId: state.lastSpeakerId || 0, lastLineId: state.lastLineId || 0, lastChoiceId: state.lastChoiceId || 0 }));
       },
     }),
     {

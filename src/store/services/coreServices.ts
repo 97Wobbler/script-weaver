@@ -37,10 +37,10 @@ import { globalAsyncOperationManager } from "../asyncOperationManager";
  * 5. runLayoutSystem - 레이아웃 실행 (3회 호출됨)
  */
 export class CoreServices implements ICoreServices {
-  private getState: () => any;
-  private setState: (updater: (state: any) => any) => void;
+  private getState: () => Record<string, unknown>;
+  private setState: (updater: (state: Record<string, unknown>) => Record<string, unknown>) => void;
 
-  constructor(getState: () => any, setState: (updater: (state: any) => any) => void) {
+  constructor(getState: () => Record<string, unknown>, setState: (updater: (state: Record<string, unknown>) => Record<string, unknown>) => void) {
     this.getState = getState;
     this.setState = setState;
   }
@@ -180,7 +180,7 @@ export class CoreServices implements ICoreServices {
    * @description 3회 호출됨 - 레이아웃 도메인에서 사용
    */
   async runLayoutSystem(currentScene: Scene, rootNodeId: string, layoutType: LayoutType): Promise<void> {
-    const { globalLayoutSystem } = await import("../../utils/layoutEngine");
+    const { globalLayoutSystem, unifiedLayoutRunner } = await import("../../utils/layoutEngine");
 
     // 레이아웃 타입별 설정
     const layoutConfigs = {
@@ -191,43 +191,103 @@ export class CoreServices implements ICoreServices {
 
     const config = layoutConfigs[layoutType];
 
+    // 씬/이벤트 노드를 포함한 합성 씬 구성
+    const state = this.getState();
+    const sceneNodes = (state as { sceneNodes?: Record<string, unknown> }).sceneNodes || {};
+    const eventNodes = (state as { eventNodes?: Record<string, unknown> }).eventNodes || {};
+
+    const augmentedScene: Scene = { ...currentScene };
+    // 씬 노드 → 시작 대화 노드로 연결되는 가짜 텍스트 노드로 포함
+    Object.values(sceneNodes).forEach((sceneNode: { nodeKey: string; scene?: { startNodeKey?: string } }) => {
+      const key = sceneNode.nodeKey;
+      augmentedScene[key] = {
+        nodeKey: key,
+        position: sceneNode.position,
+        hidden: !!sceneNode.hidden,
+        dialogue: {
+          type: "text",
+          contentText: "",
+          nextNodeKey: sceneNode.scene?.startNodeKey,
+        } as EditorNodeWrapper,
+      };
+    });
+    // 이벤트 노드 → 자식 대화 노드로 연결되는 가짜 텍스트 노드로 포함
+    Object.values(eventNodes).forEach((eventNode: { nodeKey: string; childNodeKey?: string }) => {
+      const key = eventNode.nodeKey;
+      augmentedScene[key] = {
+        nodeKey: key,
+        position: eventNode.position,
+        hidden: !!eventNode.hidden,
+        dialogue: {
+          type: "text",
+          contentText: "",
+          nextNodeKey: eventNode.childNodeKey,
+        } as EditorNodeWrapper,
+      };
+    });
+
     if (layoutType === "global") {
-      // 전체 정렬의 경우 다중 그래프 레이아웃 사용
-      await globalLayoutSystem.runMultiGraphLayout(
-        currentScene,
+      // 통합 그래프 러너로 실행 (씬/이벤트/대화 동시)
+      await unifiedLayoutRunner.run(
+        augmentedScene,
+        state.sceneNodes || {},
+        state.eventNodes || {},
         {
-          depth: config.depth,
-          includeRoot: true,
           direction: "LR",
           nodeSpacing: 30,
           rankSpacing: 80,
-          anchorNodeId: config.anchorNodeId,
         },
         (nodeId: string, position: { x: number; y: number }) => {
           this.setState((state) => {
             const currentScene = state.templateData[state.currentTemplate]?.[state.currentScene];
-            if (!currentScene || !currentScene[nodeId]) return state;
-
-            const updatedNode = { ...currentScene[nodeId], position };
-            const updatedScene = { ...currentScene, [nodeId]: updatedNode };
-
-            return {
-              ...state,
-              templateData: {
-                ...state.templateData,
-                [state.currentTemplate]: {
-                  ...state.templateData[state.currentTemplate],
-                  [state.currentScene]: updatedScene,
+            if (currentScene && currentScene[nodeId]) {
+              const updatedNode = { ...currentScene[nodeId], position };
+              const updatedScene = { ...currentScene, [nodeId]: updatedNode };
+              return {
+                ...state,
+                templateData: {
+                  ...state.templateData,
+                  [state.currentTemplate]: {
+                    ...state.templateData[state.currentTemplate],
+                    [state.currentScene]: updatedScene,
+                  },
                 },
-              },
-            };
+              };
+            }
+
+            // 씬/이벤트 노드 위치 갱신
+            if ((state as { sceneNodes?: Record<string, unknown> }).sceneNodes?.[nodeId]) {
+              return {
+                ...state,
+                sceneNodes: {
+                  ...(state as { sceneNodes?: Record<string, unknown> }).sceneNodes,
+                  [nodeId]: {
+                    ...(state as { sceneNodes?: Record<string, unknown> }).sceneNodes[nodeId],
+                    position,
+                  },
+                },
+              };
+            }
+            if ((state as { eventNodes?: Record<string, unknown> }).eventNodes?.[nodeId]) {
+              return {
+                ...state,
+                eventNodes: {
+                  ...(state as { eventNodes?: Record<string, unknown> }).eventNodes,
+                  [nodeId]: {
+                    ...(state as { eventNodes?: Record<string, unknown> }).eventNodes[nodeId],
+                    position,
+                  },
+                },
+              };
+            }
+            return state;
           });
         }
       );
     } else {
       // 기존 단일 루트 레이아웃 사용
       await globalLayoutSystem.runLayout(
-        currentScene,
+        augmentedScene,
         {
           rootNodeId,
           depth: config.depth,
@@ -240,21 +300,45 @@ export class CoreServices implements ICoreServices {
         (nodeId: string, position: { x: number; y: number }) => {
           this.setState((state) => {
             const currentScene = state.templateData[state.currentTemplate]?.[state.currentScene];
-            if (!currentScene || !currentScene[nodeId]) return state;
-
-            const updatedNode = { ...currentScene[nodeId], position };
-            const updatedScene = { ...currentScene, [nodeId]: updatedNode };
-
-            return {
-              ...state,
-              templateData: {
-                ...state.templateData,
-                [state.currentTemplate]: {
-                  ...state.templateData[state.currentTemplate],
-                  [state.currentScene]: updatedScene,
+            if (currentScene && currentScene[nodeId]) {
+              const updatedNode = { ...currentScene[nodeId], position };
+              const updatedScene = { ...currentScene, [nodeId]: updatedNode };
+              return {
+                ...state,
+                templateData: {
+                  ...state.templateData,
+                  [state.currentTemplate]: {
+                    ...state.templateData[state.currentTemplate],
+                    [state.currentScene]: updatedScene,
+                  },
                 },
-              },
-            };
+              };
+            }
+            if ((state as { sceneNodes?: Record<string, unknown> }).sceneNodes?.[nodeId]) {
+              return {
+                ...state,
+                sceneNodes: {
+                  ...(state as { sceneNodes?: Record<string, unknown> }).sceneNodes,
+                  [nodeId]: {
+                    ...(state as { sceneNodes?: Record<string, unknown> }).sceneNodes[nodeId],
+                    position,
+                  },
+                },
+              };
+            }
+            if ((state as { eventNodes?: Record<string, unknown> }).eventNodes?.[nodeId]) {
+              return {
+                ...state,
+                eventNodes: {
+                  ...(state as { eventNodes?: Record<string, unknown> }).eventNodes,
+                  [nodeId]: {
+                    ...(state as { eventNodes?: Record<string, unknown> }).eventNodes[nodeId],
+                    position,
+                  },
+                },
+              };
+            }
+            return state;
           });
         }
       );
@@ -280,7 +364,7 @@ export class CoreServices implements ICoreServices {
    * @param node 설정할 노드
    * @returns 새로운 씬
    */
-  setNode(scene: Scene, nodeKey: string, node: any) {
+  setNode(scene: Scene, nodeKey: string, node: EditorNodeWrapper) {
     return {
       ...scene,
       [nodeKey]: node,
@@ -327,6 +411,6 @@ export class CoreServices implements ICoreServices {
  * @param setState Zustand setState 함수
  * @returns CoreServices 인스턴스
  */
-export const createCoreServices = (getState: () => any, setState: (updater: (state: any) => any) => void): ICoreServices => {
+export const createCoreServices = (getState: () => Record<string, unknown>, setState: (updater: (state: Record<string, unknown>) => Record<string, unknown>) => void): ICoreServices => {
   return new CoreServices(getState, setState);
 };

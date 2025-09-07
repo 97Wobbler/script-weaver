@@ -3,14 +3,19 @@ import { ReactFlow, Background, Controls, MiniMap, useNodesState, useEdgesState,
 import "reactflow/dist/style.css";
 import TextNode from "./nodes/TextNode";
 import ChoiceNode from "./nodes/ChoiceNode";
+import SceneNode from "./nodes/SceneNode";
+import EventNode from "./nodes/EventNode";
 import { useEditorStore } from "../store/editorStore";
-import type { EditorNodeWrapper } from "../types/dialogue";
+import type { EditorNodeWrapper, SceneNodeWrapper, EventNodeWrapper, EditorState } from "../types/dialogue";
 import { collectNodes } from "../utils/layoutEngine";
+import { convertEventChipToNode } from "../utils/dragDrop";
 
 // React Flow nodeTypes는 컴포넌트 외부에서 정의하여 재생성 방지
 const nodeTypes = {
   textNode: TextNode,
   choiceNode: ChoiceNode,
+  sceneNode: SceneNode,
+  eventNode: EventNode,
 };
 
 // EditorNodeWrapper를 React Flow Node로 변환
@@ -25,6 +30,37 @@ const convertToReactFlowNode = (wrapper: EditorNodeWrapper, selectedKey?: string
     data: {
       nodeKey: wrapper.nodeKey,
       dialogue: wrapper.dialogue,
+    },
+  };
+};
+
+// SceneNodeWrapper를 React Flow Node로 변환
+const convertSceneNodeToReactFlowNode = (wrapper: SceneNodeWrapper, selectedKey?: string): Node => {
+  return {
+    id: wrapper.nodeKey,
+    type: "sceneNode",
+    position: wrapper.position,
+    selected: wrapper.nodeKey === selectedKey,
+    data: {
+      nodeKey: wrapper.nodeKey,
+      sceneKey: wrapper.scene.key,
+      description: wrapper.scene.description,
+      startNodeKey: wrapper.scene.startNodeKey,
+    },
+  };
+};
+
+// EventNodeWrapper를 React Flow Node로 변환
+const convertEventNodeToReactFlowNode = (wrapper: EventNodeWrapper, selectedKey?: string): Node => {
+  return {
+    id: wrapper.nodeKey,
+    type: "eventNode",
+    position: wrapper.position,
+    selected: wrapper.nodeKey === selectedKey,
+    data: {
+      nodeKey: wrapper.nodeKey,
+      eventKey: wrapper.event.eventKey,
+      eventType: wrapper.event.eventType,
     },
   };
 };
@@ -45,7 +81,21 @@ const generateEdges = (nodeWrappers: EditorNodeWrapper[]): Edge[] => {
         sourceHandle: "text-output", // 명시적 source handle ID
         style: { stroke: "#6b7280", strokeWidth: 2 },
       });
-    } else if (dialogue.type === "choice") {
+    }
+
+    // onTrySkip 연결선 (skippable 전용)
+    if (dialogue.onTrySkipTarget) {
+      const t = dialogue.onTrySkipTarget;
+      edges.push({
+        id: `${nodeKey}-trySkip-to-${t.targetKey}`,
+        source: nodeKey,
+        target: t.targetKey,
+        sourceHandle: "onTrySkip",
+        style: { stroke: "#f59e0b", strokeDasharray: "4 2", strokeWidth: 2 },
+      });
+    }
+
+    if (dialogue.type === "choice") {
       // 선택지 노드의 연결들
       Object.entries(dialogue.choices).forEach(([choiceKey, choice]) => {
         if (choice.nextNodeKey) {
@@ -64,6 +114,44 @@ const generateEdges = (nodeWrappers: EditorNodeWrapper[]): Edge[] => {
   return edges;
 };
 
+// 씬 노드 연결선 생성
+const generateSceneEdges = (sceneWrappers: SceneNodeWrapper[]): Edge[] => {
+  const edges: Edge[] = [];
+
+  sceneWrappers.forEach((wrapper) => {
+    const { nodeKey, scene } = wrapper;
+
+    if (scene.startNodeKey) {
+      edges.push({
+        id: `${nodeKey}-to-${scene.startNodeKey}`,
+        source: nodeKey,
+        target: scene.startNodeKey,
+        sourceHandle: "scene-output",
+        style: { stroke: "#f97316", strokeWidth: 2 }, // 주황색
+      });
+    }
+  });
+
+  return edges;
+};
+
+// 이벤트 노드 연결선 생성 (자식 대화 노드가 있으면 edge 표시)
+const generateEventEdges = (eventWrappers: EventNodeWrapper[]): Edge[] => {
+  const edges: Edge[] = [];
+  eventWrappers.forEach((wrapper) => {
+    if (wrapper.childNodeKey) {
+      edges.push({
+        id: `${wrapper.nodeKey}-to-${wrapper.childNodeKey}`,
+        source: wrapper.nodeKey,
+        target: wrapper.childNodeKey,
+        sourceHandle: "event-output",
+        style: { stroke: "#9ca3af", strokeWidth: 2 },
+      });
+    }
+  });
+  return edges;
+};
+
 export default function Canvas() {
   const {
     templateData,
@@ -73,7 +161,6 @@ export default function Canvas() {
     setSelectedNode,
     selectedNodeKey,
     connectNodes,
-    deleteNode,
     selectedNodeKeys,
     toggleNodeSelection,
     clearSelection,
@@ -89,31 +176,35 @@ export default function Canvas() {
     pushToHistory,
     arrangeSelectedNodeDescendants,
   } = useEditorStore();
+  
+  // 씬 노드 상태 구독
+  const sceneNodes = useEditorStore((state) => (state as unknown as EditorState).sceneNodes);
+  
+  // 이벤트 노드 상태 구독
+  const eventNodes = useEditorStore((state) => (state as unknown as EditorState).eventNodes);
 
   // Canvas 영역 참조
   const canvasRef = useRef<HTMLDivElement>(null);
   const [isCanvasFocused, setIsCanvasFocused] = React.useState(false);
 
   // 드래그 선택을 위한 상태
-  const [isDragSelecting, setIsDragSelecting] = React.useState(false);
-  const [dragStart, setDragStart] = React.useState<{ x: number; y: number } | null>(null);
-  const [dragEnd, setDragEnd] = React.useState<{ x: number; y: number } | null>(null);
+  // 드래그 선택 관련 상태는 현재 미사용
 
   // 현재 씬의 노드들을 React Flow 형식으로 변환 (다중 선택 지원)
   const { nodes: reactFlowNodes, edges: reactFlowEdges } = useMemo(() => {
-    const currentSceneData = templateData[currentTemplate]?.[currentScene];
-
-    if (!currentSceneData) {
-      return { nodes: [], edges: [] };
-    }
-
     // selectedNodeKeys가 Set이 아닌 경우 안전하게 처리
     const safeSelectedNodeKeys = selectedNodeKeys instanceof Set ? selectedNodeKeys : new Set(Array.isArray(selectedNodeKeys) ? selectedNodeKeys : []);
 
-    const nodeWrappers = Object.values(currentSceneData);
+    // 단일 캔버스: 현재 템플릿의 모든 씬 노드를 하나의 목록으로 합치기
+    const allScenes = templateData[currentTemplate] || {};
+    const nodeWrappers = Object.values(allScenes).flatMap((sc) => Object.values(sc || {}));
+    // 씬 노드 데이터를 구독된 상태에서 가져오기
+    const sceneWrappers = Object.values(sceneNodes || {}) as SceneNodeWrapper[];
+    // 이벤트 노드 데이터를 구독된 상태에서 가져오기
+    const eventWrappers = Object.values(eventNodes || {}) as EventNodeWrapper[];
 
-    // 모든 노드를 렌더링하되, hidden 노드는 CSS로 숨김 처리
-    const nodes = nodeWrappers.map((wrapper) => {
+    // 대화 노드들을 React Flow Node로 변환
+    const dialogueNodes = nodeWrappers.map((wrapper) => {
       // 다중 선택이 있는 경우 selectedNodeKeys만 사용, 없으면 selectedNodeKey 사용
       const isSelected = safeSelectedNodeKeys.size > 0 ? safeSelectedNodeKeys.has(wrapper.nodeKey) : wrapper.nodeKey === selectedNodeKey;
 
@@ -134,14 +225,69 @@ export default function Canvas() {
       return reactFlowNode;
     });
 
+    // 씬 노드들을 React Flow Node로 변환
+    const sceneReactFlowNodes = sceneWrappers.map((wrapper) => {
+      const isSelected = safeSelectedNodeKeys.size > 0 ? safeSelectedNodeKeys.has(wrapper.nodeKey) : wrapper.nodeKey === selectedNodeKey;
+
+      const reactFlowNode = {
+        ...convertSceneNodeToReactFlowNode(wrapper, selectedNodeKey),
+        selected: isSelected,
+      };
+
+      // hidden 노드의 경우 CSS로 숨김 처리
+      if (wrapper.hidden) {
+        reactFlowNode.style = {
+          ...reactFlowNode.style,
+          opacity: 0,
+          pointerEvents: "none",
+        };
+      }
+
+      return reactFlowNode;
+    });
+
+    // 이벤트 노드들을 React Flow Node로 변환
+    const eventReactFlowNodes = eventWrappers.map((wrapper) => {
+      const isSelected = safeSelectedNodeKeys.size > 0 ? safeSelectedNodeKeys.has(wrapper.nodeKey) : wrapper.nodeKey === selectedNodeKey;
+
+      const reactFlowNode = {
+        ...convertEventNodeToReactFlowNode(wrapper, selectedNodeKey),
+        selected: isSelected,
+      };
+
+      // hidden 노드의 경우 CSS로 숨김 처리
+      if (wrapper.hidden) {
+        reactFlowNode.style = {
+          ...reactFlowNode.style,
+          opacity: 0,
+          pointerEvents: "none",
+        };
+      }
+
+      return reactFlowNode;
+    });
+
+    // 모든 노드 합치기
+    const allNodes = [...dialogueNodes, ...sceneReactFlowNodes, ...eventReactFlowNodes];
+
     // visible 노드들만으로 연결선 생성
     const visibleNodeWrappers = nodeWrappers.filter((wrapper) => !wrapper.hidden);
-    const allEdges = generateEdges(nodeWrappers);
-    const visibleNodeKeys = new Set(visibleNodeWrappers.map((w) => w.nodeKey));
+    const visibleSceneWrappers = sceneWrappers.filter((wrapper) => !wrapper.hidden);
+    const visibleEventWrappers = eventWrappers.filter((wrapper) => !wrapper.hidden);
+    const dialogueEdges = generateEdges(nodeWrappers);
+    const sceneEdges = generateSceneEdges(sceneWrappers);
+    const eventEdges = generateEventEdges(eventWrappers);
+    const allEdges = [...dialogueEdges, ...sceneEdges, ...eventEdges];
+    
+    const visibleNodeKeys = new Set([
+      ...visibleNodeWrappers.map((w) => w.nodeKey),
+      ...visibleSceneWrappers.map((w) => w.nodeKey),
+      ...visibleEventWrappers.map((w) => w.nodeKey)
+    ]);
     const edges = allEdges.filter((edge) => visibleNodeKeys.has(edge.source) && visibleNodeKeys.has(edge.target));
 
-    return { nodes, edges };
-  }, [templateData, currentTemplate, currentScene, selectedNodeKey, selectedNodeKeys]);
+    return { nodes: allNodes, edges };
+  }, [templateData, currentTemplate, selectedNodeKey, selectedNodeKeys, sceneNodes, eventNodes]);
 
   const [nodes, setNodes, onNodesChange] = useNodesState(reactFlowNodes);
   const [edges, setEdges, onEdgesChange] = useEdgesState(reactFlowEdges);
@@ -166,7 +312,7 @@ export default function Canvas() {
 
   // 노드 클릭 핸들러 (다중 선택 지원)
   const handleNodeClick = useCallback(
-    (event: any, node: any) => {
+    (event: React.MouseEvent, node: Node) => {
       if (event.ctrlKey || event.metaKey) {
         // Ctrl+클릭: 다중 선택 토글
         toggleNodeSelection(node.id);
@@ -176,7 +322,7 @@ export default function Canvas() {
         setSelectedNode(node.id);
       }
     },
-    [setSelectedNode, toggleNodeSelection, clearSelection, selectedNodeKeys]
+    [setSelectedNode, toggleNodeSelection, clearSelection]
   );
 
   // React Flow nodes와 edges를 실시간으로 동기화
@@ -190,8 +336,35 @@ export default function Canvas() {
 
   // 노드 드래그 완료 핸들러 (더 확실한 위치 저장)
   const handleNodeDragStop = useCallback(
-    (_event: any, node: any) => {
+    (_event: React.MouseEvent, node: Node) => {
+      // 대화 노드 외에 씬/이벤트 노드도 위치 저장
       moveNode(node.id, node.position);
+      const { sceneNodes, eventNodes } = useEditorStore.getState() as unknown as {
+        sceneNodes: Record<string, SceneNodeWrapper>;
+        eventNodes: Record<string, EventNodeWrapper>;
+      };
+      if (sceneNodes && sceneNodes[node.id]) {
+        (useEditorStore as unknown as { setState: (u: (s: unknown) => unknown) => void }).setState((state) => {
+          const s = state as { sceneNodes: Record<string, SceneNodeWrapper> };
+          return {
+            sceneNodes: {
+              ...s.sceneNodes,
+              [node.id]: { ...s.sceneNodes[node.id], position: node.position },
+            },
+          };
+        });
+      }
+      if (eventNodes && eventNodes[node.id]) {
+        (useEditorStore as unknown as { setState: (u: (s: unknown) => unknown) => void }).setState((state) => {
+          const s = state as { eventNodes: Record<string, EventNodeWrapper> };
+          return {
+            eventNodes: {
+              ...s.eventNodes,
+              [node.id]: { ...s.eventNodes[node.id], position: node.position },
+            },
+          };
+        });
+      }
     },
     [moveNode]
   );
@@ -205,7 +378,16 @@ export default function Canvas() {
   // React Flow 드래그 연결 핸들러
   const handleConnect = useCallback(
     (connection: Connection) => {
-      if (!connection.source || !connection.target) return;
+      if (!connection.source || !connection.target) {
+        return;
+      }
+
+      // 씬 노드에서 대화 노드로 연결
+      if (connection.sourceHandle === "scene-output") {
+        const { connectSceneToDialogue } = useEditorStore.getState() as unknown as { connectSceneToDialogue: (sceneKey: string, nodeKey: string) => void };
+        connectSceneToDialogue(connection.source, connection.target);
+        return;
+      }
 
       // 기존 노드와 연결
       if (connection.sourceHandle?.startsWith("choice-")) {
@@ -217,6 +399,67 @@ export default function Canvas() {
         // 텍스트 노드 연결
         connectNodes(connection.source, connection.target);
         pushToHistory(`노드 연결 생성: ${connection.source} → ${connection.target}`);
+      } else if (connection.sourceHandle === "onTrySkip") {
+        // onTrySkip 전용 연결 처리: 이벤트 노드 또는 대화 노드 중 하나만 허용
+        type StoreWithMethods = {
+          templateData: EditorState["templateData"];
+          currentTemplate: string;
+          currentScene: string;
+          eventNodes: Record<string, EventNodeWrapper>;
+          updateDialogue: (k: string, d: EditorNodeWrapper["dialogue"]) => void;
+          pushToHistory: (m: string) => void;
+        };
+        const state = useEditorStore.getState() as unknown as StoreWithMethods;
+        const currentSceneData = state.templateData[state.currentTemplate]?.[state.currentScene];
+        const sourceWrapper = currentSceneData?.[connection.source as string];
+        if (!sourceWrapper) return;
+
+        const isTargetEvent = !!state.eventNodes?.[connection.target as string];
+        const isTargetDialogue = !!currentSceneData?.[connection.target as string];
+        if (!isTargetEvent && !isTargetDialogue) {
+          return;
+        }
+
+        // 단일 연결만 허용하므로 기존 연결은 덮어쓴다
+        const updated = {
+          ...sourceWrapper.dialogue,
+          onTrySkipTarget: {
+            targetType: isTargetEvent ? "event" : "dialogue",
+            targetKey: connection.target as string,
+          },
+        } as EditorNodeWrapper["dialogue"];
+        state.updateDialogue(connection.source as string, updated);
+        state.pushToHistory(`onTrySkip 연결: ${connection.source} → ${connection.target}`);
+        return;
+      } else if (connection.sourceHandle === "event-output") {
+        // 이벤트 노드 → 대화 노드 연결 (이벤트 노드의 단일 자식)
+        type StoreWithHistory = {
+          templateData: EditorState["templateData"];
+          currentTemplate: string;
+          currentScene: string;
+          eventNodes: Record<string, EventNodeWrapper>;
+          pushToHistory: (m: string) => void;
+        };
+        const state = useEditorStore.getState() as unknown as StoreWithHistory;
+        const currentSceneData = state.templateData[state.currentTemplate]?.[state.currentScene];
+        const isTargetDialogue = !!currentSceneData?.[connection.target as string];
+        if (!isTargetDialogue) {
+          return;
+        }
+        (useEditorStore as unknown as { setState: (u: (s: unknown) => unknown) => void }).setState((s) => {
+          const st = s as { eventNodes: Record<string, EventNodeWrapper> };
+          return {
+            eventNodes: {
+              ...st.eventNodes,
+              [connection.source as string]: {
+                ...st.eventNodes[connection.source as string],
+                childNodeKey: connection.target as string,
+              },
+            },
+          };
+        });
+        state.pushToHistory(`이벤트 노드 연결: ${connection.source} → ${connection.target}`);
+        return;
       } else {
         // 기본 처리 (sourceHandle이 없는 경우)
         connectNodes(connection.source, connection.target);
@@ -295,7 +538,7 @@ export default function Canvas() {
           const currentSceneData = templateData[currentTemplate]?.[currentScene];
           if (!currentSceneData) return;
           // 후손까지 모두 수집
-          let allKeysToDelete = new Set<string>();
+          const allKeysToDelete = new Set<string>();
           targetKeys.forEach((rootKey) => {
             const { nodes } = collectNodes(currentSceneData, { rootNodeId: rootKey, depth: null, includeRoot: true });
             nodes.forEach((node) => allKeysToDelete.add(node.nodeKey));
@@ -320,6 +563,20 @@ export default function Canvas() {
           const safeSelectedNodeKeys = selectedNodeKeys instanceof Set ? selectedNodeKeys : new Set(Array.isArray(selectedNodeKeys) ? selectedNodeKeys : []);
           const targetKeys = safeSelectedNodeKeys.size > 0 ? Array.from(safeSelectedNodeKeys) : selectedNodeKey ? [selectedNodeKey] : [];
           if (targetKeys.length === 0) return;
+          
+          // 씬 노드 삭제 처리
+          const { deleteSceneNode } = useEditorStore.getState() as unknown as { deleteSceneNode: (k: string) => void };
+          const sceneNodes = (useEditorStore.getState() as unknown as EditorState).sceneNodes as Record<string, SceneNodeWrapper>;
+          const sceneKeysToDelete = targetKeys.filter(key => sceneNodes[key]);
+          
+          if (sceneKeysToDelete.length > 0) {
+            sceneKeysToDelete.forEach(key => deleteSceneNode(key));
+            const { showToast } = useEditorStore.getState();
+            if (showToast) {
+              showToast(`${sceneKeysToDelete.length}개 씬 노드가 삭제되었습니다`, "success");
+            }
+            return;
+          }
           // 선택된 노드들만 삭제 (후손 제외)
           selectMultipleNodes(targetKeys);
           deleteSelectedNodes();
@@ -411,19 +668,51 @@ export default function Canvas() {
 
   // React Flow의 노드 더블클릭 핸들러
   const handleNodeDoubleClick = useCallback(
-    async (_event: any, node: any) => {
+    async (_event: React.MouseEvent, node: Node) => {
       if (!node?.id) return;
       await arrangeSelectedNodeDescendants(node.id);
       const { showToast } = useEditorStore.getState();
-      if (showToast) {
-        showToast(`후손 노드 자동 정렬 완료`, "success");
-      }
+      showToast?.(`후손 노드 자동 정렬 완료`, "success");
     },
     [arrangeSelectedNodeDescendants]
   );
 
+  // 드롭 이벤트 핸들러
+  const handleDrop = useCallback((event: React.DragEvent) => {
+    event.preventDefault();
+    
+    try {
+      const raw = event.dataTransfer.getData("application/json");
+      if (!raw) {
+        return;
+      }
+      const data = JSON.parse(raw);
+      
+      if (data.type === "event-chip") {
+        convertEventChipToNode(data);
+      }
+    } catch (error) {
+      console.error("드롭 처리 중 오류:", error);
+    }
+  }, []);
+
+  // 드래그 오버 이벤트 핸들러
+  const handleDragOver = useCallback((event: React.DragEvent) => {
+    event.preventDefault();
+    event.dataTransfer.dropEffect = "move";
+  }, []);
+
   return (
-    <div ref={canvasRef} className="h-full w-full outline-none" tabIndex={0} onMouseDown={handleCanvasMouseDown} onFocus={handleCanvasFocus} onBlur={handleCanvasBlur}>
+    <div 
+      ref={canvasRef} 
+      className="h-full w-full outline-none" 
+      tabIndex={0} 
+      onMouseDown={handleCanvasMouseDown} 
+      onFocus={handleCanvasFocus} 
+      onBlur={handleCanvasBlur}
+      onDrop={handleDrop}
+      onDragOver={handleDragOver}
+    >
       <ReactFlow
         nodes={nodes}
         edges={edges}

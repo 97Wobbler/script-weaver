@@ -26,7 +26,7 @@ export class AsyncOperationManager {
   /**
    * 새로운 작업을 시작할 수 있는지 확인
    */
-  canStartOperation(operationType: string): boolean {
+  canStartOperation(): boolean {
     if (this.isOperationInProgress) {
       return false;
     }

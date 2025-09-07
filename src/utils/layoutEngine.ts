@@ -18,15 +18,78 @@ export interface LayoutNode {
   height: number;
   x?: number;
   y?: number;
-  data?: any;
+  data?: unknown;
 }
 
 export interface LayoutEdge {
   id: string;
   source: string;
   target: string;
-  data?: any;
+  data?: unknown;
 }
+
+// 통합 그래프 입력 타입 (씬/이벤트/대화 모두 포함)
+export interface UnifiedGraphNode {
+  id: string;
+  type: "text" | "choice" | "scene" | "event";
+  width?: number;
+  height?: number;
+  position?: { x: number; y: number };
+  data?: unknown;
+}
+
+export interface UnifiedGraphEdge {
+  id: string;
+  source: string;
+  target: string;
+  data?: unknown;
+}
+
+export function buildUnifiedGraph(
+  scene: Record<string, EditorNodeWrapper>,
+  sceneNodes: Record<string, { nodeKey: string; position?: { x: number; y: number }; scene?: { startNodeKey?: string } }>,
+  eventNodes: Record<string, { nodeKey: string; position?: { x: number; y: number }; childNodeKey?: string }>
+): { nodes: UnifiedGraphNode[]; edges: UnifiedGraphEdge[] } {
+  const nodes: UnifiedGraphNode[] = [];
+  const edges: UnifiedGraphEdge[] = [];
+
+  // 대화 노드
+  Object.values(scene).forEach((w) => {
+    const nodeType = w.dialogue.type === "choice" ? "choice" : "text";
+    nodes.push({ id: w.nodeKey, type: nodeType, position: w.position, data: w });
+    if (w.dialogue.nextNodeKey) {
+      const t = w.dialogue.nextNodeKey;
+      edges.push({ id: `${w.nodeKey}-${t}`, source: w.nodeKey, target: t });
+    }
+    if (w.dialogue.type === "choice") {
+      Object.entries(w.dialogue.choices || {}).forEach(([ck, ch]) => {
+        if (ch.nextNodeKey) {
+          edges.push({ id: `${w.nodeKey}-${ck}-${ch.nextNodeKey}`, source: w.nodeKey, target: ch.nextNodeKey });
+        }
+      });
+    }
+  });
+
+  // 씬 노드
+  Object.values(sceneNodes || {}).forEach((s) => {
+    nodes.push({ id: s.nodeKey, type: "scene", position: s.position, data: s });
+    if (s.scene?.startNodeKey) {
+      edges.push({ id: `${s.nodeKey}-${s.scene.startNodeKey}` , source: s.nodeKey, target: s.scene.startNodeKey });
+    }
+  });
+
+  // 이벤트 노드
+  Object.values(eventNodes || {}).forEach((e) => {
+    nodes.push({ id: e.nodeKey, type: "event", position: e.position, data: e });
+    if (e.childNodeKey) {
+      edges.push({ id: `${e.nodeKey}-${e.childNodeKey}`, source: e.nodeKey, target: e.childNodeKey });
+    }
+  });
+
+  return { nodes, edges };
+}
+
+// UnifiedLayoutRunner는 파일 하단에서 LayoutSystem 정의 이후에 선언합니다.
 
 export interface LayoutOptions {
   direction?: "LR" | "RL" | "TB" | "BT";
@@ -524,3 +587,46 @@ export class LayoutSystem {
 
 // 전역 레이아웃 시스템 인스턴스
 export const globalLayoutSystem = new LayoutSystem();
+
+export class UnifiedLayoutRunner {
+  private system: LayoutSystem;
+  constructor(system?: LayoutSystem) {
+    this.system = system || new LayoutSystem();
+  }
+
+  async run(
+    scene: Record<string, EditorNodeWrapper>,
+    sceneNodes: Record<string, { nodeKey: string; position?: { x: number; y: number }; scene?: { startNodeKey?: string } }>,
+    eventNodes: Record<string, { nodeKey: string; position?: { x: number; y: number }; childNodeKey?: string }>,
+    options: LayoutOptions,
+    onPositionUpdate: (nodeId: string, position: { x: number; y: number }) => void
+  ): Promise<void> {
+    const { nodes, edges } = buildUnifiedGraph(scene, sceneNodes, eventNodes);
+    if (nodes.length === 0) return;
+
+    // 내부 measureNodes 사용: EditorNodeWrapper 형태로 어댑트
+    const wrappers: EditorNodeWrapper[] = nodes.map((n) => ({
+      nodeKey: n.id,
+      position: n.position || { x: 0, y: 0 },
+      dialogue: { type: n.type === "choice" ? "choice" : "text" } as { type: "text" | "choice" },
+    }));
+
+    // 2단계: DOM 실측
+    // @ts-expect-error 접근 허용: 같은 파일 내부 클래스의 private 메서드 재사용 목적
+    const measured = await this.system.measureNodes(wrappers);
+
+    // 3단계: 레이아웃 계산
+    // @ts-expect-error 내부 engine 접근
+    const layoutResult = await this.system.engine.layout(
+      measured,
+      edges.map((e) => ({ id: e.id, source: e.source, target: e.target })),
+      options
+    );
+
+    // 4단계: 즉시 적용
+    // @ts-expect-error 내부 적용 메서드 사용
+    this.system.applyLayoutImmediately(layoutResult, onPositionUpdate, undefined, wrappers);
+  }
+}
+
+export const unifiedLayoutRunner = new UnifiedLayoutRunner(new LayoutSystem());

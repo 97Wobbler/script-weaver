@@ -14,7 +14,7 @@ interface LegacyBaseDialogue {
 interface LegacyTextDialogue extends LegacyBaseDialogue {
   type: "text";
   nextNodeKey?: string;
-  speed?: any;
+  speed?: string;
 }
 
 interface LegacyChoiceDialogue extends LegacyBaseDialogue {
@@ -26,7 +26,7 @@ interface LegacyChoiceDialogue extends LegacyBaseDialogue {
       onSelectedCallbackKey?: string;
     };
   };
-  speed?: any;
+  speed?: string;
   shuffle?: boolean;
 }
 
@@ -34,7 +34,7 @@ interface LegacyInputDialogue extends LegacyBaseDialogue {
   type: "input";
   onSuccessCallbackKey?: string;
   onFailedCallbackKey?: string;
-  inputResultActions?: any;
+  inputResultActions?: Record<string, unknown>;
 }
 
 type LegacyDialogue = LegacyTextDialogue | LegacyChoiceDialogue | LegacyInputDialogue;
@@ -47,7 +47,7 @@ interface LegacyEditorNodeWrapper {
 
 // 마이그레이션 함수
 export const migrateTemplateData = (
-  legacyData: any,
+  legacyData: Record<string, unknown>,
   existingLocalizationData?: LocalizationData
 ): { migratedData: TemplateDialogues; localizationData: LocalizationData; result: MigrationResult } => {
   const result: MigrationResult = {
@@ -64,11 +64,11 @@ export const migrateTemplateData = (
       if (typeof templateValue === "object" && templateValue !== null) {
         migratedTemplates[templateKey] = {};
 
-        for (const [sceneKey, sceneValue] of Object.entries(templateValue as any)) {
+        for (const [sceneKey, sceneValue] of Object.entries(templateValue as Record<string, unknown>)) {
           if (typeof sceneValue === "object" && sceneValue !== null) {
             migratedTemplates[templateKey][sceneKey] = {};
 
-            for (const [nodeKey, nodeWrapper] of Object.entries(sceneValue as any)) {
+            for (const [nodeKey, nodeWrapper] of Object.entries(sceneValue as Record<string, unknown>)) {
               try {
                 const legacyNode = nodeWrapper as LegacyEditorNodeWrapper;
                 const migratedNode = migrateNode(legacyNode, templateKey, sceneKey, newLocalizationData);
@@ -113,7 +113,7 @@ const migrateNode = (legacyNode: LegacyEditorNodeWrapper, templateKey: string, s
       migratedDialogue = migrateInputDialogue(legacyDialogue as LegacyInputDialogue);
       break;
     default:
-      throw new Error(`알 수 없는 대화 타입: ${(legacyDialogue as any).type}`);
+      throw new Error(`알 수 없는 대화 타입: ${(legacyDialogue as { type: string }).type}`);
   }
 
   return {
@@ -199,7 +199,7 @@ const migrateChoiceDialogue = (legacy: LegacyChoiceDialogue, templateKey: string
 };
 
 // InputDialogue 마이그레이션 (변경사항 없음)
-const migrateInputDialogue = (legacy: LegacyInputDialogue): any => {
+const migrateInputDialogue = (legacy: LegacyInputDialogue): Record<string, unknown> => {
   return {
     type: "input",
     speakerText: legacy.speakerKey || "",
@@ -216,14 +216,14 @@ const migrateInputDialogue = (legacy: LegacyInputDialogue): any => {
 };
 
 // 마이그레이션 필요 여부 검사
-export const needsMigration = (data: any): boolean => {
+export const needsMigration = (data: Record<string, unknown>): boolean => {
   try {
     for (const templateValue of Object.values(data)) {
       if (typeof templateValue === "object" && templateValue !== null) {
-        for (const sceneValue of Object.values(templateValue as any)) {
+        for (const sceneValue of Object.values(templateValue as Record<string, unknown>)) {
           if (typeof sceneValue === "object" && sceneValue !== null) {
-            for (const nodeWrapper of Object.values(sceneValue as any)) {
-              const node = nodeWrapper as any;
+            for (const nodeWrapper of Object.values(sceneValue as Record<string, unknown>)) {
+              const node = nodeWrapper as { dialogue: { type: string } };
               // 새로운 구조에는 speakerText가 있고, 기존 구조에는 없음
               if (node.dialogue && node.dialogue.speakerText === undefined && node.dialogue.contentText === undefined) {
                 return true;
