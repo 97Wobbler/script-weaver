@@ -147,7 +147,6 @@ interface EditorState {
   templateData: TemplateDialogues;
   currentScene: string;
   selectedNodeKey?: string;
-  lastNodePosition: { x: number; y: number };
 }
 
 // MVP 제한사항:

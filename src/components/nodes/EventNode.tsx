@@ -16,7 +16,13 @@ interface EventNodeStateEntry {
 export default function EventNode({ data, selected }: NodeProps<EventNodeData>) {
   const { eventKey, nodeKey } = data;
   const pushToHistory = useEditorStore((s) => s.pushToHistory);
-  const eventNodes = useEditorStore((s) => (s as unknown as { eventNodes?: Record<string, EventNodeStateEntry> }).eventNodes);
+  const eventNodes = useEditorStore((s) => s.eventNodes);
+  const canCreateNewNode = useEditorStore((s) => s.canCreateNewNode);
+  const createTextNode = useEditorStore((s) => s.createTextNode);
+  const setSelectedNode = useEditorStore((s) => s.setSelectedNode);
+  const arrangeSelectedNodeDescendants = useEditorStore((s) => s.arrangeSelectedNodeDescendants);
+  const updateNodeVisibility = useEditorStore((s) => s.updateNodeVisibility);
+  const showToast = useEditorStore((s) => s.showToast);
   const [isHovering, setIsHovering] = React.useState(false);
   const hasChild = Boolean(eventNodes?.[nodeKey]?.childNodeKey);
 
@@ -35,6 +41,40 @@ export default function EventNode({ data, selected }: NodeProps<EventNodeData>) 
       },
     }));
     pushToHistory?.(`이벤트 노드 연결 해제: ${nodeKey}`);
+  };
+
+  const handleCreateChild = async (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (hasChild) return;
+    if (!canCreateNewNode()) {
+      showToast?.(`노드 개수가 최대 100개 제한에 도달했습니다.`, "warning");
+      return;
+    }
+    try {
+      const newNodeKey = createTextNode("", "");
+      if (!newNodeKey) return;
+      // 레이아웃 전 숨김으로 깜빡임 최소화
+      updateNodeVisibility(newNodeKey, true);
+      // 이벤트 노드 → 새 텍스트 노드 연결 (Canvas의 로직과 동일한 상태 업데이트)
+      useEditorStore.setState((s) => ({
+        ...s,
+        eventNodes: {
+          ...s.eventNodes,
+          [nodeKey]: {
+            ...s.eventNodes[nodeKey],
+            childNodeKey: newNodeKey,
+          },
+        },
+      }));
+      // 후손 정렬로 우측에 배치
+      await arrangeSelectedNodeDescendants(nodeKey, true);
+      updateNodeVisibility(newNodeKey, false);
+      setSelectedNode(newNodeKey);
+      pushToHistory?.(`이벤트 노드 연결: ${nodeKey} → ${newNodeKey}`);
+    } catch (error) {
+      console.error("이벤트 노드 자식 생성 중 오류:", error);
+      showToast?.("노드 생성 중 오류가 발생했습니다.", "warning");
+    }
   };
 
   return (
@@ -69,7 +109,7 @@ export default function EventNode({ data, selected }: NodeProps<EventNodeData>) 
           ${hasChild ? (isHovering ? "!bg-red-500" : "!bg-blue-500") : isHovering ? "!bg-blue-500" : "!bg-gray-300"}
         `}
         style={{ right: "-20px" }}
-        onClick={hasChild ? handleDisconnect : undefined}
+        onClick={hasChild ? handleDisconnect : handleCreateChild}
         onMouseEnter={() => setIsHovering(true)}
         onMouseLeave={() => setIsHovering(false)}
       />

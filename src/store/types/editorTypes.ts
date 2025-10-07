@@ -3,7 +3,7 @@
  * 이 파일은 7개 도메인 분할을 위한 공통 타입들을 정의합니다.
  */
 
-import type { Scene, ValidationResult, TemplateDialogues, EditorNodeWrapper, Dialogue, ChoiceDialogue } from "../../types/dialogue";
+import type { Scene, ValidationResult, TemplateDialogues, EditorNodeWrapper, Dialogue, ChoiceDialogue, SceneNodes, EventNodes } from "../../types/dialogue";
 import type { LocalizationData } from "../localizationStore";
 
 // ===== CORE SERVICES 관련 타입 =====
@@ -12,6 +12,26 @@ import type { LocalizationData } from "../localizationStore";
  * 레이아웃 시스템 실행 타입
  */
 export type LayoutType = "global" | "descendant" | "child";
+
+/**
+ * 이벤트 노드 타입
+ */
+export type EventType = "onEnter" | "onShow" | "onTrySkip" | "onExit";
+
+/**
+ * 토스트 메시지 타입
+ */
+export type ToastType = "success" | "info" | "warning";
+
+/**
+ * 도메인 생성자용 타입: Zustand의 getState 함수
+ */
+export type DomainGetState = () => IEditorStore;
+
+/**
+ * 도메인 생성자용 타입: Zustand의 setState 함수
+ */
+export type DomainSetState = (partial: Partial<IEditorStore> | ((state: IEditorStore) => Partial<IEditorStore>)) => void;
 
 /**
  * 노드 개수 제한 검증 옵션
@@ -918,6 +938,17 @@ export interface ILayoutDomain {
    * **의존성**: CORE SERVICES (runLayoutSystem), HISTORY DOMAIN (pushToHistory)
    */
   arrangeSelectedNodeDescendants(nodeKey: string, internal?: boolean): Promise<void>;
+
+  // ===== 뷰포트 동기화 =====
+  /**
+   * 현재 캔버스 뷰포트를 설정합니다. (중앙 배치용)
+   */
+  setViewport(v: { x: number; y: number; zoom: number; width: number; height: number }): void;
+
+  /**
+   * 현재 뷰포트의 중앙 월드 좌표를 반환합니다.
+   */
+  getViewportCenterPosition(): NodePosition;
 }
 
 // ===== LAYOUT DOMAIN 관련 타입 =====
@@ -966,7 +997,6 @@ export interface NodeRelationMaps {
 export interface PositionInitData {
   currentScene: Scene | undefined;
   allNodes: EditorNodeWrapper[];
-  lastNodePosition: NodePosition;
   constants: {
     DEFAULT_NODE_WIDTH: number;
     DEFAULT_NODE_HEIGHT: number;
@@ -1039,8 +1069,8 @@ export interface IEditorStore extends EditorState, IProjectDomain, IHistoryDomai
   updateTemplateName: (templateName: string) => void;
   
   // ===== 이벤트 노드 관련 함수 =====
-  createEventNode: (eventKey: string, eventType: "onEnter" | "onShow" | "onTrySkip" | "onExit") => string;
-  updateEventNode: (nodeKey: string, eventKey: string, eventType: "onEnter" | "onShow" | "onTrySkip" | "onExit") => void;
+  createEventNode: (eventKey: string, eventType: EventType) => string;
+  updateEventNode: (nodeKey: string, eventKey: string, eventType: EventType) => void;
   deleteEventNode: (nodeKey: string) => void;
 }
 
@@ -1052,12 +1082,16 @@ export interface EditorState {
   templateData: TemplateDialogues;
   currentScene: string;
   selectedNodeKey?: string;
-  lastNodePosition: NodePosition;
 
   // NODE DOMAIN 상태
   lastDraggedNodeKey: string | null;
   lastDragActionTime: number;
   selectedNodeKeys: Set<string>;
+
+  // SCENE/EVENT NODES 상태
+  sceneNodes: SceneNodes;
+  eventNodes: EventNodes;
+  templateName: string;
 
   // HISTORY DOMAIN 상태
   history: HistoryState[];
@@ -1067,7 +1101,7 @@ export interface EditorState {
   compoundActionStartState: HistoryState | null;
 
   // UI DOMAIN 상태
-  showToast?: (message: string, type?: "success" | "info" | "warning") => void;
+  showToast?: (message: string, type?: ToastType) => void;
 }
 
 /**

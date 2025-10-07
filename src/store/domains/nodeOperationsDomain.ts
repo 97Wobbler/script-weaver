@@ -1,5 +1,5 @@
 import type { EditorNodeWrapper, Dialogue, Scene, TemplateDialogues, TextDialogue, ChoiceDialogue } from "../../types/dialogue";
-import type { ICoreServices, ExtendedClipboardData, ConnectionInfo } from "../types/editorTypes";
+import type { ICoreServices, ExtendedClipboardData, ConnectionInfo, DomainGetState, DomainSetState, INodeDomain, ILayoutDomain, IHistoryDomain } from "../types/editorTypes";
 import { useLocalizationStore } from "../localizationStore";
 import { cleanupUnusedKeysAfterDeletion } from "../../utils/keyCleanup";
 
@@ -35,13 +35,13 @@ let clipboardData: ExtendedClipboardData = { nodes: [], connections: [] };
  */
 export class NodeOperationsDomain {
   constructor(
-    private getState: () => Record<string, unknown>,
-    private setState: (partial: Record<string, unknown>) => void,
+    private getState: DomainGetState,
+    private setState: DomainSetState,
     private coreServices: ICoreServices,
     private updateLocalizationStoreRef: () => void,
-    private nodeDomain: { [key: string]: unknown }, // NODE CORE DOMAIN 의존성
-    private layoutDomain: { [key: string]: unknown }, // LAYOUT DOMAIN 의존성
-    private historyDomain: { [key: string]: unknown } // HISTORY DOMAIN 의존성
+    private nodeDomain: INodeDomain, // NODE CORE DOMAIN 의존성
+    private layoutDomain: ILayoutDomain, // LAYOUT DOMAIN 의존성
+    private historyDomain: IHistoryDomain // HISTORY DOMAIN 의존성
   ) {}
 
   // === 노드 생성 (2개) ===
@@ -234,9 +234,10 @@ export class NodeOperationsDomain {
       return;
     }
 
-    // 2. 붙여넣기 위치 계산
-    const startX = position?.x ?? state.lastNodePosition.x + 50;
-    const startY = position?.y ?? state.lastNodePosition.y + 50;
+    // 2. 붙여넣기 위치 계산: 뷰포트 중앙을 기준으로 시작
+    const center = (this.layoutDomain as unknown as { getViewportCenterPosition: () => { x: number; y: number } }).getViewportCenterPosition();
+    const startX = position?.x ?? center.x;
+    const startY = position?.y ?? center.y;
 
     // 3. 새 노드들 생성 및 ID 매핑 테이블 생성
     const { newNodes, newNodeKeys, nodeIdMapping } = this._createPastedNodesWithMapping(startX, startY);
@@ -260,7 +261,6 @@ export class NodeOperationsDomain {
               [updatedState.currentScene]: updatedScene,
             },
           },
-          lastNodePosition: node.position,
           selectedNodeKey: node.nodeKey,
         };
       });
@@ -976,13 +976,13 @@ export class NodeOperationsDomain {
  * Node Operations Domain 팩토리 함수
  */
 export function createNodeOperationsDomain(
-  getState: () => Record<string, unknown>,
-  setState: (partial: Record<string, unknown>) => void,
+  getState: DomainGetState,
+  setState: DomainSetState,
   coreServices: ICoreServices,
   updateLocalizationStoreRef: () => void,
-  nodeDomain: { [key: string]: unknown },
-  layoutDomain: { [key: string]: unknown },
-  historyDomain: { [key: string]: unknown }
+  nodeDomain: INodeDomain,
+  layoutDomain: ILayoutDomain,
+  historyDomain: IHistoryDomain
 ): NodeOperationsDomain {
   return new NodeOperationsDomain(getState, setState, coreServices, updateLocalizationStoreRef, nodeDomain, layoutDomain, historyDomain);
 }

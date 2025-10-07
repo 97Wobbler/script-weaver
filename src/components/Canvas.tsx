@@ -6,7 +6,7 @@ import ChoiceNode from "./nodes/ChoiceNode";
 import SceneNode from "./nodes/SceneNode";
 import EventNode from "./nodes/EventNode";
 import { useEditorStore } from "../store/editorStore";
-import type { EditorNodeWrapper, SceneNodeWrapper, EventNodeWrapper, EditorState } from "../types/dialogue";
+import type { EditorNodeWrapper, SceneNodeWrapper, EventNodeWrapper } from "../types/dialogue";
 import { collectNodes } from "../utils/layoutEngine";
 import { convertEventChipToNode } from "../utils/dragDrop";
 
@@ -178,10 +178,10 @@ export default function Canvas() {
   } = useEditorStore();
   
   // 씬 노드 상태 구독
-  const sceneNodes = useEditorStore((state) => (state as unknown as EditorState).sceneNodes);
+  const sceneNodes = useEditorStore((state) => state.sceneNodes);
   
   // 이벤트 노드 상태 구독
-  const eventNodes = useEditorStore((state) => (state as unknown as EditorState).eventNodes);
+  const eventNodes = useEditorStore((state) => state.eventNodes);
 
   // Canvas 영역 참조
   const canvasRef = useRef<HTMLDivElement>(null);
@@ -339,31 +339,24 @@ export default function Canvas() {
     (_event: React.MouseEvent, node: Node) => {
       // 대화 노드 외에 씬/이벤트 노드도 위치 저장
       moveNode(node.id, node.position);
-      const { sceneNodes, eventNodes } = useEditorStore.getState() as unknown as {
-        sceneNodes: Record<string, SceneNodeWrapper>;
-        eventNodes: Record<string, EventNodeWrapper>;
-      };
+      const { sceneNodes, eventNodes } = useEditorStore.getState();
       if (sceneNodes && sceneNodes[node.id]) {
-        (useEditorStore as unknown as { setState: (u: (s: unknown) => unknown) => void }).setState((state) => {
-          const s = state as { sceneNodes: Record<string, SceneNodeWrapper> };
-          return {
-            sceneNodes: {
-              ...s.sceneNodes,
-              [node.id]: { ...s.sceneNodes[node.id], position: node.position },
-            },
-          };
-        });
+        useEditorStore.setState((state) => ({
+          ...state,
+          sceneNodes: {
+            ...state.sceneNodes,
+            [node.id]: { ...state.sceneNodes[node.id], position: node.position },
+          },
+        }));
       }
       if (eventNodes && eventNodes[node.id]) {
-        (useEditorStore as unknown as { setState: (u: (s: unknown) => unknown) => void }).setState((state) => {
-          const s = state as { eventNodes: Record<string, EventNodeWrapper> };
-          return {
-            eventNodes: {
-              ...s.eventNodes,
-              [node.id]: { ...s.eventNodes[node.id], position: node.position },
-            },
-          };
-        });
+        useEditorStore.setState((state) => ({
+          ...state,
+          eventNodes: {
+            ...state.eventNodes,
+            [node.id]: { ...state.eventNodes[node.id], position: node.position },
+          },
+        }));
       }
     },
     [moveNode]
@@ -384,7 +377,7 @@ export default function Canvas() {
 
       // 씬 노드에서 대화 노드로 연결
       if (connection.sourceHandle === "scene-output") {
-        const { connectSceneToDialogue } = useEditorStore.getState() as unknown as { connectSceneToDialogue: (sceneKey: string, nodeKey: string) => void };
+        const { connectSceneToDialogue } = useEditorStore.getState();
         connectSceneToDialogue(connection.source, connection.target);
         return;
       }
@@ -401,15 +394,7 @@ export default function Canvas() {
         pushToHistory(`노드 연결 생성: ${connection.source} → ${connection.target}`);
       } else if (connection.sourceHandle === "onTrySkip") {
         // onTrySkip 전용 연결 처리: 이벤트 노드 또는 대화 노드 중 하나만 허용
-        type StoreWithMethods = {
-          templateData: EditorState["templateData"];
-          currentTemplate: string;
-          currentScene: string;
-          eventNodes: Record<string, EventNodeWrapper>;
-          updateDialogue: (k: string, d: EditorNodeWrapper["dialogue"]) => void;
-          pushToHistory: (m: string) => void;
-        };
-        const state = useEditorStore.getState() as unknown as StoreWithMethods;
+        const state = useEditorStore.getState();
         const currentSceneData = state.templateData[state.currentTemplate]?.[state.currentScene];
         const sourceWrapper = currentSceneData?.[connection.source as string];
         if (!sourceWrapper) return;
@@ -433,31 +418,22 @@ export default function Canvas() {
         return;
       } else if (connection.sourceHandle === "event-output") {
         // 이벤트 노드 → 대화 노드 연결 (이벤트 노드의 단일 자식)
-        type StoreWithHistory = {
-          templateData: EditorState["templateData"];
-          currentTemplate: string;
-          currentScene: string;
-          eventNodes: Record<string, EventNodeWrapper>;
-          pushToHistory: (m: string) => void;
-        };
-        const state = useEditorStore.getState() as unknown as StoreWithHistory;
+        const state = useEditorStore.getState();
         const currentSceneData = state.templateData[state.currentTemplate]?.[state.currentScene];
         const isTargetDialogue = !!currentSceneData?.[connection.target as string];
         if (!isTargetDialogue) {
           return;
         }
-        (useEditorStore as unknown as { setState: (u: (s: unknown) => unknown) => void }).setState((s) => {
-          const st = s as { eventNodes: Record<string, EventNodeWrapper> };
-          return {
-            eventNodes: {
-              ...st.eventNodes,
-              [connection.source as string]: {
-                ...st.eventNodes[connection.source as string],
-                childNodeKey: connection.target as string,
-              },
+        useEditorStore.setState((s) => ({
+          ...s,
+          eventNodes: {
+            ...s.eventNodes,
+            [connection.source as string]: {
+              ...s.eventNodes[connection.source as string],
+              childNodeKey: connection.target as string,
             },
-          };
-        });
+          },
+        }));
         state.pushToHistory(`이벤트 노드 연결: ${connection.source} → ${connection.target}`);
         return;
       } else {
@@ -505,13 +481,14 @@ export default function Canvas() {
         if (!isInputting) {
           event.preventDefault();
           const currentSceneData = templateData[currentTemplate]?.[currentScene];
-          if (currentSceneData) {
-            const allNodeKeys = Object.keys(currentSceneData);
-            if (allNodeKeys.length > 0) {
-              selectMultipleNodes(allNodeKeys);
-              // 다중 선택 시에도 PropertyPanel 표시를 위해 첫 번째 노드를 selectedNodeKey로 설정
-              setSelectedNode(allNodeKeys[0]);
-            }
+          const allDialogueKeys = currentSceneData ? Object.keys(currentSceneData) : [];
+          const allSceneKeys = Object.keys(useEditorStore.getState().sceneNodes || {});
+          const allEventKeys = Object.keys(useEditorStore.getState().eventNodes || {});
+          const allNodeKeys = [...allDialogueKeys, ...allSceneKeys, ...allEventKeys];
+          if (allNodeKeys.length > 0) {
+            selectMultipleNodes(allNodeKeys as string[]);
+            // 다중 선택 시에도 PropertyPanel 표시를 위해 첫 번째 노드를 selectedNodeKey로 설정
+            setSelectedNode(allNodeKeys[0] as string);
           }
         }
         return;
@@ -556,7 +533,7 @@ export default function Canvas() {
         return;
       }
 
-      // 일반 Delete/Backspace: 선택된 노드만 삭제
+      // 일반 Delete/Backspace: 선택된 노드만 삭제 (종류와 무관하게 한 번에 삭제)
       if ((event.key === "Delete" || event.key === "Backspace") && !(event.ctrlKey || event.metaKey)) {
         if (!isInputting) {
           event.preventDefault();
@@ -564,22 +541,39 @@ export default function Canvas() {
           const targetKeys = safeSelectedNodeKeys.size > 0 ? Array.from(safeSelectedNodeKeys) : selectedNodeKey ? [selectedNodeKey] : [];
           if (targetKeys.length === 0) return;
           
-          // 씬 노드 삭제 처리
-          const { deleteSceneNode } = useEditorStore.getState() as unknown as { deleteSceneNode: (k: string) => void };
-          const sceneNodes = (useEditorStore.getState() as unknown as EditorState).sceneNodes as Record<string, SceneNodeWrapper>;
-          const sceneKeysToDelete = targetKeys.filter(key => sceneNodes[key]);
-          
+          const store = useEditorStore.getState();
+
+          const sceneMap = store.sceneNodes || {};
+          const eventMap = store.eventNodes || {};
+
+          const sceneKeysToDelete = targetKeys.filter((key) => sceneMap[key]);
+          const eventKeysToDelete = targetKeys.filter((key) => eventMap[key]);
+          const dialogueKeysToDelete = targetKeys.filter((key) => !sceneMap[key] && !eventMap[key]);
+
+          // 1) 씬 노드 삭제
           if (sceneKeysToDelete.length > 0) {
-            sceneKeysToDelete.forEach(key => deleteSceneNode(key));
-            const { showToast } = useEditorStore.getState();
-            if (showToast) {
-              showToast(`${sceneKeysToDelete.length}개 씬 노드가 삭제되었습니다`, "success");
-            }
-            return;
+            sceneKeysToDelete.forEach((key) => store.deleteSceneNode(key));
           }
-          // 선택된 노드들만 삭제 (후손 제외)
-          selectMultipleNodes(targetKeys);
-          deleteSelectedNodes();
+
+          // 2) 이벤트 노드 삭제
+          if (eventKeysToDelete.length > 0) {
+            eventKeysToDelete.forEach((key) => store.deleteEventNode(key));
+          }
+
+          // 3) 대화 노드 삭제 (후손 제외)
+          if (dialogueKeysToDelete.length > 0) {
+            selectMultipleNodes(dialogueKeysToDelete as string[]);
+            deleteSelectedNodes();
+          }
+
+          // 요약 토스트
+          const totalDeleted = sceneKeysToDelete.length + eventKeysToDelete.length + dialogueKeysToDelete.length;
+          if (store.showToast && totalDeleted > 0) {
+            store.showToast(
+              `삭제됨 — 씬: ${sceneKeysToDelete.length}, 이벤트: ${eventKeysToDelete.length}, 대화: ${dialogueKeysToDelete.length}`,
+              "success"
+            );
+          }
         }
         return;
       }
@@ -723,6 +717,21 @@ export default function Canvas() {
         onNodeDragStop={handleNodeDragStop}
         onPaneClick={handlePaneClick}
         onConnect={handleConnect}
+        onMove={(event, viewport) => {
+          const rect = canvasRef.current?.getBoundingClientRect();
+          const width = rect?.width ?? 0;
+          const height = rect?.height ?? 0;
+          const { setViewport } = useEditorStore.getState();
+          setViewport?.({ x: viewport.x, y: viewport.y, zoom: viewport.zoom, width, height });
+        }}
+        onInit={(instance) => {
+          const rect = canvasRef.current?.getBoundingClientRect();
+          const width = rect?.width ?? 0;
+          const height = rect?.height ?? 0;
+          const vp = instance.getViewport();
+          const { setViewport } = useEditorStore.getState();
+          setViewport?.({ x: vp.x, y: vp.y, zoom: vp.zoom, width, height });
+        }}
         multiSelectionKeyCode={null}
         nodeTypes={nodeTypes}
         fitView

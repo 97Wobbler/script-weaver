@@ -58,7 +58,7 @@ function App() {
   } = useEditorStore();
   
   // 템플릿 이름 구독
-  const templateName = useEditorStore((state) => ((state as unknown as { templateName?: string }).templateName) || state.currentTemplate);
+  const templateName = useEditorStore((state) => state.templateName || state.currentTemplate);
 
   // 전역 토스트 상태
   const [toastState, setToastState] = useState<ToastState>({
@@ -160,7 +160,7 @@ function App() {
       }
 
       const sceneKey = `scene_${Date.now()}`;
-      const description = "새 씬";
+      const description = "";
       const nodeKey = createSceneNode(sceneKey, description);
       setSelectedNode(nodeKey);
       showToast("씬 노드가 생성되었습니다.", "success");

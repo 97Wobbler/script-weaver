@@ -1,5 +1,5 @@
 import type { Scene, EditorNodeWrapper } from "../../types/dialogue";
-import type { ICoreServices, ILayoutDomain, NodePosition, LayoutType, NodeRelationMaps, PositionMap, NodeDimensions, PositionInitData } from "../types/editorTypes";
+import type { ICoreServices, ILayoutDomain, NodePosition, LayoutType, NodeRelationMaps, PositionMap, NodeDimensions, PositionInitData, DomainGetState, DomainSetState } from "../types/editorTypes";
 
 /**
  * Layout Domain - 노드 레이아웃 및 자동 정렬 관리
@@ -24,8 +24,27 @@ import type { ICoreServices, ILayoutDomain, NodePosition, LayoutType, NodeRelati
  *
  * @description 5개 public 메서드 + 20개 private 헬퍼 메서드
  */
-export class LayoutDomain implements Omit<ILayoutDomain, "lastNodePosition"> {
-  constructor(private getState: () => Record<string, unknown>, private setState: (partial: Record<string, unknown>) => void, private coreServices: ICoreServices) {}
+export class LayoutDomain implements ILayoutDomain {
+  constructor(
+    private getState: DomainGetState,
+    private setState: DomainSetState,
+    private coreServices: ICoreServices
+  ) {}
+
+  // 뷰포트 상태 (Canvas에서 동기화)
+  private viewport: {
+    x: number;
+    y: number;
+    zoom: number;
+    width: number;
+    height: number;
+  } = {
+    x: 0,
+    y: 0,
+    zoom: 1,
+    width: 0,
+    height: 0,
+  };
 
   // ===== 위치 계산 (2개) =====
 
@@ -35,21 +54,51 @@ export class LayoutDomain implements Omit<ILayoutDomain, "lastNodePosition"> {
   getNextNodePosition(): NodePosition {
     const initData = this._initializePositionCalculation();
 
-    // 후보 위치 계산
-    const candidatePosition = this._calculateCandidatePosition(initData);
+    // 후보 위치 계산하고, 겹침 방지 없이 후보 위치를 그대로 반환 (중앙 고정 생성)
+    return this._calculateCandidatePosition(initData);
+  }
 
-    // 겹치지 않는 위치 찾기
-    const finalPosition = this._findNonOverlappingPosition(candidatePosition, initData);
+  /**
+   * 현재 뷰포트 설정 (Canvas → LayoutDomain)
+   */
+  setViewport(v: {
+    x: number;
+    y: number;
+    zoom: number;
+    width: number;
+    height: number;
+  }): void {
+    this.viewport = { ...v };
+  }
 
-    return finalPosition;
+  /**
+   * 뷰포트 중앙 좌표(월드 좌표)를 계산합니다.
+   */
+  getViewportCenterPosition(): NodePosition {
+    // React Flow의 viewport: { x: translateX, y: translateY, zoom }
+    // 월드 좌표로 역변환: world = (screen - translate) / zoom
+    const { x, y, zoom, width, height } = this.viewport;
+    if (width === 0 || height === 0 || zoom === 0) {
+      // 초기값 폴백 제거: (0,0) 기준 반환
+      return { x: 0, y: 0 };
+    }
+    const centerScreenX = width / 2;
+    const centerScreenY = height / 2;
+    const worldX = (centerScreenX - x) / zoom;
+    const worldY = (centerScreenY - y) / zoom;
+    return { x: worldX, y: worldY };
   }
 
   /**
    * 자식 노드의 위치를 계산합니다.
    */
-  calculateChildNodePosition(parentNodeKey: string, choiceKey?: string): NodePosition {
+  calculateChildNodePosition(
+    parentNodeKey: string,
+    choiceKey?: string
+  ): NodePosition {
     const state = this.getState();
-    const currentScene = state.templateData[state.currentTemplate]?.[state.currentScene];
+    const currentScene =
+      state.templateData[state.currentTemplate]?.[state.currentScene];
 
     if (!currentScene || !currentScene[parentNodeKey]) {
       return this.getNextNodePosition();
@@ -61,20 +110,25 @@ export class LayoutDomain implements Omit<ILayoutDomain, "lastNodePosition"> {
     if (parentNode.dialogue.type === "text") {
       return this._calculateTextNodeChildPosition(parentNode, parentDimensions);
     } else if (parentNode.dialogue.type === "choice" && choiceKey) {
-      return this._calculateChoiceNodeChildPosition(parentNode, parentDimensions, choiceKey);
+      return this._calculateChoiceNodeChildPosition(
+        parentNode,
+        parentDimensions,
+        choiceKey
+      );
     }
 
     return this.getNextNodePosition();
   }
 
-    // ===== 레이아웃 시스템 (3개) =====
+  // ===== 레이아웃 시스템 (3개) =====
 
   /**
    * 전체 캔버스의 모든 노드를 정렬합니다.
    */
   async arrangeAllNodes(internal: boolean = false): Promise<void> {
     const state = this.getState();
-    const currentScene = state.templateData[state.currentTemplate]?.[state.currentScene];
+    const currentScene =
+      state.templateData[state.currentTemplate]?.[state.currentScene];
 
     if (!currentScene) {
       return;
@@ -105,9 +159,13 @@ export class LayoutDomain implements Omit<ILayoutDomain, "lastNodePosition"> {
   /**
    * 선택된 노드의 직접 자식들을 정렬합니다.
    */
-  async arrangeSelectedNodeChildren(nodeKey: string, internal: boolean = false): Promise<void> {
+  async arrangeSelectedNodeChildren(
+    nodeKey: string,
+    internal: boolean = false
+  ): Promise<void> {
     const state = this.getState();
-    const currentScene = state.templateData[state.currentTemplate]?.[state.currentScene];
+    const currentScene =
+      state.templateData[state.currentTemplate]?.[state.currentScene];
 
     if (!currentScene || !currentScene[nodeKey]) {
       return;
@@ -136,14 +194,21 @@ export class LayoutDomain implements Omit<ILayoutDomain, "lastNodePosition"> {
   /**
    * 선택된 노드의 모든 후손들을 정렬합니다.
    */
-  async arrangeSelectedNodeDescendants(nodeKey: string, internal: boolean = false): Promise<void> {
+  async arrangeSelectedNodeDescendants(
+    nodeKey: string,
+    internal: boolean = false
+  ): Promise<void> {
     const state = this.getState();
-    const currentScene = state.templateData[state.currentTemplate]?.[state.currentScene];
+    const currentScene =
+      state.templateData[state.currentTemplate]?.[state.currentScene];
 
     // 1) 대화 노드인 경우: 기존 로직 유지
     if (currentScene && currentScene[nodeKey]) {
       // 후손 노드들 찾기
-      const descendantNodeKeys = this._findDescendantNodes(nodeKey, currentScene);
+      const descendantNodeKeys = this._findDescendantNodes(
+        nodeKey,
+        currentScene
+      );
 
       if (descendantNodeKeys.size === 0) {
         return;
@@ -155,7 +220,11 @@ export class LayoutDomain implements Omit<ILayoutDomain, "lastNodePosition"> {
       // const beforePositions = this._captureNodePositions(affectedNodeKeys);
 
       // 후손 레이아웃 시스템 실행 (앵커: 선택 노드)
-      await this._runDescendantLayoutSystem(nodeKey, currentScene, affectedNodeKeys);
+      await this._runDescendantLayoutSystem(
+        nodeKey,
+        currentScene,
+        affectedNodeKeys
+      );
 
       if (!internal) {
         this.coreServices.pushToHistory(`후손 노드 정렬 (${nodeKey})`);
@@ -164,13 +233,19 @@ export class LayoutDomain implements Omit<ILayoutDomain, "lastNodePosition"> {
     }
 
     // 2) 씬/이벤트 노드인 경우: 연결된 시작/자식 대화 노드를 루트로 사용하여 후손 정렬
-    const sceneNodes = (state as { sceneNodes?: Record<string, unknown> }).sceneNodes || {};
-    const eventNodes = (state as { eventNodes?: Record<string, unknown> }).eventNodes || {};
+    const sceneNodes =
+      (state as { sceneNodes?: Record<string, unknown> }).sceneNodes || {};
+    const eventNodes =
+      (state as { eventNodes?: Record<string, unknown> }).eventNodes || {};
 
     // 씬 노드: startNodeKey 기준으로 후손 수집
     if (sceneNodes[nodeKey]) {
       // 자식 타입(대화/이벤트)과 무관하게 씬 노드를 앵커로 후손 레이아웃 실행
-      await this.coreServices.runLayoutSystem(currentScene, nodeKey, "descendant");
+      await this.coreServices.runLayoutSystem(
+        currentScene,
+        nodeKey,
+        "descendant"
+      );
       if (!internal) {
         this.coreServices.pushToHistory(`후손 노드 정렬 (씬: ${nodeKey})`);
       }
@@ -180,7 +255,11 @@ export class LayoutDomain implements Omit<ILayoutDomain, "lastNodePosition"> {
     // 이벤트 노드: childNodeKey 기준으로 후손 수집
     if (eventNodes[nodeKey]) {
       // 자식 타입에 상관없이 이벤트 노드를 앵커로 후손 레이아웃 실행
-      await this.coreServices.runLayoutSystem(currentScene, nodeKey, "descendant");
+      await this.coreServices.runLayoutSystem(
+        currentScene,
+        nodeKey,
+        "descendant"
+      );
       if (!internal) {
         this.coreServices.pushToHistory(`후손 노드 정렬 (이벤트: ${nodeKey})`);
       }
@@ -198,9 +277,11 @@ export class LayoutDomain implements Omit<ILayoutDomain, "lastNodePosition"> {
    */
   private _initializePositionCalculation(): PositionInitData {
     const state = this.getState();
-    const currentScene = state.templateData[state.currentTemplate]?.[state.currentScene];
-    const allNodes = currentScene ? Object.values(currentScene) : [];
-    const lastNodePosition = state.lastNodePosition;
+    const currentScene =
+      state.templateData[state.currentTemplate]?.[state.currentScene];
+    const allNodes = currentScene
+      ? (Object.values(currentScene) as EditorNodeWrapper[])
+      : [];
 
     const constants = {
       DEFAULT_NODE_WIDTH: 200,
@@ -214,7 +295,6 @@ export class LayoutDomain implements Omit<ILayoutDomain, "lastNodePosition"> {
     return {
       currentScene,
       allNodes,
-      lastNodePosition,
       constants,
     };
   }
@@ -222,21 +302,35 @@ export class LayoutDomain implements Omit<ILayoutDomain, "lastNodePosition"> {
   /**
    * 후보 위치를 계산합니다.
    */
-  private _calculateCandidatePosition(initData: PositionInitData): NodePosition {
-    const { lastNodePosition, constants } = initData;
-
+  private _calculateCandidatePosition(
+    initData: PositionInitData
+  ): NodePosition {
+    const { constants } = initData;
+    // 뷰포트 중앙을 기본 후보로 사용
+    const center = this.getViewportCenterPosition();
+    // 약간의 오프셋으로 겹침 완화
     return {
-      x: lastNodePosition.x + constants.SPACING_X,
-      y: lastNodePosition.y,
+      x: center.x - constants.DEFAULT_NODE_WIDTH / 2,
+      y: center.y - constants.DEFAULT_NODE_HEIGHT / 2,
     };
   }
 
   /**
    * 겹치지 않는 위치를 찾습니다.
    */
-  private _findNonOverlappingPosition(candidatePosition: NodePosition, initData: PositionInitData): NodePosition {
+  private _findNonOverlappingPosition(
+    candidatePosition: NodePosition,
+    initData: PositionInitData
+  ): NodePosition {
     const { allNodes, constants } = initData;
-    const { DEFAULT_NODE_WIDTH, DEFAULT_NODE_HEIGHT, SPACING_X, SPACING_Y, MAX_ATTEMPTS, MAX_ROWS_PER_COLUMN } = constants;
+    const {
+      DEFAULT_NODE_WIDTH,
+      DEFAULT_NODE_HEIGHT,
+      SPACING_X,
+      SPACING_Y,
+      MAX_ATTEMPTS,
+      MAX_ROWS_PER_COLUMN,
+    } = constants;
 
     let { x, y } = candidatePosition;
     let attempts = 0;
@@ -247,7 +341,14 @@ export class LayoutDomain implements Omit<ILayoutDomain, "lastNodePosition"> {
 
       // 현재 위치에서 다른 노드와 겹치는지 확인
       for (const node of allNodes) {
-        if (this._isPositionOverlapping({ x, y }, node.position, DEFAULT_NODE_WIDTH, DEFAULT_NODE_HEIGHT)) {
+        if (
+          this._isPositionOverlapping(
+            { x, y },
+            node.position,
+            DEFAULT_NODE_WIDTH,
+            DEFAULT_NODE_HEIGHT
+          )
+        ) {
           hasOverlap = true;
           break;
         }
@@ -273,14 +374,24 @@ export class LayoutDomain implements Omit<ILayoutDomain, "lastNodePosition"> {
     }
 
     // 적절한 위치를 못 찾으면 기본 위치 반환
-    return this._getFallbackPosition(initData);
+    return this._getFallbackPosition();
   }
 
   /**
    * 두 위치가 겹치는지 확인합니다.
    */
-  private _isPositionOverlapping(pos1: NodePosition, pos2: NodePosition, width: number, height: number): boolean {
-    return !(pos1.x + width < pos2.x || pos2.x + width < pos1.x || pos1.y + height < pos2.y || pos2.y + height < pos1.y);
+  private _isPositionOverlapping(
+    pos1: NodePosition,
+    pos2: NodePosition,
+    width: number,
+    height: number
+  ): boolean {
+    return !(
+      pos1.x + width < pos2.x ||
+      pos2.x + width < pos1.x ||
+      pos1.y + height < pos2.y ||
+      pos2.y + height < pos1.y
+    );
   }
 
   /**
@@ -298,7 +409,8 @@ export class LayoutDomain implements Omit<ILayoutDomain, "lastNodePosition"> {
    */
   private _getRealNodeDimensions(nodeKey: string): NodeDimensions {
     const state = this.getState();
-    const currentScene = state.templateData[state.currentTemplate]?.[state.currentScene];
+    const currentScene =
+      state.templateData[state.currentTemplate]?.[state.currentScene];
 
     if (!currentScene || !currentScene[nodeKey]) {
       return this._getEstimatedNodeDimensions("");
@@ -319,9 +431,15 @@ export class LayoutDomain implements Omit<ILayoutDomain, "lastNodePosition"> {
     const lineHeight = 20;
 
     const contentLength = content.length;
-    const estimatedWidth = Math.max(baseWidth, Math.min(400, baseWidth + contentLength * charWidth * 0.5));
+    const estimatedWidth = Math.max(
+      baseWidth,
+      Math.min(400, baseWidth + contentLength * charWidth * 0.5)
+    );
     const estimatedLines = Math.ceil(contentLength / 30);
-    const estimatedHeight = Math.max(baseHeight, baseHeight + estimatedLines * lineHeight);
+    const estimatedHeight = Math.max(
+      baseHeight,
+      baseHeight + estimatedLines * lineHeight
+    );
 
     return {
       width: estimatedWidth,
@@ -332,7 +450,10 @@ export class LayoutDomain implements Omit<ILayoutDomain, "lastNodePosition"> {
   /**
    * 텍스트 노드의 자식 위치를 계산합니다.
    */
-  private _calculateTextNodeChildPosition(parentNode: EditorNodeWrapper, parentDimensions: NodeDimensions): NodePosition {
+  private _calculateTextNodeChildPosition(
+    parentNode: EditorNodeWrapper,
+    parentDimensions: NodeDimensions
+  ): NodePosition {
     return {
       x: parentNode.position.x,
       y: parentNode.position.y + parentDimensions.height + 50,
@@ -342,8 +463,12 @@ export class LayoutDomain implements Omit<ILayoutDomain, "lastNodePosition"> {
   /**
    * 선택지 노드의 자식 위치를 계산합니다.
    */
-  private _calculateChoiceNodeChildPosition(parentNode: EditorNodeWrapper, parentDimensions: NodeDimensions, choiceKey: string): NodePosition {
-    const dialogue = parentNode.dialogue;
+  private _calculateChoiceNodeChildPosition(
+    parentNode: EditorNodeWrapper,
+    parentDimensions: NodeDimensions,
+    choiceKey: string
+  ): NodePosition {
+    const dialogue = parentNode.dialogue as any;
     const choices = Object.keys(dialogue.choices || {});
     const choiceIndex = choices.indexOf(choiceKey);
 
@@ -356,7 +481,10 @@ export class LayoutDomain implements Omit<ILayoutDomain, "lastNodePosition"> {
   /**
    * 노드 관계 매핑을 구축합니다.
    */
-  private _buildNodeRelationMaps(currentScene: Scene, allNodeKeys: string[]): NodeRelationMaps {
+  private _buildNodeRelationMaps(
+    currentScene: Scene,
+    allNodeKeys: string[]
+  ): NodeRelationMaps {
     const childrenMap = new Map<string, string[]>();
     const parentMap = new Map<string, string[]>();
 
@@ -377,7 +505,8 @@ export class LayoutDomain implements Omit<ILayoutDomain, "lastNodePosition"> {
           parentMap.get(dialogue.nextNodeKey)!.push(nodeKey);
         }
       } else if (dialogue.type === "choice") {
-        for (const choice of Object.values(dialogue.choices || {})) {
+        const dAny = dialogue as any;
+        for (const choice of Object.values(dAny.choices || {}) as any[]) {
           if (choice.nextNodeKey && allNodeKeys.includes(choice.nextNodeKey)) {
             childrenMap.get(nodeKey)!.push(choice.nextNodeKey);
             parentMap.get(choice.nextNodeKey)!.push(nodeKey);
@@ -389,14 +518,13 @@ export class LayoutDomain implements Omit<ILayoutDomain, "lastNodePosition"> {
     return { childrenMap, parentMap };
   }
 
-
-
   /**
    * 노드 위치를 업데이트합니다.
    */
   private _updateNodePosition(nodeKey: string, position: NodePosition): void {
     const state = this.getState();
-    const currentScene = state.templateData[state.currentTemplate]?.[state.currentScene];
+    const currentScene =
+      state.templateData[state.currentTemplate]?.[state.currentScene];
 
     if (!currentScene || !currentScene[nodeKey]) {
       return;
@@ -419,8 +547,14 @@ export class LayoutDomain implements Omit<ILayoutDomain, "lastNodePosition"> {
   /**
    * 레이아웃을 위한 루트 노드를 찾습니다.
    */
-  private _findRootNodeForLayout(currentScene: Scene, allNodeKeys: string[]): string {
-    const { parentMap } = this._buildNodeRelationMaps(currentScene, allNodeKeys);
+  private _findRootNodeForLayout(
+    currentScene: Scene,
+    allNodeKeys: string[]
+  ): string {
+    const { parentMap } = this._buildNodeRelationMaps(
+      currentScene,
+      allNodeKeys
+    );
 
     // 부모가 없는 노드를 찾기
     for (const nodeKey of allNodeKeys) {
@@ -437,33 +571,58 @@ export class LayoutDomain implements Omit<ILayoutDomain, "lastNodePosition"> {
   /**
    * 글로벌 레이아웃 시스템을 실행합니다.
    */
-  private async _runGlobalLayoutSystem(currentScene: Scene, rootNodeKey: string): Promise<void> {
-    await this.coreServices.runLayoutSystem(currentScene, rootNodeKey, "global");
+  private async _runGlobalLayoutSystem(
+    currentScene: Scene,
+    rootNodeKey: string
+  ): Promise<void> {
+    await this.coreServices.runLayoutSystem(
+      currentScene,
+      rootNodeKey,
+      "global"
+    );
   }
 
   /**
    * 레이아웃 결과를 처리합니다.
    */
-  private _handleLayoutResult(beforePositions: PositionMap, allNodeKeys: string[]): void {
-    this._handleLayoutSystemResult(beforePositions, allNodeKeys, "global", allNodeKeys.length);
+  private _handleLayoutResult(
+    beforePositions: PositionMap,
+    allNodeKeys: string[]
+  ): void {
+    this._handleLayoutSystemResult(
+      beforePositions,
+      allNodeKeys,
+      "global",
+      allNodeKeys.length
+    );
   }
 
   /**
    * 레이아웃 시스템 결과를 처리합니다.
    */
-  private _handleLayoutSystemResult(beforePositions: PositionMap, nodeKeys: string[], layoutType: LayoutType, nodeCount: number): void {
+  private _handleLayoutSystemResult(
+    beforePositions: PositionMap,
+    nodeKeys: string[],
+    layoutType: LayoutType,
+    nodeCount: number
+  ): void {
     // 위치 변경 감지 및 결과 처리
     let hasPositionChanged = false;
 
     const state = this.getState();
-    const currentScene = state.templateData[state.currentTemplate]?.[state.currentScene];
+    const currentScene =
+      state.templateData[state.currentTemplate]?.[state.currentScene];
 
     if (currentScene) {
       for (const nodeKey of nodeKeys) {
         const beforePos = beforePositions.get(nodeKey);
         const currentPos = currentScene[nodeKey]?.position;
 
-        if (beforePos && currentPos && (beforePos.x !== currentPos.x || beforePos.y !== currentPos.y)) {
+        if (
+          beforePos &&
+          currentPos &&
+          (beforePos.x !== currentPos.x || beforePos.y !== currentPos.y)
+        ) {
           hasPositionChanged = true;
           break;
         }
@@ -471,7 +630,9 @@ export class LayoutDomain implements Omit<ILayoutDomain, "lastNodePosition"> {
     }
 
     // 상태 메시지 표시
-    const message = hasPositionChanged ? `${layoutType} 레이아웃 완료 (${nodeCount}개 노드 정렬됨)` : `${layoutType} 레이아웃 실행됨 (위치 변경 없음)`;
+    const message = hasPositionChanged
+      ? `${layoutType} 레이아웃 완료 (${nodeCount}개 노드 정렬됨)`
+      : `${layoutType} 레이아웃 실행됨 (위치 변경 없음)`;
 
     state.showToast?.(message, "info");
   }
@@ -488,7 +649,8 @@ export class LayoutDomain implements Omit<ILayoutDomain, "lastNodePosition"> {
    */
   private _captureNodePositions(nodeKeys: string[]): PositionMap {
     const state = this.getState();
-    const currentScene = state.templateData[state.currentTemplate]?.[state.currentScene];
+    const currentScene =
+      state.templateData[state.currentTemplate]?.[state.currentScene];
     const positions = new Map<string, NodePosition>();
 
     if (currentScene) {
@@ -506,7 +668,11 @@ export class LayoutDomain implements Omit<ILayoutDomain, "lastNodePosition"> {
   /**
    * 관련 노드들을 찾습니다.
    */
-  private _findRelatedNodes(nodeKey: string, currentScene: Scene, maxDepth: number = Infinity): Set<string> {
+  private _findRelatedNodes(
+    nodeKey: string,
+    currentScene: Scene,
+    maxDepth: number = Infinity
+  ): Set<string> {
     const related = new Set<string>();
     const visited = new Set<string>();
 
@@ -525,7 +691,8 @@ export class LayoutDomain implements Omit<ILayoutDomain, "lastNodePosition"> {
           findRelated(dialogue.nextNodeKey, depth + 1);
         }
       } else if (dialogue.type === "choice") {
-        for (const choice of Object.values(dialogue.choices || {})) {
+        const dAny = dialogue as any;
+        for (const choice of Object.values(dAny.choices || {}) as any[]) {
           if (choice.nextNodeKey && currentScene[choice.nextNodeKey]) {
             related.add(choice.nextNodeKey);
             findRelated(choice.nextNodeKey, depth + 1);
@@ -541,19 +708,35 @@ export class LayoutDomain implements Omit<ILayoutDomain, "lastNodePosition"> {
   /**
    * 후손 노드들을 찾습니다.
    */
-  private _findDescendantNodes(nodeKey: string, currentScene: Scene): Set<string> {
+  private _findDescendantNodes(
+    nodeKey: string,
+    currentScene: Scene
+  ): Set<string> {
     return this._findRelatedNodes(nodeKey, currentScene, Infinity);
   }
 
   /**
    * 후손 레이아웃 시스템을 실행합니다.
    */
-  private async _runDescendantLayoutSystem(nodeKey: string, currentScene: Scene, affectedNodeKeys: string[]): Promise<void> {
-    await this.coreServices.runLayoutSystem(currentScene, nodeKey, "descendant");
+  private async _runDescendantLayoutSystem(
+    nodeKey: string,
+    currentScene: Scene,
+    affectedNodeKeys: string[]
+  ): Promise<void> {
+    await this.coreServices.runLayoutSystem(
+      currentScene,
+      nodeKey,
+      "descendant"
+    );
 
     const beforePositions = this._captureNodePositions(affectedNodeKeys);
     const descendantCount = affectedNodeKeys.length;
-    this._handleLayoutSystemResult(beforePositions, affectedNodeKeys, "descendant", descendantCount);
+    this._handleLayoutSystemResult(
+      beforePositions,
+      affectedNodeKeys,
+      "descendant",
+      descendantCount
+    );
   }
 
   /**
@@ -566,18 +749,27 @@ export class LayoutDomain implements Omit<ILayoutDomain, "lastNodePosition"> {
   /**
    * 자식 레이아웃 시스템을 실행합니다.
    */
-  private async _runChildLayoutSystem(nodeKey: string, currentScene: Scene, affectedNodeKeys: string[]): Promise<void> {
+  private async _runChildLayoutSystem(
+    nodeKey: string,
+    currentScene: Scene,
+    affectedNodeKeys: string[]
+  ): Promise<void> {
     await this.coreServices.runLayoutSystem(currentScene, nodeKey, "child");
 
     const beforePositions = this._captureNodePositions(affectedNodeKeys);
     const childCount = affectedNodeKeys.length;
-    this._handleLayoutSystemResult(beforePositions, affectedNodeKeys, "child", childCount);
+    this._handleLayoutSystemResult(
+      beforePositions,
+      affectedNodeKeys,
+      "child",
+      childCount
+    );
   }
 }
 
 /**
  * LayoutDomain 인스턴스를 생성합니다.
  */
-export const createLayoutDomain = (getState: () => Record<string, unknown>, setState: (partial: Record<string, unknown>) => void, coreServices: ICoreServices): LayoutDomain => {
+export const createLayoutDomain = (getState: DomainGetState, setState: DomainSetState, coreServices: ICoreServices): LayoutDomain => {
   return new LayoutDomain(getState, setState, coreServices);
 };

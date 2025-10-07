@@ -21,7 +21,7 @@
  * - runLayoutSystem: 3회 호출 (LAYOUT 도메인)
  */
 
-import type { ICoreServices, LayoutType, NodeCountValidationOptions, NodeCountValidationResult } from "../types/editorTypes";
+import type { ICoreServices, LayoutType, NodeCountValidationOptions, NodeCountValidationResult, DomainGetState, DomainSetState } from "../types/editorTypes";
 import type { Scene, ChoiceDialogue } from "../../types/dialogue";
 import { useLocalizationStore } from "../localizationStore";
 import { globalAsyncOperationManager } from "../asyncOperationManager";
@@ -37,10 +37,10 @@ import { globalAsyncOperationManager } from "../asyncOperationManager";
  * 5. runLayoutSystem - 레이아웃 실행 (3회 호출됨)
  */
 export class CoreServices implements ICoreServices {
-  private getState: () => Record<string, unknown>;
-  private setState: (updater: (state: Record<string, unknown>) => Record<string, unknown>) => void;
+  private getState: DomainGetState;
+  private setState: DomainSetState;
 
-  constructor(getState: () => Record<string, unknown>, setState: (updater: (state: Record<string, unknown>) => Record<string, unknown>) => void) {
+  constructor(getState: DomainGetState, setState: DomainSetState) {
     this.getState = getState;
     this.setState = setState;
   }
@@ -411,6 +411,6 @@ export class CoreServices implements ICoreServices {
  * @param setState Zustand setState 함수
  * @returns CoreServices 인스턴스
  */
-export const createCoreServices = (getState: () => Record<string, unknown>, setState: (updater: (state: Record<string, unknown>) => Record<string, unknown>) => void): ICoreServices => {
+export const createCoreServices = (getState: DomainGetState, setState: DomainSetState): ICoreServices => {
   return new CoreServices(getState, setState);
 };

@@ -19,7 +19,7 @@
  * - **충돌 방지**: 히스토리 진행 중 중복 기록 방지
  */
 
-import type { ICoreServices, HistoryState } from "../types/editorTypes";
+import type { ICoreServices, HistoryState, DomainGetState, DomainSetState, IHistoryDomain } from "../types/editorTypes";
 import { useLocalizationStore } from "../localizationStore";
 import { globalAsyncOperationManager } from "../asyncOperationManager";
 
@@ -34,8 +34,8 @@ import { globalAsyncOperationManager } from "../asyncOperationManager";
  * 5. canRedo - 다시실행 가능 여부 (UI 상태 체크)
  * 6. pushToHistoryWithTextEdit - 텍스트 편집 전용 히스토리 (3회 호출됨)
  */
-export class HistoryDomain {
-  constructor(private getState: () => Record<string, unknown>, private setState: (partial: Record<string, unknown>) => void, private coreServices: ICoreServices, private updateLocalizationStoreRef: () => void) {}
+export class HistoryDomain implements IHistoryDomain {
+  constructor(private getState: DomainGetState, private setState: DomainSetState, private coreServices: ICoreServices, private updateLocalizationStoreRef: () => void) {}
 
   /**
    * 복합 액션 시작
@@ -176,6 +176,22 @@ export class HistoryDomain {
     // 텍스트 편집의 경우 LocalizationStore와 함께 히스토리 추가
     this.coreServices.pushToHistory(action);
   }
+
+  /**
+   * 히스토리에 액션을 기록합니다 (coreServices에 위임)
+   *
+   * @param action 액션 설명
+   */
+  pushToHistory(action: string): void {
+    this.coreServices.pushToHistory(action);
+  }
+
+  /**
+   * 현재 진행 중인 복합 액션을 종료합니다 (coreServices에 위임)
+   */
+  endCompoundAction(): void {
+    this.coreServices.endCompoundAction();
+  }
 }
 
 /**
@@ -187,6 +203,6 @@ export class HistoryDomain {
  * @param updateLocalizationStoreRef LocalizationStore 참조 업데이트 함수
  * @returns HistoryDomain 인스턴스
  */
-export function createHistoryDomain(getState: () => Record<string, unknown>, setState: (partial: Record<string, unknown>) => void, coreServices: ICoreServices, updateLocalizationStoreRef: () => void): HistoryDomain {
+export function createHistoryDomain(getState: DomainGetState, setState: DomainSetState, coreServices: ICoreServices, updateLocalizationStoreRef: () => void): HistoryDomain {
   return new HistoryDomain(getState, setState, coreServices, updateLocalizationStoreRef);
 }

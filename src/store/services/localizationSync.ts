@@ -89,7 +89,7 @@ export function runLocalizationSync(input: LocalizationSyncInput): LocalizationS
       const summary = Object.entries(sceneNodes || {}).map(([k, v]: any) => ({ nodeKey: k, sceneKey: v?.scene?.key, startNodeKey: v?.scene?.startNodeKey }));
       console.log('sceneNodes summary:', JSON.stringify(summary));
       console.log('scene size:', Object.keys(scene || {}).length, 'keys:', Object.keys(scene || {}));
-    } catch (e) {
+    } catch {
       console.log('sceneNodes summary (fallback):', Object.keys(sceneNodes || {}));
     }
     

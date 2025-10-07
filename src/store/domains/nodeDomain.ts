@@ -1,6 +1,6 @@
 import { useLocalizationStore } from "../localizationStore";
 import type { EditorNodeWrapper, Dialogue, Scene, TextDialogue, ChoiceDialogue } from "../../types/dialogue";
-import type { ICoreServices, INodeDomain, NodeDeletionOptions } from "../types/editorTypes";
+import type { ICoreServices, INodeDomain, NodeDeletionOptions, DomainGetState, DomainSetState } from "../types/editorTypes";
 import { cleanupUnusedKeysAfterDeletion } from "../../utils/keyCleanup";
 
 /**
@@ -28,7 +28,7 @@ import { cleanupUnusedKeysAfterDeletion } from "../../utils/keyCleanup";
  * @description 20개 public 메서드 + 15개 private 헬퍼 메서드
  */
 export class NodeDomain implements Omit<INodeDomain, "lastDraggedNodeKey" | "lastDragActionTime" | "selectedNodeKeys"> {
-  constructor(private getState: () => Record<string, unknown>, private setState: (partial: Record<string, unknown>) => void, private coreServices: ICoreServices) {}
+  constructor(private getState: DomainGetState, private setState: DomainSetState, private coreServices: ICoreServices) {}
 
   // ===== 선택 관리 (4개) =====
 
@@ -144,7 +144,6 @@ export class NodeDomain implements Omit<INodeDomain, "lastDraggedNodeKey" | "las
           [state.currentScene]: updatedScene,
         },
       },
-      lastNodePosition: node.position,
       selectedNodeKey: node.nodeKey,
     });
 
@@ -893,6 +892,6 @@ export class NodeDomain implements Omit<INodeDomain, "lastDraggedNodeKey" | "las
 /**
  * NodeDomain 인스턴스를 생성합니다.
  */
-export const createNodeDomain = (getState: () => Record<string, unknown>, setState: (partial: Record<string, unknown>) => void, coreServices: ICoreServices): NodeDomain => {
+export const createNodeDomain = (getState: DomainGetState, setState: DomainSetState, coreServices: ICoreServices): NodeDomain => {
   return new NodeDomain(getState, setState, coreServices);
 };

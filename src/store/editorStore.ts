@@ -1,4 +1,4 @@
-import { create } from "zustand";
+import { create, type StoreApi, type UseBoundStore } from "zustand";
 import { persist } from "zustand/middleware";
 import type { EditorState, Scene, TemplateDialogues, SceneNodeWrapper, EventNodeWrapper } from "../types/dialogue";
 import type { IEditorStore, ICoreServices } from "./types/editorTypes";
@@ -30,9 +30,6 @@ const initialState: EditorState = {
   // NODE DOMAIN
   selectedNodeKey: undefined,
 
-  // LAYOUT DOMAIN
-  lastNodePosition: { x: 250, y: 100 },
-
   // SCENE NODES
   sceneNodes: {},
   
@@ -40,7 +37,7 @@ const initialState: EditorState = {
   eventNodes: {},
 };
 
-export const useEditorStore = create<IEditorStore>()(
+export const useEditorStore: UseBoundStore<StoreApi<IEditorStore>> = create<IEditorStore>()(
   persist(
     (set, get) => {
       const updateLocalizationStoreRef = () => {
@@ -329,6 +326,14 @@ export const useEditorStore = create<IEditorStore>()(
           return await layoutDomain.arrangeSelectedNodeDescendants(nodeKey, internal);
         },
 
+        // 뷰포트 동기화
+        setViewport: (v) => {
+          layoutDomain.setViewport(v);
+        },
+        getViewportCenterPosition: () => {
+          return layoutDomain.getViewportCenterPosition();
+        },
+
         // 노드 숨김 상태 업데이트 함수 추가
         updateNodeVisibility: (nodeKey: string, hidden: boolean) => {
           nodeDomain.updateNodeVisibility(nodeKey, hidden);
@@ -343,7 +348,7 @@ export const useEditorStore = create<IEditorStore>()(
         createSceneNode: (sceneKey: string, description: string) => {
           const state = get();
           const nodeKey = `scene_${Date.now()}`;
-          const position = state.lastNodePosition;
+          const position = layoutDomain.getNextNodePosition();
           
           const sceneNode: SceneNodeWrapper = {
             nodeKey,
@@ -370,10 +375,9 @@ export const useEditorStore = create<IEditorStore>()(
             ...state,
             templateData: updatedTemplateData,
             sceneNodes: {
-              ...(state as { sceneNodes?: Record<string, unknown> }).sceneNodes,
+              ...state.sceneNodes,
               [nodeKey]: sceneNode,
             },
-            lastNodePosition: { x: position.x + 50, y: position.y + 50 },
           }));
 
           coreServices.pushToHistory(`씬 노드 생성: ${sceneKey}`);
@@ -382,13 +386,13 @@ export const useEditorStore = create<IEditorStore>()(
 
         updateSceneNode: (nodeKey: string, sceneKey: string, description: string) => {
           set((state) => {
-            const sceneNode = (state as { sceneNodes?: Record<string, unknown> }).sceneNodes[nodeKey];
+            const sceneNode = state.sceneNodes?.[nodeKey];
             if (!sceneNode) return state;
 
             return {
               ...state,
               sceneNodes: {
-                ...(state as { sceneNodes?: Record<string, unknown> }).sceneNodes,
+                ...state.sceneNodes,
                 [nodeKey]: {
                   ...sceneNode,
                   scene: {
@@ -406,11 +410,11 @@ export const useEditorStore = create<IEditorStore>()(
 
         deleteSceneNode: (nodeKey: string) => {
           set((state) => {
-            const sceneNode = (state as { sceneNodes?: Record<string, unknown> }).sceneNodes[nodeKey];
+            const sceneNode = state.sceneNodes[nodeKey];
             if (!sceneNode) return state;
 
             // 씬 노드만 삭제하고 연결된 대화 노드는 유지
-            const newSceneNodes = { ...(state as { sceneNodes?: Record<string, unknown> }).sceneNodes };
+            const newSceneNodes = { ...state.sceneNodes };
             delete newSceneNodes[nodeKey];
 
             return {
@@ -424,13 +428,12 @@ export const useEditorStore = create<IEditorStore>()(
 
         connectSceneToDialogue: (sceneNodeKey: string, dialogueNodeKey: string) => {
           set((prev) => {
-            const state = prev as unknown as EditorState;
-            const sceneNode = (state as unknown as { sceneNodes: Record<string, SceneNodeWrapper> }).sceneNodes[sceneNodeKey];
+            const sceneNode = prev.sceneNodes[sceneNodeKey];
             if (!sceneNode) return prev;
 
-            const templateKey = state.currentTemplate;
+            const templateKey = prev.currentTemplate;
             const targetSceneKey = sceneNode.scene.key;
-            const template = state.templateData[templateKey] || {};
+            const template = prev.templateData[templateKey] || {};
 
             // 대상 노드가 어느 씬에 있는지 찾기
             let sourceSceneKey: string | null = null;
@@ -441,12 +444,13 @@ export const useEditorStore = create<IEditorStore>()(
               }
             }
 
-            let updatedTemplateData = { ...state.templateData } as TemplateDialogues;
+            let updatedTemplateData = { ...prev.templateData } as TemplateDialogues;
 
             if (sourceSceneKey && sourceSceneKey !== targetSceneKey) {
               const nodeWrapper = updatedTemplateData[templateKey][sourceSceneKey][dialogueNodeKey];
               if (nodeWrapper) {
                 // 소스 씬에서 제거
+                // eslint-disable-next-line @typescript-eslint/no-unused-vars
                 const { [dialogueNodeKey]: _removed, ...restSource } = updatedTemplateData[templateKey][sourceSceneKey];
                 // 타겟 씬 보장 및 추가
                 const targetScene = updatedTemplateData[templateKey][targetSceneKey] || {};
@@ -465,11 +469,11 @@ export const useEditorStore = create<IEditorStore>()(
             }
 
             return {
-              ...(prev as Record<string, unknown>),
+              ...prev,
               templateData: updatedTemplateData,
               currentScene: targetSceneKey, // 다른 씬으로 마이그레이션 시 현재 씬도 전환하여 사용자에게 사라져 보이지 않도록 처리
               sceneNodes: {
-                ...(state as unknown as { sceneNodes: Record<string, SceneNodeWrapper> }).sceneNodes,
+                ...prev.sceneNodes,
                 [sceneNodeKey]: {
                   ...sceneNode,
                   scene: {
@@ -478,7 +482,7 @@ export const useEditorStore = create<IEditorStore>()(
                   },
                 },
               },
-            } as unknown as EditorState;
+            };
           });
 
           coreServices.pushToHistory(`씬 노드 연결: ${sceneNodeKey} -> ${dialogueNodeKey}`);
@@ -486,13 +490,13 @@ export const useEditorStore = create<IEditorStore>()(
 
         disconnectSceneFromDialogue: (sceneNodeKey: string) => {
           set((state) => {
-            const sceneNode = (state as { sceneNodes?: Record<string, unknown> }).sceneNodes[sceneNodeKey];
+            const sceneNode = state.sceneNodes[sceneNodeKey];
             if (!sceneNode) return state;
 
             return {
               ...state,
               sceneNodes: {
-                ...(state as { sceneNodes?: Record<string, unknown> }).sceneNodes,
+                ...state.sceneNodes,
                 [sceneNodeKey]: {
                   ...sceneNode,
                   scene: {
@@ -527,9 +531,8 @@ export const useEditorStore = create<IEditorStore>()(
 
         // ===== 이벤트 노드 관련 함수 =====
         createEventNode: (eventKey: string, eventType: "onEnter" | "onShow" | "onTrySkip" | "onExit") => {
-          const state = get();
           const nodeKey = `event_${Date.now()}`;
-          const position = state.lastNodePosition;
+          const position = layoutDomain.getNextNodePosition();
           
           const eventNode: EventNodeWrapper = {
             nodeKey,
@@ -545,10 +548,9 @@ export const useEditorStore = create<IEditorStore>()(
           set((state) => ({
             ...state,
             eventNodes: {
-              ...(state as { eventNodes?: Record<string, unknown> }).eventNodes,
+              ...state.eventNodes,
               [nodeKey]: eventNode,
             },
-            lastNodePosition: { x: position.x + 50, y: position.y + 50 },
           }));
 
           coreServices.pushToHistory(`이벤트 노드 생성: ${eventKey}`);
@@ -557,13 +559,13 @@ export const useEditorStore = create<IEditorStore>()(
 
         updateEventNode: (nodeKey: string, eventKey: string, eventType: "onEnter" | "onShow" | "onTrySkip" | "onExit") => {
           set((state) => {
-            const eventNode = (state as { eventNodes?: Record<string, unknown> }).eventNodes[nodeKey];
+            const eventNode = state.eventNodes[nodeKey];
             if (!eventNode) return state;
 
             return {
               ...state,
               eventNodes: {
-                ...(state as { eventNodes?: Record<string, unknown> }).eventNodes,
+                ...state.eventNodes,
                 [nodeKey]: {
                   ...eventNode,
                   event: {
@@ -580,11 +582,11 @@ export const useEditorStore = create<IEditorStore>()(
 
         deleteEventNode: (nodeKey: string) => {
           set((state) => {
-            const eventNode = (state as { eventNodes?: Record<string, unknown> }).eventNodes[nodeKey];
+            const eventNode = state.eventNodes[nodeKey];
             if (!eventNode) return state;
 
             // 이벤트 노드만 삭제
-            const newEventNodes = { ...(state as { eventNodes?: Record<string, unknown> }).eventNodes };
+            const newEventNodes = { ...state.eventNodes };
             delete newEventNodes[nodeKey];
 
             return {

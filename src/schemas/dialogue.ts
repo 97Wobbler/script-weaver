@@ -145,10 +145,6 @@ export const EditorStateSchema = z.object({
   templateData: TemplateDialoguesSchema,
   currentScene: z.string(),
   selectedNodeKey: z.string().optional(),
-  lastNodePosition: z.object({
-    x: z.number(),
-    y: z.number(),
-  }),
 });
 
 // CSV 관련 스키마

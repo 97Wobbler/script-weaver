@@ -133,7 +133,6 @@ export interface EditorState {
   templateData: TemplateDialogues;
   currentScene: string;
   selectedNodeKey?: string;
-  lastNodePosition: { x: number; y: number };
   sceneNodes: SceneNodes; // 씬 노드들을 별도로 저장
   eventNodes: EventNodes; // 이벤트 노드들을 별도로 저장
   templateName: string; // 템플릿 이름

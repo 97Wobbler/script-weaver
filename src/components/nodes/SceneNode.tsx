@@ -10,19 +10,16 @@ interface SceneNodeData {
   nodeKey: string;
 }
 
-interface EditorSceneActions {
-  createAndConnectTextNode: (sceneNodeKey: string, type: "text") => Promise<void>;
-  canCreateNewNode: () => boolean;
-  showToast?: (message: string, type: "success" | "info" | "warning") => void;
-  disconnectSceneFromDialogue: (sceneNodeKey: string) => void;
-}
-
 export default function SceneNode({ data, selected }: NodeProps<SceneNodeData>) {
   const { sceneKey, description, startNodeKey, nodeKey } = data;
-  const createAndConnectTextNode = useEditorStore((s) => (s as unknown as EditorSceneActions).createAndConnectTextNode);
-  const canCreateNewNode = useEditorStore((s) => (s as unknown as EditorSceneActions).canCreateNewNode);
-  const showToast = useEditorStore((s) => (s as unknown as EditorSceneActions).showToast);
-  const disconnectSceneFromDialogue = useEditorStore((s) => (s as unknown as EditorSceneActions).disconnectSceneFromDialogue);
+  const canCreateNewNode = useEditorStore((s) => s.canCreateNewNode);
+  const showToast = useEditorStore((s) => s.showToast);
+  const disconnectSceneFromDialogue = useEditorStore((s) => s.disconnectSceneFromDialogue);
+  const createTextNode = useEditorStore((s) => s.createTextNode);
+  const connectSceneToDialogue = useEditorStore((s) => s.connectSceneToDialogue);
+  const setSelectedNode = useEditorStore((s) => s.setSelectedNode);
+  const arrangeSelectedNodeDescendants = useEditorStore((s) => s.arrangeSelectedNodeDescendants);
+  const updateNodeVisibility = useEditorStore((s) => s.updateNodeVisibility);
   const [isHovering, setIsHovering] = useState(false);
 
   const handleDisconnect = (e: React.MouseEvent) => {
@@ -38,7 +35,16 @@ export default function SceneNode({ data, selected }: NodeProps<SceneNodeData>) 
       return;
     }
     try {
-      await createAndConnectTextNode(nodeKey, "text");
+      // 씬 노드에서는 전용 자동 연결 로직이 없으므로 직접 생성 후 연결 + 레이아웃 수행
+      const newNodeKey = createTextNode("", "");
+      if (!newNodeKey) return;
+      // 레이아웃 전 잠시 숨김 처리로 깜빡임 최소화
+      updateNodeVisibility(newNodeKey, true);
+      connectSceneToDialogue(nodeKey, newNodeKey);
+      // 씬 노드는 자식 정렬 대신 후손 정렬을 사용해 우측에 배치
+      await arrangeSelectedNodeDescendants(nodeKey, true);
+      updateNodeVisibility(newNodeKey, false);
+      setSelectedNode(newNodeKey);
     } catch (error) {
       console.error("노드 생성 중 오류:", error);
       showToast?.("노드 생성 중 오류가 발생했습니다.", "warning");

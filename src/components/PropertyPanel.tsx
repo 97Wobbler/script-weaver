@@ -194,10 +194,6 @@ export default function PropertyPanel() {
 
   const handleRemoveChoice = (choiceKey: string) => {
     if (!selectedNodeKey || !selectedNode || selectedNode.dialogue.type !== "choice") return;
-    const choice = selectedNode.dialogue.choices[choiceKey];
-    if (choice && choice.textKeyRef) {
-      deleteKey(choice.textKeyRef);
-    }
     removeChoice(selectedNodeKey, choiceKey);
   };
 
