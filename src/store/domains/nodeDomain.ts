@@ -125,27 +125,18 @@ export class NodeDomain implements Omit<INodeDomain, "lastDraggedNodeKey" | "las
    * 새 노드를 추가합니다.
    */
   addNode(node: EditorNodeWrapper): void {
-    const state = this.getState();
-    const currentScene = state.templateData[state.currentTemplate]?.[state.currentScene];
+    const dialogueNode: EditorNodeWrapper = {
+      ...node,
+      nodeType: "dialogue",
+    };
 
-    if (!currentScene) {
-      state.showToast?.("현재 씬을 찾을 수 없습니다.", "warning");
-      return;
-    }
-
-    // 씬에 노드 추가
-    const updatedScene = { ...currentScene, [node.nodeKey]: node };
-
-    this.setState({
-      templateData: {
-        ...state.templateData,
-        [state.currentTemplate]: {
-          ...state.templateData[state.currentTemplate],
-          [state.currentScene]: updatedScene,
-        },
+    this.setState((state) => ({
+      nodes: {
+        ...state.nodes,
+        [dialogueNode.nodeKey]: dialogueNode,
       },
-      selectedNodeKey: node.nodeKey,
-    });
+      selectedNodeKey: dialogueNode.nodeKey,
+    }));
 
     this.coreServices.pushToHistory("노드 추가");
   }
@@ -154,24 +145,17 @@ export class NodeDomain implements Omit<INodeDomain, "lastDraggedNodeKey" | "las
    * 기존 노드를 업데이트합니다.
    */
   updateNode(nodeKey: string, updates: Partial<EditorNodeWrapper>): void {
-    const state = this.getState();
-    const currentScene = state.templateData[state.currentTemplate]?.[state.currentScene];
+    this.setState((state) => {
+      const node = state.nodes[nodeKey];
+      if (!node || node.nodeType !== "dialogue") return state;
 
-    if (!currentScene || !currentScene[nodeKey]) {
-      return;
-    }
-
-    const updatedNode = { ...currentScene[nodeKey], ...updates };
-    const updatedScene = { ...currentScene, [nodeKey]: updatedNode };
-
-    this.setState({
-      templateData: {
-        ...state.templateData,
-        [state.currentTemplate]: {
-          ...state.templateData[state.currentTemplate],
-          [state.currentScene]: updatedScene,
+      const updatedNode = { ...node, ...updates } as EditorNodeWrapper;
+      return {
+        nodes: {
+          ...state.nodes,
+          [nodeKey]: updatedNode,
         },
-      },
+      };
     });
   }
 
@@ -180,23 +164,23 @@ export class NodeDomain implements Omit<INodeDomain, "lastDraggedNodeKey" | "las
    */
   deleteNode(nodeKey: string, options: NodeDeletionOptions = {}): void {
     const { recordHistory = true, skipKeyCleanup = false } = options;
-    
-    const state = this.getState();
-    const currentScene = state.templateData[state.currentTemplate]?.[state.currentScene];
 
-    if (!currentScene || !currentScene[nodeKey]) {
+    const state = this.getState();
+    const node = state.nodes[nodeKey];
+
+    if (!node || node.nodeType !== "dialogue") {
       return;
     }
 
     // 1. 실제 노드 삭제 수행
     this._performNodeDeletion(nodeKey);
 
-    // 2. 단일 삭제에서만 키 정리 수행 (다중 삭제에서는 마지막에 일괄 처리)
+    // 2. 단일 삭제에서만 키 정리 수행
     if (recordHistory && !skipKeyCleanup) {
-      // 삭제 후 현재 씬 상태를 가져와서 키 정리
       const updatedState = this.getState();
-      const updatedScene = updatedState.templateData[updatedState.currentTemplate]?.[updatedState.currentScene];
-      cleanupUnusedKeysAfterDeletion(updatedScene);
+      const dialogueNodes = Object.values(updatedState.nodes)
+        .filter((n): n is EditorNodeWrapper => n.nodeType === "dialogue");
+      cleanupUnusedKeysAfterDeletion(dialogueNodes);
       this.coreServices.pushToHistory("노드 삭제");
     }
   }
@@ -739,14 +723,11 @@ export class NodeDomain implements Omit<INodeDomain, "lastDraggedNodeKey" | "las
    */
   private _performNodeDeletion(nodeKey: string): void {
     const state = this.getState();
-    const currentScene = state.templateData[state.currentTemplate]?.[state.currentScene];
-
-    if (!currentScene) {
-      return;
-    }
+    const dialogueNodes = Object.values(state.nodes)
+      .filter((n): n is EditorNodeWrapper => n.nodeType === "dialogue");
 
     // 삭제할 노드를 참조하는 다른 노드들 찾기
-    const referencingNodes = this._findReferencingNodes(currentScene, nodeKey);
+    const referencingNodes = this._findReferencingNodes(dialogueNodes, nodeKey);
 
     // 참조 정리와 노드 삭제를 하나의 업데이트로 처리
     const finalScene = { ...currentScene };

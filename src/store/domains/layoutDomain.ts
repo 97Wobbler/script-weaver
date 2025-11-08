@@ -199,16 +199,14 @@ export class LayoutDomain implements ILayoutDomain {
     internal: boolean = false
   ): Promise<void> {
     const state = this.getState();
-    const currentScene =
-      state.templateData[state.currentTemplate]?.[state.currentScene];
+    const node = state.nodes[nodeKey];
 
-    // 1) 대화 노드인 경우: 기존 로직 유지
-    if (currentScene && currentScene[nodeKey]) {
-      // 후손 노드들 찾기
-      const descendantNodeKeys = this._findDescendantNodes(
-        nodeKey,
-        currentScene
-      );
+    if (!node) return;
+
+    // 노드 타입별 처리
+    if (node.nodeType === "dialogue") {
+      // 대화 노드: 후손 노드들 찾기
+      const descendantNodeKeys = this._findDescendantNodes(nodeKey, state.nodes);
 
       if (descendantNodeKeys.size === 0) {
         return;
@@ -216,13 +214,10 @@ export class LayoutDomain implements ILayoutDomain {
 
       const affectedNodeKeys = Array.from(descendantNodeKeys);
 
-      // 현재 위치 스냅샷 (향후 롤백 기능을 위해 보관)
-      // const beforePositions = this._captureNodePositions(affectedNodeKeys);
-
-      // 후손 레이아웃 시스템 실행 (앵커: 선택 노드)
+      // 후손 레이아웃 시스템 실행
       await this._runDescendantLayoutSystem(
         nodeKey,
-        currentScene,
+        state.nodes,
         affectedNodeKeys
       );
 
@@ -232,37 +227,10 @@ export class LayoutDomain implements ILayoutDomain {
       return;
     }
 
-    // 2) 씬/이벤트 노드인 경우: 연결된 시작/자식 대화 노드를 루트로 사용하여 후손 정렬
-    const sceneNodes =
-      (state as { sceneNodes?: Record<string, unknown> }).sceneNodes || {};
-    const eventNodes =
-      (state as { eventNodes?: Record<string, unknown> }).eventNodes || {};
-
-    // 씬 노드: startNodeKey 기준으로 후손 수집
-    if (sceneNodes[nodeKey]) {
-      // 씬 노드의 시작 노드가 속한 씬을 찾아서 전달
-      const sceneNode = sceneNodes[nodeKey] as { scene?: { startNodeKey?: string } };
-      const startNodeKey = sceneNode.scene?.startNodeKey;
-
-      // startNodeKey가 속한 씬 찾기
-      let sceneContainingStart = currentScene;
-      if (startNodeKey && !currentScene) {
-        const templateData = state.templateData[state.currentTemplate];
-        if (templateData) {
-          // 모든 씬을 순회하여 startNodeKey가 속한 씬을 찾음
-          for (const sceneName in templateData) {
-            const scene = templateData[sceneName];
-            if (scene && scene[startNodeKey]) {
-              sceneContainingStart = scene;
-              break;
-            }
-          }
-        }
-      }
-
-      // 자식 타입(대화/이벤트)과 무관하게 씬 노드를 앵커로 후손 레이아웃 실행
+    if (node.nodeType === "scene") {
+      // 씬 노드: startNodeKey 기준으로 레이아웃
       await this.coreServices.runLayoutSystem(
-        sceneContainingStart,
+        state.nodes,
         nodeKey,
         "descendant"
       );
@@ -272,31 +240,10 @@ export class LayoutDomain implements ILayoutDomain {
       return;
     }
 
-    // 이벤트 노드: childNodeKey 기준으로 후손 수집
-    if (eventNodes[nodeKey]) {
-      // 이벤트 노드의 자식 노드가 속한 씬을 찾아서 전달
-      const eventNode = eventNodes[nodeKey] as { childNodeKey?: string };
-      const childNodeKey = eventNode.childNodeKey;
-
-      // childNodeKey가 속한 씬 찾기
-      let sceneContainingChild = currentScene;
-      if (childNodeKey && !currentScene) {
-        const templateData = state.templateData[state.currentTemplate];
-        if (templateData) {
-          // 모든 씬을 순회하여 childNodeKey가 속한 씬을 찾음
-          for (const sceneName in templateData) {
-            const scene = templateData[sceneName];
-            if (scene && scene[childNodeKey]) {
-              sceneContainingChild = scene;
-              break;
-            }
-          }
-        }
-      }
-
-      // 자식 타입에 상관없이 이벤트 노드를 앵커로 후손 레이아웃 실행
+    if (node.nodeType === "event") {
+      // 이벤트 노드: 🎉 버그 수정 - nodes 맵 전달!
       await this.coreServices.runLayoutSystem(
-        sceneContainingChild,
+        state.nodes,
         nodeKey,
         "descendant"
       );
@@ -305,9 +252,6 @@ export class LayoutDomain implements ILayoutDomain {
       }
       return;
     }
-
-    // 해당 없음
-    return;
   }
 
   // ===== Private 헬퍼 메서드들 (20개) =====
@@ -710,7 +654,7 @@ export class LayoutDomain implements ILayoutDomain {
    */
   private _findRelatedNodes(
     nodeKey: string,
-    currentScene: Scene,
+    nodes: { [nodeKey: string]: import("../types/dialogue").NodeWrapper },
     maxDepth: number = Infinity
   ): Set<string> {
     const related = new Set<string>();
@@ -720,22 +664,49 @@ export class LayoutDomain implements ILayoutDomain {
       if (depth > maxDepth || visited.has(currentKey)) return;
       visited.add(currentKey);
 
-      const node = currentScene[currentKey];
+      const node = nodes[currentKey];
       if (!node) return;
 
-      const dialogue = node.dialogue;
+      // 대화 노드만 처리 (씬/이벤트 노드는 후손이 아님)
+      if (node.nodeType !== "dialogue") return;
 
+      const dialogueNode = node as import("../types/dialogue").EditorNodeWrapper;
+      const dialogue = dialogueNode.dialogue;
+
+      // 🎉 핵심 버그 수정: nextNodeKey가 이벤트 노드를 가리킬 수 있음!
       if (dialogue.type === "text" && dialogue.nextNodeKey) {
-        if (currentScene[dialogue.nextNodeKey]) {
-          related.add(dialogue.nextNodeKey);
-          findRelated(dialogue.nextNodeKey, depth + 1);
+        const nextNode = nodes[dialogue.nextNodeKey];
+        if (nextNode) {
+          if (nextNode.nodeType === "dialogue") {
+            // 대화 노드 → 대화 노드
+            related.add(dialogue.nextNodeKey);
+            findRelated(dialogue.nextNodeKey, depth + 1);
+          } else if (nextNode.nodeType === "event") {
+            // 대화 노드 → 이벤트 노드 → 대화 노드
+            const eventNode = nextNode as import("../types/dialogue").EventNodeWrapper;
+            if (eventNode.childNodeKey && nodes[eventNode.childNodeKey]) {
+              related.add(eventNode.childNodeKey);
+              findRelated(eventNode.childNodeKey, depth + 1);
+            }
+          }
         }
       } else if (dialogue.type === "choice") {
         const dAny = dialogue as any;
         for (const choice of Object.values(dAny.choices || {}) as any[]) {
-          if (choice.nextNodeKey && currentScene[choice.nextNodeKey]) {
-            related.add(choice.nextNodeKey);
-            findRelated(choice.nextNodeKey, depth + 1);
+          if (choice.nextNodeKey) {
+            const nextNode = nodes[choice.nextNodeKey];
+            if (nextNode) {
+              if (nextNode.nodeType === "dialogue") {
+                related.add(choice.nextNodeKey);
+                findRelated(choice.nextNodeKey, depth + 1);
+              } else if (nextNode.nodeType === "event") {
+                const eventNode = nextNode as import("../types/dialogue").EventNodeWrapper;
+                if (eventNode.childNodeKey && nodes[eventNode.childNodeKey]) {
+                  related.add(eventNode.childNodeKey);
+                  findRelated(eventNode.childNodeKey, depth + 1);
+                }
+              }
+            }
           }
         }
       }
@@ -750,9 +721,9 @@ export class LayoutDomain implements ILayoutDomain {
    */
   private _findDescendantNodes(
     nodeKey: string,
-    currentScene: Scene
+    nodes: { [nodeKey: string]: import("../types/dialogue").NodeWrapper }
   ): Set<string> {
-    return this._findRelatedNodes(nodeKey, currentScene, Infinity);
+    return this._findRelatedNodes(nodeKey, nodes, Infinity);
   }
 
   /**
@@ -760,11 +731,11 @@ export class LayoutDomain implements ILayoutDomain {
    */
   private async _runDescendantLayoutSystem(
     nodeKey: string,
-    currentScene: Scene,
+    nodes: { [nodeKey: string]: import("../types/dialogue").NodeWrapper },
     affectedNodeKeys: string[]
   ): Promise<void> {
     await this.coreServices.runLayoutSystem(
-      currentScene,
+      nodes,
       nodeKey,
       "descendant"
     );
