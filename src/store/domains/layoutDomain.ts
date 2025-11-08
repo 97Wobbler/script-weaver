@@ -240,9 +240,29 @@ export class LayoutDomain implements ILayoutDomain {
 
     // 씬 노드: startNodeKey 기준으로 후손 수집
     if (sceneNodes[nodeKey]) {
+      // 씬 노드의 시작 노드가 속한 씬을 찾아서 전달
+      const sceneNode = sceneNodes[nodeKey] as { scene?: { startNodeKey?: string } };
+      const startNodeKey = sceneNode.scene?.startNodeKey;
+
+      // startNodeKey가 속한 씬 찾기
+      let sceneContainingStart = currentScene;
+      if (startNodeKey && !currentScene) {
+        const templateData = state.templateData[state.currentTemplate];
+        if (templateData) {
+          // 모든 씬을 순회하여 startNodeKey가 속한 씬을 찾음
+          for (const sceneName in templateData) {
+            const scene = templateData[sceneName];
+            if (scene && scene[startNodeKey]) {
+              sceneContainingStart = scene;
+              break;
+            }
+          }
+        }
+      }
+
       // 자식 타입(대화/이벤트)과 무관하게 씬 노드를 앵커로 후손 레이아웃 실행
       await this.coreServices.runLayoutSystem(
-        currentScene,
+        sceneContainingStart,
         nodeKey,
         "descendant"
       );
@@ -254,9 +274,29 @@ export class LayoutDomain implements ILayoutDomain {
 
     // 이벤트 노드: childNodeKey 기준으로 후손 수집
     if (eventNodes[nodeKey]) {
+      // 이벤트 노드의 자식 노드가 속한 씬을 찾아서 전달
+      const eventNode = eventNodes[nodeKey] as { childNodeKey?: string };
+      const childNodeKey = eventNode.childNodeKey;
+
+      // childNodeKey가 속한 씬 찾기
+      let sceneContainingChild = currentScene;
+      if (childNodeKey && !currentScene) {
+        const templateData = state.templateData[state.currentTemplate];
+        if (templateData) {
+          // 모든 씬을 순회하여 childNodeKey가 속한 씬을 찾음
+          for (const sceneName in templateData) {
+            const scene = templateData[sceneName];
+            if (scene && scene[childNodeKey]) {
+              sceneContainingChild = scene;
+              break;
+            }
+          }
+        }
+      }
+
       // 자식 타입에 상관없이 이벤트 노드를 앵커로 후손 레이아웃 실행
       await this.coreServices.runLayoutSystem(
-        currentScene,
+        sceneContainingChild,
         nodeKey,
         "descendant"
       );
