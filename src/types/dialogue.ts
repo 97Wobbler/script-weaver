@@ -77,7 +77,7 @@ export type Dialogue = TextDialogue | ChoiceDialogue | InputDialogue;
 // 씬 메타데이터
 export interface SceneMeta {
   key: string;
-  description: string;
+  description?: string;
   startNodeKey?: string;
 }
 
@@ -87,65 +87,63 @@ export interface EventAction {
   eventType: "onEnter" | "onShow" | "onTrySkip" | "onExit";
 }
 
-// 씬 노드 래퍼 (별도 타입)
-export interface SceneNodeWrapper {
+// ===== v3.0 평탄한 데이터 구조 =====
+
+// 기본 노드 래퍼 (모든 노드의 공통 속성)
+export interface BaseNodeWrapper {
   nodeKey: string;
+  nodeType: "dialogue" | "scene" | "event";
+  position: { x: number; y: number };
+  hidden?: boolean;
+}
+
+// 대화 노드 래퍼
+export interface EditorNodeWrapper extends BaseNodeWrapper {
+  nodeType: "dialogue";
+  dialogue: Dialogue;
+}
+
+// 씬 노드 래퍼
+export interface SceneNodeWrapper extends BaseNodeWrapper {
   nodeType: "scene";
   scene: SceneMeta;
-  position: { x: number; y: number };
-  hidden?: boolean;
 }
-
-// 에디터에서 사용할 노드 래퍼 (위치 정보 포함) - 기존 구조 유지
-export interface EditorNodeWrapper {
-  nodeKey: string;
-  dialogue: Dialogue;
-  position: { x: number; y: number };
-  hidden?: boolean; // 노드 숨김 상태
-}
-
-// 씬 타입 (노드들의 집합) - 빈 객체도 허용
-export type Scene = { [nodeKey: string]: EditorNodeWrapper };
-
-// 템플릿 타입 (씬들의 집합) - 빈 객체도 허용
-export type TemplateDialogues = { [templateKey: string]: { [sceneKey: string]: Scene } };
-
-// 씬 노드들을 저장하는 별도 타입
-export type SceneNodes = { [nodeKey: string]: SceneNodeWrapper };
 
 // 이벤트 노드 래퍼
-export interface EventNodeWrapper {
-  nodeKey: string;
+export interface EventNodeWrapper extends BaseNodeWrapper {
   nodeType: "event";
   event: EventAction;
-  position: { x: number; y: number };
-  hidden?: boolean;
-  // 단일 자식 노드 (대화 노드)
   childNodeKey?: string;
 }
 
-// 이벤트 노드들을 저장하는 별도 타입
+// 노드 유니온 타입 (타입 가드용)
+export type NodeWrapper = EditorNodeWrapper | SceneNodeWrapper | EventNodeWrapper;
+
+// ===== 레거시 타입 (하위 호환성 - 추후 제거 예정) =====
+/** @deprecated v3.0에서 제거됨. NodeWrapper 사용 권장 */
+export type Scene = { [nodeKey: string]: EditorNodeWrapper };
+/** @deprecated v3.0에서 제거됨. 단일 템플릿만 지원 */
+export type TemplateDialogues = { [templateKey: string]: { [sceneKey: string]: Scene } };
+/** @deprecated v3.0에서 제거됨. NodeWrapper 사용 권장 */
+export type SceneNodes = { [nodeKey: string]: SceneNodeWrapper };
+/** @deprecated v3.0에서 제거됨. NodeWrapper 사용 권장 */
 export type EventNodes = { [nodeKey: string]: EventNodeWrapper };
 
 // 에디터 상태
 export interface EditorState {
-  currentTemplate: string;
-  templateData: TemplateDialogues;
-  currentScene: string;
+  templateName: string;
   selectedNodeKey?: string;
-  sceneNodes: SceneNodes; // 씬 노드들을 별도로 저장
-  eventNodes: EventNodes; // 이벤트 노드들을 별도로 저장
-  templateName: string; // 템플릿 이름
+  nodes: { [nodeKey: string]: NodeWrapper };
+  selectedNodeKeys?: Set<string>;
+  // UI 상태들 (기존 유지)
 }
 
-// CSV Export용 타입 - 실제 텍스트와 키 참조 모두 포함
+// CSV Export용 타입 - v3.0 평탄한 구조 (templateKey/sceneKey 제거)
 export interface DialogueCSVRow {
-  templateKey: string;
-  sceneKey: string;
   nodeKey: string;
   textKey: string;
   speakerKey: string;
-  // 실제 텍스트 필드 추가
+  // 실제 텍스트 필드
   speakerText: string;
   contentText: string;
   type: string;

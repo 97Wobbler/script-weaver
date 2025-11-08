@@ -1,8 +1,22 @@
-import type { TemplateDialogues, DialogueCSVRow, LocalizationCSVRow, ValidationResult } from "../types/dialogue";
+import type { TemplateDialogues, DialogueCSVRow, LocalizationCSVRow, ValidationResult, NodeWrapper } from "../types/dialogue";
 import type { LocalizationData } from "../store/localizationStore";
 import { TemplateDialoguesSchema, FlexibleTemplateDialoguesSchema } from "../schemas/dialogue";
 
-// 새로운 통합 내보내기 형식
+// v3.0 통합 내보내기 형식 (평탄한 구조)
+export interface ScriptWeaverExportV3 {
+  version: string;
+  templateName: string;
+  nodes: { [nodeKey: string]: NodeWrapper };
+  localizationData: LocalizationData;
+  metadata: {
+    exportedAt: string;
+    totalNodes: number;
+    totalKeys: number;
+  };
+}
+
+// v2.0 레거시 형식 (하위 호환성)
+/** @deprecated v3.0에서 제거됨 */
 export interface ScriptWeaverExport {
   version: string;
   templateData: TemplateDialogues;
@@ -14,7 +28,35 @@ export interface ScriptWeaverExport {
   };
 }
 
-// JSON Export 함수 (LocalizationStore 포함)
+// v3.0 JSON Export 함수
+export const exportToJSONV3 = (
+  templateName: string,
+  nodes: { [nodeKey: string]: NodeWrapper },
+  localizationData?: LocalizationData
+): string => {
+  try {
+    const totalNodes = Object.keys(nodes).length;
+
+    const exportData: ScriptWeaverExportV3 = {
+      version: "3.0.0",
+      templateName,
+      nodes,
+      localizationData: localizationData || {},
+      metadata: {
+        exportedAt: new Date().toISOString(),
+        totalNodes,
+        totalKeys: Object.keys(localizationData || {}).length,
+      },
+    };
+
+    return JSON.stringify(exportData, null, 2);
+  } catch (error) {
+    throw new Error(`JSON 내보내기 실패: ${error instanceof Error ? error.message : "알 수 없는 오류"}`);
+  }
+};
+
+// v2.0 레거시 JSON Export 함수
+/** @deprecated v3.0에서는 exportToJSONV3 사용 권장 */
 export const exportToJSON = (templateData: TemplateDialogues, localizationData?: LocalizationData): string => {
   try {
     // 노드 수 계산
@@ -176,6 +218,85 @@ export const importFromJSON = (
 };
 
 // CSV Export 함수 - 새로운 데이터 구조 지원
+// v3.0 CSV Export 함수 (templateKey/sceneKey 제거)
+export const exportToCSVV3 = (
+  nodes: { [nodeKey: string]: NodeWrapper },
+  localizationData: LocalizationData = {}
+): { dialogue: string; localization: string } => {
+  const dialogueRows: DialogueCSVRow[] = [];
+  const localizationRows: LocalizationCSVRow[] = [];
+
+  // 역인덱스(텍스트 -> 키) 구성
+  const textToKey = new Map<string, string>();
+  Object.entries(localizationData).forEach(([key, text]) => {
+    if (text && !textToKey.has(text)) textToKey.set(text, key);
+  });
+
+  // 대화 노드만 필터링하여 CSV 행 생성
+  Object.values(nodes)
+    .filter((node): node is import("../types/dialogue").EditorNodeWrapper => node.nodeType === "dialogue")
+    .forEach((nodeWrapper) => {
+      const { dialogue, nodeKey } = nodeWrapper;
+
+      // Dialogue CSV 행 생성
+      const dialogueRow: DialogueCSVRow = {
+        nodeKey,
+        textKey: (dialogue.contentText && textToKey.get(dialogue.contentText)) || "",
+        speakerKey: (dialogue.speakerText && textToKey.get(dialogue.speakerText)) || "",
+        speakerText: dialogue.speakerText || "",
+        contentText: dialogue.contentText || "",
+        type: dialogue.type,
+        choices_textKeys: "",
+        choices_texts: "",
+        choices_nextKeys: "",
+      };
+
+      // 선택지 정보 추가
+      if (dialogue.type === "choice") {
+        const choices = dialogue.choices || {};
+        const choiceTexts = Object.values(choices).map((choice) => choice.choiceText || "");
+        const textKeys = Object.values(choices).map((choice) => (choice.choiceText ? textToKey.get(choice.choiceText) || "" : ""));
+        const nextKeys = Object.values(choices).map((choice) => choice.nextNodeKey);
+
+        dialogueRow.choices_textKeys = textKeys.join(";");
+        dialogueRow.choices_texts = choiceTexts.join(";");
+        dialogueRow.choices_nextKeys = nextKeys.join(";");
+      }
+
+      dialogueRows.push(dialogueRow);
+    });
+
+  // LocalizationData를 LocalizationCSVRow로 변환
+  Object.entries(localizationData).forEach(([key, text]) => {
+    localizationRows.push({
+      key,
+      ko: text,
+    });
+  });
+
+  // CSV 문자열 생성 (templateKey/sceneKey 제거됨)
+  const dialogueCSV = convertToCSVString(dialogueRows, [
+    "nodeKey",
+    "textKey",
+    "speakerKey",
+    "speakerText",
+    "contentText",
+    "type",
+    "choices_textKeys",
+    "choices_texts",
+    "choices_nextKeys",
+  ]);
+
+  const localizationCSV = convertToCSVString(localizationRows, ["key", "ko"]);
+
+  return {
+    dialogue: dialogueCSV,
+    localization: localizationCSV,
+  };
+};
+
+// v2.0 레거시 CSV Export 함수
+/** @deprecated v3.0에서는 exportToCSVV3 사용 권장 */
 export const exportToCSV = (templateData: TemplateDialogues, localizationData: LocalizationData = {}): { dialogue: string; localization: string } => {
   const dialogueRows: DialogueCSVRow[] = [];
   const localizationRows: LocalizationCSVRow[] = [];
