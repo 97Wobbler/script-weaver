@@ -42,9 +42,7 @@ function App() {
     createChoiceNode,
     createSceneNode,
     createEventNode,
-    templateData,
-    currentTemplate,
-    currentScene,
+    nodes,
     updateTemplateName,
     exportToJSON,
     importFromJSON,
@@ -126,9 +124,9 @@ function App() {
     };
   }, []);
 
-  // 현재 씬의 노드 수 계산
-  const currentSceneData = templateData[currentTemplate]?.[currentScene];
-  const nodeCount = currentSceneData ? Object.keys(currentSceneData).length : 0;
+  // v3.0: 전체 노드 수 계산 (dialogue 노드만)
+  const dialogueNodes = Object.values(nodes).filter(n => n.nodeType === "dialogue");
+  const nodeCount = dialogueNodes.length;
   const canCreateNode = canCreateNewNode();
   const maxNodes = 100;
 
@@ -187,7 +185,7 @@ function App() {
 
   // 템플릿 이름 편집 모달 핸들러들
   const handleOpenTemplateNameModal = () => {
-    setTemplateNameInput(templateName);
+    setTemplateNameInput(templateName || "Untitled Project");
     setIsTemplateNameModalOpen(true);
   };
 
@@ -266,13 +264,11 @@ function App() {
       const content = await uploadFile();
       importFromJSON(content);
 
-      // 현재 노드 수와 템플릿 정보 확인
-      const newNodeCount = Object.values(templateData).reduce(
-        (sum, template) => sum + Object.values(template).reduce((sceneSum, scene) => sceneSum + Object.keys(scene).length, 0),
-        0
-      );
+      // v3.0: 현재 노드 수 확인
+      const state = useEditorStore.getState();
+      const newNodeCount = Object.values(state.nodes).filter(n => n.nodeType === "dialogue").length;
 
-      alert(`JSON 파일을 성공적으로 가져왔습니다!\n노드: ${newNodeCount}개\n템플릿: ${Object.keys(templateData).length}개`);
+      alert(`JSON 파일을 성공적으로 가져왔습니다!\n대화 노드: ${newNodeCount}개`);
     } catch (error) {
       alert(`JSON 가져오기 실패: ${error instanceof Error ? error.message : "알 수 없는 오류"}`);
     }

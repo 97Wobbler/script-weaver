@@ -37,7 +37,7 @@ export class AsyncOperationManager {
    * 비동기 작업 시작
    */
   startOperation(operationType: string): boolean {
-    if (!this.canStartOperation(operationType)) {
+    if (!this.canStartOperation()) {
       return false;
     }
 

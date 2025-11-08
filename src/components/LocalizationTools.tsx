@@ -72,9 +72,16 @@ export default function LocalizationTools({ showToast }: LocalizationToolsProps)
   // 게임용 JSON 출력
   const handleExportGameJSON = async () => {
     try {
-      const { templateData } = useEditorStore.getState();
+      // v3.0: nodes에서 templateData 형식으로 변환 (레거시 호환)
+      const { nodes } = useEditorStore.getState();
+      const dialogueNodes = Object.values(nodes).filter(n => n.nodeType === "dialogue") as import("../types/dialogue").EditorNodeWrapper[];
+      const legacyTemplateData: import("../types/dialogue").TemplateDialogues = {
+        default: {
+          main: dialogueNodes.reduce((acc, n) => ({ ...acc, [n.nodeKey]: n }), {})
+        }
+      };
       const { exportToGameJSON } = await import("../utils/importExport");
-      const gameJsonData = exportToGameJSON(templateData, localizationData);
+      const gameJsonData = exportToGameJSON(legacyTemplateData, localizationData);
       copyToClipboard(gameJsonData, "게임용 JSON");
     } catch {
       showToast("게임용 JSON 생성에 실패했습니다.", "warning");
@@ -83,34 +90,26 @@ export default function LocalizationTools({ showToast }: LocalizationToolsProps)
 
   // Choices CSV 생성 함수
   const generateChoicesCSV = (): string => {
-    const { templateData, currentTemplate } = useEditorStore.getState();
-    const template = templateData[currentTemplate];
-    if (!template) return "templateKey\tsceneKey\tchoiceKey\ttextKey\tnextNodeKey\tonSelectCallback\tparams\n";
+    // v3.0: nodes에서 선택지 추출
+    const { nodes } = useEditorStore.getState();
+    const dialogueNodes = Object.values(nodes).filter(n => n.nodeType === "dialogue") as import("../types/dialogue").EditorNodeWrapper[];
 
     const choices: string[] = [];
-    choices.push("templateKey\tsceneKey\tchoiceKey\ttextKey\tnextNodeKey\tonSelectCallback\tparams");
+    choices.push("nodeKey\tchoiceKey\ttextKey\tnextNodeKey\tonSelectCallback\tparams");
 
-    Object.entries(template).forEach(([sceneKey, sceneData]) => {
-      if (sceneData && typeof sceneData === 'object') {
-        Object.entries(sceneData).forEach(([, nodeWrapper]) => {
-          if (nodeWrapper && typeof nodeWrapper === 'object' && 'dialogue' in nodeWrapper) {
-            const dialogue = (nodeWrapper as { dialogue: { type?: string; choices?: Record<string, unknown> } }).dialogue;
-            if (dialogue?.type === "choice" && dialogue.choices) {
-              Object.entries(dialogue.choices).forEach(([choiceKey, choice]) => {
-                const choiceData = choice as { textKey?: string; nextNodeKey?: string; onSelectCallback?: string; params?: unknown[] };
-                const row = [
-                  currentTemplate,
-                  sceneKey,
-                  choiceKey,
-                  choiceData.textKey || "",
-                  choiceData.nextNodeKey || "",
-                  choiceData.onSelectCallback || "",
-                  JSON.stringify(choiceData.params || [])
-                ].join("\t");
-                choices.push(row);
-              });
-            }
-          }
+    dialogueNodes.forEach((nodeWrapper) => {
+      if (nodeWrapper.dialogue.type === "choice") {
+        const dialogue = nodeWrapper.dialogue as import("../types/dialogue").ChoiceDialogue;
+        Object.entries(dialogue.choices).forEach(([choiceKey, choice]) => {
+          const row = [
+            nodeWrapper.nodeKey,
+            choiceKey,
+            choice.textKeyRef || "",
+            choice.nextNodeKey || "",
+            choice.onSelectedCallbackKey || "",
+            "" // params 필드 제거됨
+          ].join("\t");
+          choices.push(row);
         });
       }
     });

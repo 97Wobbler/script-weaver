@@ -85,6 +85,7 @@ export class NodeOperationsDomain {
 
     const node: EditorNodeWrapper = {
       nodeKey,
+      nodeType: "dialogue",
       dialogue,
       position,
       hidden: false,
@@ -137,6 +138,7 @@ export class NodeOperationsDomain {
 
     const node: EditorNodeWrapper = {
       nodeKey,
+      nodeType: "dialogue",
       dialogue,
       position,
       hidden: false,
@@ -191,22 +193,24 @@ export class NodeOperationsDomain {
    */
   copySelectedNodes(): void {
     const state = this.getState();
-    const currentScene = state.templateData[state.currentTemplate]?.[state.currentScene];
-    if (!currentScene) return;
+    // v3.0: nodes 맵에서 dialogue 노드만 추출
+    const dialogueNodesMap = Object.values(state.nodes)
+      .filter(n => n.nodeType === "dialogue")
+      .reduce((acc, n) => ({ ...acc, [n.nodeKey]: n as EditorNodeWrapper }), {} as Record<string, EditorNodeWrapper>);
 
     // 선택된 노드가 있으면 선택된 노드들을, 없으면 현재 선택된 단일 노드를 복사
     const targetKeys = state.selectedNodeKeys.size > 0 ? Array.from(state.selectedNodeKeys) : state.selectedNodeKey ? [state.selectedNodeKey] : [];
 
     const nodesToCopy: EditorNodeWrapper[] = [];
     targetKeys.forEach((nodeKey: string) => {
-      const node = this.coreServices.getNode(currentScene, nodeKey);
+      const node = dialogueNodesMap[nodeKey];
       if (node) {
         nodesToCopy.push(JSON.parse(JSON.stringify(node)));
       }
     });
 
     // 선택된 노드들 간의 내부 연결 관계 추출
-    const connections = this._extractInternalConnections(targetKeys, currentScene);
+    const connections = this._extractInternalConnections(targetKeys, dialogueNodesMap);
 
     clipboardData = {
       nodes: nodesToCopy,
@@ -242,31 +246,17 @@ export class NodeOperationsDomain {
     // 3. 새 노드들 생성 및 ID 매핑 테이블 생성
     const { newNodes, newNodeKeys, nodeIdMapping } = this._createPastedNodesWithMapping(startX, startY);
 
-    // 4. 모든 노드를 한 번에 추가
-    this.setState((currentState: Record<string, unknown>) => {
-      let updatedState = { ...currentState };
+    // 4. 모든 노드를 한 번에 추가 (v3.0: 통합 nodes 맵 사용)
+    this.setState((currentState) => {
+      const updatedNodes = { ...currentState.nodes };
 
       newNodes.forEach((node) => {
-        const newTemplateData = this._ensureSceneExists(updatedState.templateData, updatedState.currentTemplate, updatedState.currentScene);
-
-        const currentScene = newTemplateData[updatedState.currentTemplate][updatedState.currentScene];
-        const updatedScene = this.coreServices.setNode(currentScene, node.nodeKey, node);
-
-        updatedState = {
-          ...updatedState,
-          templateData: {
-            ...newTemplateData,
-            [updatedState.currentTemplate]: {
-              ...newTemplateData[updatedState.currentTemplate],
-              [updatedState.currentScene]: updatedScene,
-            },
-          },
-          selectedNodeKey: node.nodeKey,
-        };
+        updatedNodes[node.nodeKey] = node;
       });
 
       return {
-        ...updatedState,
+        nodes: updatedNodes,
+        selectedNodeKey: newNodes.length > 0 ? newNodes[newNodes.length - 1].nodeKey : currentState.selectedNodeKey,
         selectedNodeKeys: new Set(newNodeKeys),
       };
     });
@@ -292,11 +282,11 @@ export class NodeOperationsDomain {
    */
   duplicateNode(nodeKey: string): string {
     const state = this.getState();
-    const currentScene = state.templateData[state.currentTemplate]?.[state.currentScene];
-    if (!currentScene) return "";
+    // v3.0: nodes 맵에서 직접 조회
+    const nodeWrapper = state.nodes[nodeKey];
+    if (!nodeWrapper || nodeWrapper.nodeType !== "dialogue") return "";
 
-    const originalNode = this.coreServices.getNode(currentScene, nodeKey);
-    if (!originalNode) return "";
+    const originalNode = nodeWrapper as EditorNodeWrapper;
 
     // 임시로 클립보드에 저장하고 붙여넣기 (단일 노드는 연결 없음)
     const originalClipboard = { ...clipboardData };
@@ -330,8 +320,11 @@ export class NodeOperationsDomain {
 
     // 삭제 후 현재 씬 상태를 가져와서 키 정리
     const updatedState = this.getState();
-    const updatedScene = updatedState.templateData[updatedState.currentTemplate]?.[updatedState.currentScene];
-    cleanupUnusedKeysAfterDeletion(updatedScene);
+    // v3.0: nodes 맵에서 dialogue 노드만 추출
+    const updatedDialogueNodesMap = Object.values(updatedState.nodes)
+      .filter(n => n.nodeType === "dialogue")
+      .reduce((acc, n) => ({ ...acc, [n.nodeKey]: n as EditorNodeWrapper }), {} as Record<string, EditorNodeWrapper>);
+    cleanupUnusedKeysAfterDeletion(updatedDialogueNodesMap);
 
     this._finalizeNodesDeletion(targetKeys);
   }
@@ -344,16 +337,15 @@ export class NodeOperationsDomain {
     const targetKeys = state.selectedNodeKeys.size > 0 ? Array.from(state.selectedNodeKeys) : state.selectedNodeKey ? [state.selectedNodeKey] : [];
 
     targetKeys.forEach((nodeKey: string) => {
-      const currentScene = state.templateData[state.currentTemplate]?.[state.currentScene];
-      if (!currentScene) return;
+      // v3.0: nodes 맵에서 직접 조회
+      const nodeWrapper = state.nodes[nodeKey];
+      if (!nodeWrapper || nodeWrapper.nodeType !== "dialogue") return;
 
-      const node = this.coreServices.getNode(currentScene, nodeKey);
-      if (node) {
-        this.nodeDomain.moveNode(nodeKey, {
-          x: node.position.x + deltaX,
-          y: node.position.y + deltaY,
-        });
-      }
+      const node = nodeWrapper as EditorNodeWrapper;
+      this.nodeDomain.moveNode(nodeKey, {
+        x: node.position.x + deltaX,
+        y: node.position.y + deltaY,
+      });
     });
   }
 
@@ -364,11 +356,12 @@ export class NodeOperationsDomain {
    */
   addChoice(nodeKey: string, choiceKey: string, choiceText: string, nextNodeKey: string = ""): void {
     const state = this.getState();
-    const currentScene = state.templateData[state.currentTemplate]?.[state.currentScene];
-    if (!currentScene) return;
+    // v3.0: nodes 맵에서 직접 조회
+    const nodeWrapper = state.nodes[nodeKey];
+    if (!nodeWrapper || nodeWrapper.nodeType !== "dialogue") return;
 
-    const node = this.coreServices.getNode(currentScene, nodeKey);
-    if (!node || node.dialogue.type !== "choice") return;
+    const node = nodeWrapper as EditorNodeWrapper;
+    if (node.dialogue.type !== "choice") return;
 
     // 로컬라이제이션 키 생성
     const localizationStore = useLocalizationStore.getState();
@@ -397,11 +390,12 @@ export class NodeOperationsDomain {
    */
   removeChoice(nodeKey: string, choiceKey: string): void {
     const state = this.getState();
-    const currentScene = state.templateData[state.currentTemplate]?.[state.currentScene];
-    if (!currentScene) return;
+    // v3.0: nodes 맵에서 직접 조회
+    const nodeWrapper = state.nodes[nodeKey];
+    if (!nodeWrapper || nodeWrapper.nodeType !== "dialogue") return;
 
-    const node = this.coreServices.getNode(currentScene, nodeKey);
-    if (!node || node.dialogue.type !== "choice") return;
+    const node = nodeWrapper as EditorNodeWrapper;
+    if (node.dialogue.type !== "choice") return;
 
     const choice = node.dialogue.choices?.[choiceKey];
     if (!choice) return;
@@ -532,9 +526,12 @@ export class NodeOperationsDomain {
   private _getNodesForDeletion(): { targetKeys: string[]; currentScene: Scene | null } {
     const state = this.getState();
     const targetKeys = state.selectedNodeKeys.size > 0 ? Array.from(state.selectedNodeKeys) : state.selectedNodeKey ? [state.selectedNodeKey] : [];
-    const currentScene = state.templateData[state.currentTemplate]?.[state.currentScene] || null;
+    // v3.0: nodes 맵에서 dialogue 노드만 추출 (레거시 Scene 타입으로 변환)
+    const currentScene = Object.values(state.nodes)
+      .filter(n => n.nodeType === "dialogue")
+      .reduce((acc, n) => ({ ...acc, [n.nodeKey]: n as EditorNodeWrapper }), {} as Record<string, EditorNodeWrapper>);
 
-    return { targetKeys, currentScene };
+    return { targetKeys, currentScene: Object.keys(currentScene).length > 0 ? currentScene : null };
   }
 
   private _performNodesDeletion(targetKeys: string[]): void {
@@ -625,14 +622,24 @@ export class NodeOperationsDomain {
     }
 
     const state = this.getState();
-    const currentScene = state.templateData[state.currentTemplate]?.[state.currentScene];
-    if (!currentScene) {
+    // v3.0: nodes 맵에서 dialogue 노드만 추출 (레거시 Scene 타입으로 변환)
+    const currentScene = Object.values(state.nodes)
+      .filter(n => n.nodeType === "dialogue")
+      .reduce((acc, n) => ({ ...acc, [n.nodeKey]: n as EditorNodeWrapper }), {} as Record<string, EditorNodeWrapper>);
+
+    if (Object.keys(currentScene).length === 0) {
       this.coreServices.endCompoundAction();
       return { isValid: false, fromNode: null, choice: null, currentScene: null };
     }
 
-    const fromNode = this.coreServices.getNode(currentScene, fromNodeKey);
-    if (!fromNode || fromNode.dialogue.type !== "choice") {
+    const fromNodeWrapper = state.nodes[fromNodeKey];
+    if (!fromNodeWrapper || fromNodeWrapper.nodeType !== "dialogue") {
+      this.coreServices.endCompoundAction();
+      return { isValid: false, fromNode: null, choice: null, currentScene: null };
+    }
+
+    const fromNode = fromNodeWrapper as EditorNodeWrapper;
+    if (fromNode.dialogue.type !== "choice") {
       this.coreServices.endCompoundAction();
       return { isValid: false, fromNode: null, choice: null, currentScene: null };
     }
@@ -671,6 +678,7 @@ export class NodeOperationsDomain {
 
     const newNode: EditorNodeWrapper = {
       nodeKey: newNodeKey,
+      nodeType: "dialogue",
       dialogue,
       position: tempPosition,
       hidden: true, // 감춰진 상태로 생성
@@ -694,15 +702,15 @@ export class NodeOperationsDomain {
     this.nodeDomain.addNode(newNode);
 
     // 선택지 연결 업데이트
-    const updatedChoice = { ...choice, nextNodeKey: newNodeKey };
+    const updatedChoice = { ...choice, nextNodeKey: newNodeKey } as any;
     const updatedChoices = { ...(fromNode.dialogue as ChoiceDialogue).choices, [choiceKey]: updatedChoice };
 
     this.nodeDomain.updateNode(fromNodeKey, {
       dialogue: {
         ...fromNode.dialogue,
         choices: updatedChoices,
-      },
-    });
+      } as any,
+    } as any);
   }
 
   private async _finalizeChoiceNodeCreation(fromNodeKey: string, newNodeKey: string): Promise<void> {
@@ -731,8 +739,12 @@ export class NodeOperationsDomain {
     }
 
     const state = this.getState();
-    const currentScene = state.templateData[state.currentTemplate]?.[state.currentScene];
-    if (!currentScene) {
+    // v3.0: nodes 맵에서 dialogue 노드만 추출 (레거시 Scene 타입으로 변환)
+    const currentScene = Object.values(state.nodes)
+      .filter(n => n.nodeType === "dialogue")
+      .reduce((acc, n) => ({ ...acc, [n.nodeKey]: n as EditorNodeWrapper }), {} as Record<string, EditorNodeWrapper>);
+
+    if (Object.keys(currentScene).length === 0) {
       this.coreServices.endCompoundAction();
       return { isValid: false, fromNode: null, currentScene: null };
     }
@@ -767,6 +779,7 @@ export class NodeOperationsDomain {
 
     const newNode: EditorNodeWrapper = {
       nodeKey: newNodeKey,
+      nodeType: "dialogue",
       dialogue,
       position: tempPosition,
       hidden: true, // 감춰진 상태로 생성
@@ -792,8 +805,8 @@ export class NodeOperationsDomain {
       dialogue: {
         ...fromNode.dialogue,
         nextNodeKey: newNodeKey,
-      },
-    });
+      } as any,
+    } as any);
   }
 
   private async _finalizeTextNodeCreation(fromNodeKey: string, newNodeKey: string): Promise<void> {
@@ -865,8 +878,8 @@ export class NodeOperationsDomain {
     const state = this.getState();
     let restoredCount = 0;
 
-    // 노드별로 연결을 그룹화하여 한 번에 업데이트
-    const nodeUpdates = new Map<string, { choices?: Record<string, unknown>; nextNodeKey?: string }>();
+    // v3.0: 노드별로 연결을 그룹화하여 한 번에 업데이트
+    const nodeUpdates = new Map<string, Partial<EditorNodeWrapper>>();
 
     clipboardData.connections.forEach((connection) => {
       const newSourceKey = nodeIdMapping.get(connection.sourceNodeKey);
@@ -876,15 +889,12 @@ export class NodeOperationsDomain {
         return;
       }
 
-      const currentScene = state.templateData[state.currentTemplate]?.[state.currentScene];
-      if (!currentScene) {
+      const node = state.nodes[newSourceKey];
+      if (!node || node.nodeType !== "dialogue") {
         return;
       }
 
-      const sourceNode = this.coreServices.getNode(currentScene, newSourceKey);
-      if (!sourceNode) {
-        return;
-      }
+      const sourceNode = node as EditorNodeWrapper;
 
       if (connection.connectionType === "text" && sourceNode.dialogue.type === "text") {
         // 텍스트 노드 연결 복원
@@ -892,7 +902,7 @@ export class NodeOperationsDomain {
           dialogue: {
             ...sourceNode.dialogue,
             nextNodeKey: newTargetKey,
-          },
+          } as any,
         });
         restoredCount++;
       } else if (connection.connectionType === "choice" && connection.choiceKey && sourceNode.dialogue.type === "choice") {
@@ -903,7 +913,7 @@ export class NodeOperationsDomain {
         if (choice) {
           // 기존 업데이트가 있는지 확인하고 병합
           const existingUpdate = nodeUpdates.get(newSourceKey);
-          const baseChoices = existingUpdate?.dialogue?.choices || choiceDialogue.choices;
+          const baseChoices = (existingUpdate?.dialogue as any)?.choices || choiceDialogue.choices;
 
           const updatedChoices = {
             ...baseChoices,
@@ -917,7 +927,7 @@ export class NodeOperationsDomain {
             dialogue: {
               ...sourceNode.dialogue,
               choices: updatedChoices,
-            },
+            } as any,
           });
 
           restoredCount++;

@@ -131,11 +131,26 @@ export type EventNodes = { [nodeKey: string]: EventNodeWrapper };
 
 // 에디터 상태
 export interface EditorState {
+  // v3.0 필수 필드
   templateName: string;
   selectedNodeKey?: string;
   nodes: { [nodeKey: string]: NodeWrapper };
   selectedNodeKeys?: Set<string>;
-  // UI 상태들 (기존 유지)
+
+  // 레거시 필드 (하위 호환성 - optional)
+  /** @deprecated v3.0에서 제거됨 */
+  currentTemplate?: string;
+  /** @deprecated v3.0에서 제거됨 */
+  templateData?: TemplateDialogues;
+  /** @deprecated v3.0에서 제거됨 */
+  currentScene?: string;
+  /** @deprecated v3.0에서 제거됨 */
+  sceneNodes?: SceneNodes;
+  /** @deprecated v3.0에서 제거됨 */
+  eventNodes?: EventNodes;
+
+  // UI 상태 (다른 도메인에서 추가)
+  showToast?: (message: string, type: "success" | "info" | "warning") => void;
 }
 
 // CSV Export용 타입 - v3.0 평탄한 구조 (templateKey/sceneKey 제거)

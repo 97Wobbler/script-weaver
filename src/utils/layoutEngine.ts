@@ -57,8 +57,8 @@ export function buildUnifiedGraph(
   Object.values(scene).forEach((w) => {
     const nodeType = w.dialogue.type === "choice" ? "choice" : "text";
     nodes.push({ id: w.nodeKey, type: nodeType, position: w.position, data: w });
-    if (w.dialogue.nextNodeKey) {
-      const t = w.dialogue.nextNodeKey;
+    if ((w.dialogue as any).nextNodeKey) {
+      const t = (w.dialogue as any).nextNodeKey;
       edges.push({ id: `${w.nodeKey}-${t}`, source: w.nodeKey, target: t });
     }
     if (w.dialogue.type === "choice") {
@@ -607,8 +607,9 @@ export class UnifiedLayoutRunner {
     // 내부 measureNodes 사용: EditorNodeWrapper 형태로 어댑트
     const wrappers: EditorNodeWrapper[] = nodes.map((n) => ({
       nodeKey: n.id,
+      nodeType: "dialogue",
       position: n.position || { x: 0, y: 0 },
-      dialogue: { type: n.type === "choice" ? "choice" : "text" } as { type: "text" | "choice" },
+      dialogue: { type: n.type === "choice" ? "choice" : "text" } as any,
     }));
 
     // 2단계: DOM 실측

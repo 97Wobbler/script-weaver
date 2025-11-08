@@ -18,14 +18,17 @@ export function convertEventChipToNode(data: EventChipDragData) {
 	const eventNodeKey = state.createEventNode(data.eventKey, "onEnter");
 
 	if (data.sourceNodeKey) {
-		const currentSceneData = state.templateData[state.currentTemplate]?.[state.currentScene];
-		const sourceNode = currentSceneData?.[data.sourceNodeKey];
-		if (sourceNode && (sourceNode.dialogue.type === "text" || sourceNode.dialogue.type === "choice")) {
-			const updatedDialogue = {
-				...sourceNode.dialogue,
-				onShow: undefined,
-			} as Dialogue;
-			state.updateDialogue(data.sourceNodeKey, updatedDialogue);
+		// v3.0: 통합 nodes 맵 사용
+		const node = state.nodes[data.sourceNodeKey];
+		if (node && node.nodeType === "dialogue") {
+			const sourceNode = node as import("../types/dialogue").EditorNodeWrapper;
+			if (sourceNode.dialogue.type === "text" || sourceNode.dialogue.type === "choice") {
+				const updatedDialogue = {
+					...sourceNode.dialogue,
+					onShow: undefined,
+				} as Dialogue;
+				state.updateDialogue(data.sourceNodeKey, updatedDialogue);
+			}
 		}
 	}
 

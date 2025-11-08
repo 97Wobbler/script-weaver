@@ -98,14 +98,18 @@ export interface ICoreServices {
   /**
    * 레이아웃 시스템을 실행합니다.
    *
-   * @param currentScene - 현재 씬
+   * @param nodes - v3.0 통합 노드 맵
    * @param rootNodeId - 루트 노드 ID
    * @param layoutType - 레이아웃 유형
    *
    * **사용 빈도**: 3회 호출됨
    * **호출 도메인**: LAYOUT
    */
-  runLayoutSystem(currentScene: Scene, rootNodeId: string, layoutType: LayoutType): Promise<void>;
+  runLayoutSystem(
+    nodes: { [nodeKey: string]: import("../../types/dialogue").NodeWrapper },
+    rootNodeId: string,
+    layoutType: LayoutType
+  ): Promise<void>;
 
   /**
    * 씬에서 노드를 조회합니다.
@@ -1057,7 +1061,10 @@ export type Optional<T, K extends keyof T> = Omit<T, K> & Partial<Pick<T, K>>;
  */
 export interface IEditorStore extends EditorState, IProjectDomain, IHistoryDomain, INodeDomain, INodeOperationsDomain, ILayoutDomain {
   // EditorState에서 모든 상태를 상속받고, 도메인 인터페이스에서 메서드를 상속받음
-  
+
+  // v3.0 명시적 nodes 선언 (EditorState에서 상속받지만 TypeScript 해석을 위해 명시)
+  nodes: { [nodeKey: string]: import("../../types/dialogue").NodeWrapper };
+
   // ===== 씬 노드 관련 함수 =====
   createSceneNode: (sceneKey: string, description: string) => string;
   updateSceneNode: (nodeKey: string, sceneKey: string, description: string) => void;
@@ -1078,9 +1085,12 @@ export interface IEditorStore extends EditorState, IProjectDomain, IHistoryDomai
  * 에디터 상태 타입 (기본 상태만 포함)
  */
 export interface EditorState {
-  currentTemplate: string;
-  templateData: TemplateDialogues;
-  currentScene: string;
+  /** @deprecated v3.0에서 제거됨 - 하위 호환성 유지 */
+  currentTemplate?: string;
+  /** @deprecated v3.0에서 제거됨 - 하위 호환성 유지 */
+  templateData?: TemplateDialogues;
+  /** @deprecated v3.0에서 제거됨 - 하위 호환성 유지 */
+  currentScene?: string;
   selectedNodeKey?: string;
 
   // NODE DOMAIN 상태

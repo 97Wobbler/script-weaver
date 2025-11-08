@@ -69,7 +69,7 @@ export default function PropertyPanel() {
     }
   }, [isResizing, handleResizeMove]);
 
-  const currentSceneData = templateData[currentTemplate]?.[currentScene];
+  const currentSceneData = templateData?.[currentTemplate || ""]?.[currentScene || ""];
   const selectedNode = selectedNodeKey ? currentSceneData?.[selectedNodeKey] : undefined;
   
   // 다중 선택 처리는 현재 패널에서 사용하지 않음
@@ -80,7 +80,7 @@ export default function PropertyPanel() {
         speakerText: selectedNode.dialogue.speakerText || "",
         contentText: selectedNode.dialogue.contentText || "",
         choiceTexts:
-          selectedNode.dialogue.type === "choice" ? Object.fromEntries(Object.entries(selectedNode.dialogue.choices).map(([key, choice]) => [key, choice.choiceText])) : {},
+          selectedNode.dialogue.type === "choice" ? Object.fromEntries(Object.entries(selectedNode.dialogue.choices).map(([key, choice]) => [key, (choice as any).choiceText])) : {},
       };
       setLocalTextState(newLocalState);
     } else {
@@ -315,7 +315,7 @@ export default function PropertyPanel() {
                       <button onClick={() => handleRemoveChoice(choiceKey)} className="text-red-500 hover:text-red-700 text-sm">삭제</button>
                     </div>
                     <input type="text" value={localTextState.choiceTexts[choiceKey] || ""} onChange={(e) => handleLocalChoiceTextChange(choiceKey, e.target.value)} onBlur={() => commitChoiceText(choiceKey)} onKeyDown={handleChoiceKeyDown(choiceKey)} onCompositionStart={handleChoiceCompositionStart(choiceKey)} onCompositionEnd={handleChoiceCompositionEnd(choiceKey)} placeholder="선택지 텍스트" className="w-full px-2 py-1 text-sm border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-blue-500" />
-                    <div className="mt-2 text-xs text-gray-500">다음 노드: {choice.nextNodeKey || "미연결"}</div>
+                    <div className="mt-2 text-xs text-gray-500">다음 노드: {(choice as any).nextNodeKey || "미연결"}</div>
                   </div>
                 ))}
               </div>

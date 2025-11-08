@@ -30,8 +30,7 @@ export default function EventNode({ data, selected }: NodeProps<EventNodeData>) 
     e.stopPropagation();
     const current = eventNodes?.[nodeKey];
     if (!current || !current.childNodeKey) return;
-    useEditorStore.setState((state: { eventNodes: Record<string, EventNodeStateEntry> }) => ({
-      ...state,
+    useEditorStore.setState((state) => ({
       eventNodes: {
         ...state.eventNodes,
         [nodeKey]: {
@@ -39,7 +38,7 @@ export default function EventNode({ data, selected }: NodeProps<EventNodeData>) 
           childNodeKey: undefined,
         },
       },
-    }));
+    } as any));
     pushToHistory?.(`이벤트 노드 연결 해제: ${nodeKey}`);
   };
 

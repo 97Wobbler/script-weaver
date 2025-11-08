@@ -129,21 +129,21 @@ export const createProjectDomain = (
     createTemplate: (templateKey: string) => {
       const state = get();
       set({
-        templateData: ensureTemplateExists(state.templateData, templateKey),
+        templateData: ensureTemplateExists(state.templateData || {}, templateKey),
       });
     },
 
     createScene: (templateKey: string, sceneKey: string) => {
       const state = get();
       set({
-        templateData: ensureSceneExists(state.templateData, templateKey, sceneKey),
+        templateData: ensureSceneExists(state.templateData || {}, templateKey, sceneKey),
       });
     },
 
     // 검증
     validateCurrentScene: () => {
       const state = get();
-      const currentScene = state.templateData[state.currentTemplate]?.[state.currentScene];
+      const currentScene = state.templateData?.[state.currentTemplate || ""]?.[state.currentScene || ""];
       const errors: string[] = [];
 
       if (!currentScene) {
@@ -151,7 +151,7 @@ export const createProjectDomain = (
       }
 
       Object.entries(currentScene).forEach(([nodeKey, node]) => {
-        const dialogue = node.dialogue;
+        const dialogue = (node as any).dialogue;
 
         // 기본 필드 검증
         if (!dialogue.contentText?.trim() && !dialogue.textKeyRef?.trim()) {
@@ -173,10 +173,11 @@ export const createProjectDomain = (
 
           // 각 선택지의 nextNodeKey 검증
           Object.entries(dialogue.choices).forEach(([choiceKey, choice]) => {
-            if (!choice.nextNodeKey) {
+            const c = choice as any;
+            if (!c.nextNodeKey) {
               errors.push(`노드 ${nodeKey}, 선택지 ${choiceKey}: nextNodeKey가 비어있습니다.`);
-            } else if (!getNode(currentScene, choice.nextNodeKey)) {
-              errors.push(`노드 ${nodeKey}, 선택지 ${choiceKey}: 존재하지 않는 노드 '${choice.nextNodeKey}'를 참조합니다.`);
+            } else if (!getNode(currentScene, c.nextNodeKey)) {
+              errors.push(`노드 ${nodeKey}, 선택지 ${choiceKey}: 존재하지 않는 노드 '${c.nextNodeKey}'를 참조합니다.`);
             }
           });
         }
@@ -190,7 +191,7 @@ export const createProjectDomain = (
 
     validateAllData: () => {
       const state = get();
-      return validateTemplateData(state.templateData);
+      return validateTemplateData(state.templateData || {});
     },
 
     // Import/Export - LocalizationStore 연동
@@ -198,14 +199,14 @@ export const createProjectDomain = (
       const state = get();
       const localizationStore = useLocalizationStore.getState();
       const localizationData = localizationStore.exportLocalizationData();
-      return exportToGameJSONUtil(state.templateData, localizationData);
+      return exportToGameJSONUtil(state.templateData || {}, localizationData);
     },
 
     exportToCSV: () => {
       const state = get();
       const localizationStore = useLocalizationStore.getState();
       const localizationData = localizationStore.exportLocalizationData();
-      return exportToCSVUtil(state.templateData, localizationData);
+      return exportToCSVUtil(state.templateData || {}, localizationData);
     },
 
     importFromJSON: (jsonString: string) => {
@@ -244,7 +245,7 @@ export const createProjectDomain = (
     },
 
     // 데이터 초기화/로드/마이그레이션
-    resetEditor: () => set(initialState),
+    resetEditor: () => set(initialState as any),
 
     loadFromLocalStorage: () => {
       // persist 미들웨어가 자동으로 처리하므로 별도 구현 불필요
@@ -254,7 +255,7 @@ export const createProjectDomain = (
       const state = get();
 
       // 마이그레이션 필요 여부 체크
-      if (!needsMigration(state.templateData)) {
+      if (!needsMigration(state.templateData as any)) {
         return;
       }
 
@@ -263,7 +264,7 @@ export const createProjectDomain = (
       const existingLocalizationData = localizationStore.exportLocalizationData();
 
       // 마이그레이션 실행
-      const migrationResult = migrateTemplateData(state.templateData, existingLocalizationData);
+      const migrationResult = migrateTemplateData(state.templateData as any, existingLocalizationData);
 
       if (migrationResult.result.success) {
         // 성공적으로 마이그레이션된 경우 데이터 업데이트

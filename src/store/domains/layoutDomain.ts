@@ -97,14 +97,14 @@ export class LayoutDomain implements ILayoutDomain {
     choiceKey?: string
   ): NodePosition {
     const state = this.getState();
-    const currentScene =
-      state.templateData[state.currentTemplate]?.[state.currentScene];
+    // v3.0: nodes 맵에서 직접 조회
+    const parentNodeWrapper = state.nodes[parentNodeKey];
 
-    if (!currentScene || !currentScene[parentNodeKey]) {
+    if (!parentNodeWrapper || parentNodeWrapper.nodeType !== "dialogue") {
       return this.getNextNodePosition();
     }
 
-    const parentNode = currentScene[parentNodeKey];
+    const parentNode = parentNodeWrapper as EditorNodeWrapper;
     const parentDimensions = this._getRealNodeDimensions(parentNodeKey);
 
     if (parentNode.dialogue.type === "text") {
@@ -127,14 +127,16 @@ export class LayoutDomain implements ILayoutDomain {
    */
   async arrangeAllNodes(internal: boolean = false): Promise<void> {
     const state = this.getState();
-    const currentScene =
-      state.templateData[state.currentTemplate]?.[state.currentScene];
+    // v3.0: nodes 맵에서 dialogue 노드만 추출
+    const dialogueNodes = Object.values(state.nodes)
+      .filter(n => n.nodeType === "dialogue")
+      .reduce((acc, n) => ({ ...acc, [n.nodeKey]: n as EditorNodeWrapper }), {} as Record<string, EditorNodeWrapper>);
 
-    if (!currentScene) {
+    if (Object.keys(dialogueNodes).length === 0) {
       return;
     }
 
-    const allNodeKeys = Object.keys(currentScene);
+    const allNodeKeys = Object.keys(dialogueNodes);
     if (allNodeKeys.length === 0) {
       return;
     }
@@ -143,10 +145,10 @@ export class LayoutDomain implements ILayoutDomain {
     const beforePositions = this._captureNodePositions(allNodeKeys);
 
     // 루트 노드 찾기 (하위 호환성을 위해 유지)
-    const rootNodeKey = this._findRootNodeForLayout(currentScene, allNodeKeys);
+    const rootNodeKey = this._findRootNodeForLayout(dialogueNodes, allNodeKeys);
 
     // 글로벌 레이아웃 시스템 실행 (다중 그래프 지원)
-    await this._runGlobalLayoutSystem(currentScene, rootNodeKey);
+    await this._runGlobalLayoutSystem(dialogueNodes, rootNodeKey);
 
     // 결과 처리
     this._handleLayoutResult(beforePositions, allNodeKeys);
@@ -164,15 +166,17 @@ export class LayoutDomain implements ILayoutDomain {
     internal: boolean = false
   ): Promise<void> {
     const state = this.getState();
-    const currentScene =
-      state.templateData[state.currentTemplate]?.[state.currentScene];
+    // v3.0: nodes 맵에서 dialogue 노드만 추출
+    const dialogueNodes = Object.values(state.nodes)
+      .filter(n => n.nodeType === "dialogue")
+      .reduce((acc, n) => ({ ...acc, [n.nodeKey]: n as EditorNodeWrapper }), {} as Record<string, EditorNodeWrapper>);
 
-    if (!currentScene || !currentScene[nodeKey]) {
+    if (!dialogueNodes[nodeKey]) {
       return;
     }
 
     // 자식 노드들 찾기
-    const childNodeKeys = this._findChildNodes(nodeKey, currentScene);
+    const childNodeKeys = this._findChildNodes(nodeKey, dialogueNodes);
 
     if (childNodeKeys.size === 0) {
       return;
@@ -184,7 +188,7 @@ export class LayoutDomain implements ILayoutDomain {
     // const beforePositions = this._captureNodePositions(affectedNodeKeys);
 
     // 자식 레이아웃 시스템 실행
-    await this._runChildLayoutSystem(nodeKey, currentScene, affectedNodeKeys);
+    await this._runChildLayoutSystem(nodeKey, dialogueNodes, affectedNodeKeys);
 
     if (!internal) {
       this.coreServices.pushToHistory(`자식 노드 정렬 (${nodeKey})`);
@@ -261,11 +265,12 @@ export class LayoutDomain implements ILayoutDomain {
    */
   private _initializePositionCalculation(): PositionInitData {
     const state = this.getState();
-    const currentScene =
-      state.templateData[state.currentTemplate]?.[state.currentScene];
-    const allNodes = currentScene
-      ? (Object.values(currentScene) as EditorNodeWrapper[])
-      : [];
+    // v3.0: nodes 맵에서 dialogue 노드만 추출
+    const allNodes = Object.values(state.nodes)
+      .filter(n => n.nodeType === "dialogue") as EditorNodeWrapper[];
+
+    // v3.0: Scene 타입으로 변환 (레거시 호환)
+    const currentScene = allNodes.reduce((acc, n) => ({ ...acc, [n.nodeKey]: n }), {} as Record<string, EditorNodeWrapper>);
 
     const constants = {
       DEFAULT_NODE_WIDTH: 200,
@@ -393,14 +398,14 @@ export class LayoutDomain implements ILayoutDomain {
    */
   private _getRealNodeDimensions(nodeKey: string): NodeDimensions {
     const state = this.getState();
-    const currentScene =
-      state.templateData[state.currentTemplate]?.[state.currentScene];
+    // v3.0: nodes 맵에서 직접 조회
+    const nodeWrapper = state.nodes[nodeKey];
 
-    if (!currentScene || !currentScene[nodeKey]) {
+    if (!nodeWrapper || nodeWrapper.nodeType !== "dialogue") {
       return this._getEstimatedNodeDimensions("");
     }
 
-    const node = currentScene[nodeKey];
+    const node = nodeWrapper as EditorNodeWrapper;
 
     return this._getEstimatedNodeDimensions(node.dialogue.contentText || "");
   }
@@ -507,23 +512,19 @@ export class LayoutDomain implements ILayoutDomain {
    */
   private _updateNodePosition(nodeKey: string, position: NodePosition): void {
     const state = this.getState();
-    const currentScene =
-      state.templateData[state.currentTemplate]?.[state.currentScene];
+    // v3.0: nodes 맵에서 직접 조회하여 업데이트
+    const nodeWrapper = state.nodes[nodeKey];
 
-    if (!currentScene || !currentScene[nodeKey]) {
+    if (!nodeWrapper || nodeWrapper.nodeType !== "dialogue") {
       return;
     }
 
-    const updatedNode = { ...currentScene[nodeKey], position };
-    const updatedScene = { ...currentScene, [nodeKey]: updatedNode };
+    const updatedNode = { ...nodeWrapper, position } as EditorNodeWrapper;
 
     this.setState({
-      templateData: {
-        ...state.templateData,
-        [state.currentTemplate]: {
-          ...state.templateData[state.currentTemplate],
-          [state.currentScene]: updatedScene,
-        },
+      nodes: {
+        ...state.nodes,
+        [nodeKey]: updatedNode,
       },
     });
   }
@@ -594,22 +595,20 @@ export class LayoutDomain implements ILayoutDomain {
     let hasPositionChanged = false;
 
     const state = this.getState();
-    const currentScene =
-      state.templateData[state.currentTemplate]?.[state.currentScene];
 
-    if (currentScene) {
-      for (const nodeKey of nodeKeys) {
-        const beforePos = beforePositions.get(nodeKey);
-        const currentPos = currentScene[nodeKey]?.position;
+    for (const nodeKey of nodeKeys) {
+      const beforePos = beforePositions.get(nodeKey);
+      // v3.0: nodes 맵에서 직접 조회
+      const nodeWrapper = state.nodes[nodeKey];
+      const currentPos = nodeWrapper?.nodeType === "dialogue" ? (nodeWrapper as EditorNodeWrapper).position : undefined;
 
-        if (
-          beforePos &&
-          currentPos &&
-          (beforePos.x !== currentPos.x || beforePos.y !== currentPos.y)
-        ) {
-          hasPositionChanged = true;
-          break;
-        }
+      if (
+        beforePos &&
+        currentPos &&
+        (beforePos.x !== currentPos.x || beforePos.y !== currentPos.y)
+      ) {
+        hasPositionChanged = true;
+        break;
       }
     }
 
@@ -633,16 +632,14 @@ export class LayoutDomain implements ILayoutDomain {
    */
   private _captureNodePositions(nodeKeys: string[]): PositionMap {
     const state = this.getState();
-    const currentScene =
-      state.templateData[state.currentTemplate]?.[state.currentScene];
     const positions = new Map<string, NodePosition>();
 
-    if (currentScene) {
-      for (const nodeKey of nodeKeys) {
-        const node = currentScene[nodeKey];
-        if (node) {
-          positions.set(nodeKey, { ...node.position });
-        }
+    // v3.0: nodes 맵에서 직접 조회
+    for (const nodeKey of nodeKeys) {
+      const nodeWrapper = state.nodes[nodeKey];
+      if (nodeWrapper && nodeWrapper.nodeType === "dialogue") {
+        const node = nodeWrapper as EditorNodeWrapper;
+        positions.set(nodeKey, { ...node.position });
       }
     }
 
@@ -654,7 +651,7 @@ export class LayoutDomain implements ILayoutDomain {
    */
   private _findRelatedNodes(
     nodeKey: string,
-    nodes: { [nodeKey: string]: import("../types/dialogue").NodeWrapper },
+    nodes: { [nodeKey: string]: import("../../types/dialogue").NodeWrapper },
     maxDepth: number = Infinity
   ): Set<string> {
     const related = new Set<string>();
@@ -670,7 +667,7 @@ export class LayoutDomain implements ILayoutDomain {
       // 대화 노드만 처리 (씬/이벤트 노드는 후손이 아님)
       if (node.nodeType !== "dialogue") return;
 
-      const dialogueNode = node as import("../types/dialogue").EditorNodeWrapper;
+      const dialogueNode = node as import("../../types/dialogue").EditorNodeWrapper;
       const dialogue = dialogueNode.dialogue;
 
       // 🎉 핵심 버그 수정: nextNodeKey가 이벤트 노드를 가리킬 수 있음!
@@ -683,7 +680,7 @@ export class LayoutDomain implements ILayoutDomain {
             findRelated(dialogue.nextNodeKey, depth + 1);
           } else if (nextNode.nodeType === "event") {
             // 대화 노드 → 이벤트 노드 → 대화 노드
-            const eventNode = nextNode as import("../types/dialogue").EventNodeWrapper;
+            const eventNode = nextNode as import("../../types/dialogue").EventNodeWrapper;
             if (eventNode.childNodeKey && nodes[eventNode.childNodeKey]) {
               related.add(eventNode.childNodeKey);
               findRelated(eventNode.childNodeKey, depth + 1);
@@ -700,7 +697,7 @@ export class LayoutDomain implements ILayoutDomain {
                 related.add(choice.nextNodeKey);
                 findRelated(choice.nextNodeKey, depth + 1);
               } else if (nextNode.nodeType === "event") {
-                const eventNode = nextNode as import("../types/dialogue").EventNodeWrapper;
+                const eventNode = nextNode as import("../../types/dialogue").EventNodeWrapper;
                 if (eventNode.childNodeKey && nodes[eventNode.childNodeKey]) {
                   related.add(eventNode.childNodeKey);
                   findRelated(eventNode.childNodeKey, depth + 1);
@@ -721,7 +718,7 @@ export class LayoutDomain implements ILayoutDomain {
    */
   private _findDescendantNodes(
     nodeKey: string,
-    nodes: { [nodeKey: string]: import("../types/dialogue").NodeWrapper }
+    nodes: { [nodeKey: string]: import("../../types/dialogue").NodeWrapper }
   ): Set<string> {
     return this._findRelatedNodes(nodeKey, nodes, Infinity);
   }
@@ -731,7 +728,7 @@ export class LayoutDomain implements ILayoutDomain {
    */
   private async _runDescendantLayoutSystem(
     nodeKey: string,
-    nodes: { [nodeKey: string]: import("../types/dialogue").NodeWrapper },
+    nodes: { [nodeKey: string]: import("../../types/dialogue").NodeWrapper },
     affectedNodeKeys: string[]
   ): Promise<void> {
     await this.coreServices.runLayoutSystem(

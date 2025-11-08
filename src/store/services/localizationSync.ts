@@ -107,10 +107,11 @@ export function runLocalizationSync(input: LocalizationSyncInput): LocalizationS
       const allKeys = Object.keys(scene);
       const hasIncoming = new Set<string>();
       allKeys.forEach((k) => {
-        const d = scene[k]?.dialogue as EditorNodeWrapper["dialogue"] | undefined;
-        if (d.type === "text" && d.nextNodeKey && scene[d.nextNodeKey]) hasIncoming.add(d.nextNodeKey);
-        if (d.type === "choice" && d.choices) {
-          Object.values(d.choices).forEach((c) => {
+        const d = scene[k]?.dialogue;
+        if (!d) return;
+        if (d.type === "text" && (d as any).nextNodeKey && scene[(d as any).nextNodeKey]) hasIncoming.add((d as any).nextNodeKey);
+        if (d.type === "choice" && (d as any).choices) {
+          Object.values((d as any).choices).forEach((c: any) => {
             if (c?.nextNodeKey && scene[c.nextNodeKey]) hasIncoming.add(c.nextNodeKey);
           });
         }
@@ -131,9 +132,10 @@ export function runLocalizationSync(input: LocalizationSyncInput): LocalizationS
       let wrap = scene[cur];
       if (!wrap) {
         // 현재 씬에 없으면 전역 인덱스에서 조회 (크로스-씬 참조 지원)
-        wrap = globalNodeIndex.get(cur) as EditorNodeWrapper | undefined;
+        const maybeWrap = globalNodeIndex.get(cur);
+        if (!maybeWrap) continue;
+        wrap = maybeWrap;
       }
-      if (!wrap) continue;
       const d = wrap.dialogue;
       // 씬 키 예외 처리: scenePrefixByNode가 있으면 사용, 없으면 sceneKey 사용, 둘 다 없으면 "main" 사용
       const scenePrefix = (scenePrefixByNode && scenePrefixByNode.trim()) 

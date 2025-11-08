@@ -275,7 +275,7 @@ export const exportToCSVV3 = (
   });
 
   // CSV 문자열 생성 (templateKey/sceneKey 제거됨)
-  const dialogueCSV = convertToCSVString(dialogueRows, [
+  const dialogueCSV = convertToCSVString(dialogueRows as any, [
     "nodeKey",
     "textKey",
     "speakerKey",
@@ -287,7 +287,7 @@ export const exportToCSVV3 = (
     "choices_nextKeys",
   ]);
 
-  const localizationCSV = convertToCSVString(localizationRows, ["key", "ko"]);
+  const localizationCSV = convertToCSVString(localizationRows as any, ["key", "ko"]);
 
   return {
     dialogue: dialogueCSV,
@@ -313,10 +313,8 @@ export const exportToCSV = (templateData: TemplateDialogues, localizationData: L
       Object.entries(scene).forEach(([nodeKey, nodeWrapper]) => {
         const { dialogue } = nodeWrapper;
 
-        // Dialogue CSV 행 생성 (새로운 필드 포함)
+        // Dialogue CSV 행 생성 (v3.0: templateKey, sceneKey 제거)
         const dialogueRow: DialogueCSVRow = {
-          templateKey,
-          sceneKey,
           nodeKey,
           textKey: (dialogue.contentText && textToKey.get(dialogue.contentText)) || "",
           speakerKey: (dialogue.speakerText && textToKey.get(dialogue.speakerText)) || "",
@@ -355,7 +353,7 @@ export const exportToCSV = (templateData: TemplateDialogues, localizationData: L
   });
 
   // CSV 문자열 생성
-  const dialogueCSV = convertToCSVString(dialogueRows, [
+  const dialogueCSV = convertToCSVString(dialogueRows as any, [
     "templateKey",
     "sceneKey",
     "nodeKey",
@@ -369,7 +367,7 @@ export const exportToCSV = (templateData: TemplateDialogues, localizationData: L
     "choices_nextKeys",
   ]);
 
-  const localizationCSV = convertToCSVString(localizationRows, ["key", "ko"]);
+  const localizationCSV = convertToCSVString(localizationRows as any, ["key", "ko"]);
 
   return {
     dialogue: dialogueCSV,

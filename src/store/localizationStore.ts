@@ -21,11 +21,16 @@ export interface KeyUpdateOption {
 }
 
 type EditorStateView = {
-  templateData: TemplateDialogues;
+  /** @deprecated v3.0에서 제거됨 - 하위 호환성 유지 */
+  templateData?: TemplateDialogues;
   sceneNodes?: Record<string, unknown>;
   templateName?: string;
-  currentTemplate: string;
-  currentScene: string;
+  /** @deprecated v3.0에서 제거됨 - 하위 호환성 유지 */
+  currentTemplate?: string;
+  /** @deprecated v3.0에서 제거됨 - 하위 호환성 유지 */
+  currentScene?: string;
+  // v3.0: 새로운 통합 nodes 맵
+  nodes?: Record<string, unknown>;
 };
 
 interface LocalizationStore {
@@ -345,11 +350,11 @@ export const useLocalizationStore = create<LocalizationStore>()(
           ? (editorRef as { getState: () => EditorStateView }).getState()
           : (editorRef as EditorStateView);
         const { localizationData } = runLocalizationSync({
-          templateData: editor.templateData,
+          templateData: editor.templateData || {},
           sceneNodes: editor.sceneNodes as Record<string, { scene?: { key?: string; startNodeKey?: string } }> | undefined,
           templateName: editor.templateName,
-          currentTemplate: editor.currentTemplate,
-          currentScene: editor.currentScene,
+          currentTemplate: editor.currentTemplate || "",
+          currentScene: editor.currentScene || "",
         });
         if (Object.keys(localizationData).length === 0) return;
         set((state) => ({ localizationData, lastSpeakerId: state.lastSpeakerId || 0, lastLineId: state.lastLineId || 0, lastChoiceId: state.lastChoiceId || 0 }));

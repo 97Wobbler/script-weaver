@@ -1,6 +1,6 @@
 import { create, type StoreApi, type UseBoundStore } from "zustand";
 import { persist } from "zustand/middleware";
-import type { EditorState, NodeWrapper } from "../types/dialogue";
+import type { EditorState, NodeWrapper, EditorNodeWrapper, Dialogue } from "../types/dialogue";
 import type { IEditorStore, ICoreServices } from "./types/editorTypes";
 import { createCoreServices } from "./services/coreServices";
 import { createHistoryDomain } from "./domains/historyDomain";
@@ -16,11 +16,16 @@ const initialState: EditorState = {
   selectedNodeKey: undefined,
   nodes: {},
   selectedNodeKeys: new Set(),
+  // v3.0에서 deprecated되었지만 persist 타입 호환성을 위해 초기화
+  sceneNodes: {},
+  templateData: {},
+  currentTemplate: "default",
+  currentScene: "main",
 };
 
-export const useEditorStore: UseBoundStore<StoreApi<IEditorStore>> = create<IEditorStore>()(
-  persist(
-    (set, get) => {
+export const useEditorStore = create<IEditorStore>()(
+  (persist as any)(
+    (set: StoreApi<IEditorStore>["setState"], get: StoreApi<IEditorStore>["getState"]) => {
       const updateLocalizationStoreRef = () => {
         const localizationStore = useLocalizationStore.getState();
         localizationStore._setEditorStore({ getState: get });
@@ -39,7 +44,7 @@ export const useEditorStore: UseBoundStore<StoreApi<IEditorStore>> = create<IEdi
         // Undo/Redo 상태 초기화 - 초기 상태를 히스토리에 포함
         history: [
           {
-            templateData: JSON.parse(JSON.stringify(initialState.templateData)),
+            templateData: {},
             localizationData: useLocalizationStore.getState().exportLocalizationData(),
             timestamp: Date.now(),
             action: "초기 상태",
@@ -59,22 +64,26 @@ export const useEditorStore: UseBoundStore<StoreApi<IEditorStore>> = create<IEdi
         // 다중 선택 상태 초기화
         selectedNodeKeys: new Set<string>(),
 
+        // v3.0 필수 필드들 명시적 초기화
+        sceneNodes: initialState.sceneNodes!,
+        eventNodes: {},
+
         // 기본 설정
-        setCurrentTemplate: (templateKey) => {
+        setCurrentTemplate: (templateKey: string) => {
           projectDomain.setCurrentTemplate(templateKey);
         },
 
-        setCurrentScene: (sceneKey) => {
+        setCurrentScene: (sceneKey: string) => {
           projectDomain.setCurrentScene(sceneKey);
         },
 
-        setSelectedNode: (nodeKey) => {
+        setSelectedNode: (nodeKey: string | undefined) => {
           nodeDomain.setSelectedNode(nodeKey);
           updateLocalizationStoreRef();
         },
 
         // 다중 선택 액션들
-        toggleNodeSelection: (nodeKey) => {
+        toggleNodeSelection: (nodeKey: string) => {
           nodeDomain.toggleNodeSelection(nodeKey);
         },
 
@@ -82,12 +91,12 @@ export const useEditorStore: UseBoundStore<StoreApi<IEditorStore>> = create<IEdi
           nodeDomain.clearSelection();
         },
 
-        selectMultipleNodes: (nodeKeys) => {
+        selectMultipleNodes: (nodeKeys: string[]) => {
           nodeDomain.selectMultipleNodes(nodeKeys);
         },
 
         // 복합 액션 그룹 관리
-        startCompoundAction: (actionName) => {
+        startCompoundAction: (actionName: string) => {
           return historyDomain.startCompoundAction(actionName);
         },
 
@@ -96,11 +105,11 @@ export const useEditorStore: UseBoundStore<StoreApi<IEditorStore>> = create<IEdi
         },
 
         // Undo/Redo 액션들
-        pushToHistory: (action) => {
+        pushToHistory: (action: string) => {
           coreServices.pushToHistory(action);
         },
 
-        pushToHistoryWithTextEdit: (action) => {
+        pushToHistoryWithTextEdit: (action: string) => {
           historyDomain.pushToHistoryWithTextEdit(action);
         },
 
@@ -125,11 +134,11 @@ export const useEditorStore: UseBoundStore<StoreApi<IEditorStore>> = create<IEdi
           nodeOperationsDomain.copySelectedNodes();
         },
 
-        pasteNodes: (position) => {
+        pasteNodes: (position?: { x: number; y: number }) => {
           nodeOperationsDomain.pasteNodes(position);
         },
 
-        duplicateNode: (nodeKey) => {
+        duplicateNode: (nodeKey: string) => {
           return nodeOperationsDomain.duplicateNode(nodeKey);
         },
 
@@ -138,45 +147,45 @@ export const useEditorStore: UseBoundStore<StoreApi<IEditorStore>> = create<IEdi
           nodeOperationsDomain.deleteSelectedNodes();
         },
 
-        moveSelectedNodes: (deltaX, deltaY) => {
+        moveSelectedNodes: (deltaX: number, deltaY: number) => {
           nodeOperationsDomain.moveSelectedNodes(deltaX, deltaY);
         },
 
         // 노드 관리
-        addNode: (node) => {
+        addNode: (node: EditorNodeWrapper) => {
           nodeDomain.addNode(node);
           updateLocalizationStoreRef();
         },
 
-        updateNode: (nodeKey, updates) => {
+        updateNode: (nodeKey: string, updates: Partial<EditorNodeWrapper>) => {
           nodeDomain.updateNode(nodeKey, updates);
           updateLocalizationStoreRef();
         },
 
-        deleteNode: (nodeKey) => {
+        deleteNode: (nodeKey: string) => {
           nodeDomain.deleteNode(nodeKey);
         },
 
-        moveNode: (nodeKey, position) => {
+        moveNode: (nodeKey: string, position: { x: number; y: number }) => {
           nodeDomain.moveNode(nodeKey, position);
         },
 
         // 대화 내용 수정 (실제 텍스트 기반)
-        updateDialogue: (nodeKey, dialogue) => {
+        updateDialogue: (nodeKey: string, dialogue: Partial<Dialogue>) => {
           nodeDomain.updateDialogue(nodeKey, dialogue);
         },
 
-        updateNodeText: (nodeKey, speakerText, contentText) => {
+        updateNodeText: (nodeKey: string, speakerText?: string, contentText?: string) => {
           nodeDomain.updateNodeText(nodeKey, speakerText, contentText);
           updateLocalizationStoreRef(); // 즉시 동기화
         },
 
-        updateChoiceText: (nodeKey, choiceKey, choiceText) => {
+        updateChoiceText: (nodeKey: string, choiceKey: string, choiceText: string) => {
           nodeDomain.updateChoiceText(nodeKey, choiceKey, choiceText);
         },
 
         // 노드 타입 변환
-        convertNodeType: (nodeKey, targetType) => {
+        convertNodeType: (nodeKey: string, targetType: "text" | "choice") => {
           nodeDomain.convertNodeType(nodeKey, targetType);
           updateLocalizationStoreRef();
         },
@@ -191,40 +200,40 @@ export const useEditorStore: UseBoundStore<StoreApi<IEditorStore>> = create<IEdi
         },
 
         // 선택지 관리 (실제 텍스트 기반)
-        addChoice: (nodeKey, choiceKey, choiceText, nextNodeKey = "") => {
+        addChoice: (nodeKey: string, choiceKey: string, choiceText: string, nextNodeKey: string = "") => {
           nodeOperationsDomain.addChoice(nodeKey, choiceKey, choiceText, nextNodeKey);
         },
 
-        removeChoice: (nodeKey, choiceKey) => {
+        removeChoice: (nodeKey: string, choiceKey: string) => {
           nodeOperationsDomain.removeChoice(nodeKey, choiceKey);
         },
 
         // 연결 관리
-        connectNodes: (fromNodeKey, toNodeKey, choiceKey) => {
+        connectNodes: (fromNodeKey: string, toNodeKey: string, choiceKey?: string) => {
           nodeDomain.connectNodes(fromNodeKey, toNodeKey, choiceKey);
         },
 
         // 연결 끊기
-        disconnectNodes: (fromNodeKey, choiceKey) => {
+        disconnectNodes: (fromNodeKey: string, choiceKey?: string) => {
           nodeDomain.disconnectNodes(fromNodeKey, choiceKey);
         },
 
         // AC-02: 선택지별 새 노드 자동 생성 및 연결 (리팩터링됨)
-        createAndConnectChoiceNode: async (fromNodeKey, choiceKey, nodeType = "text") => {
+        createAndConnectChoiceNode: async (fromNodeKey: string, choiceKey: string, nodeType: "text" | "choice" = "text") => {
           return await nodeOperationsDomain.createAndConnectChoiceNode(fromNodeKey, choiceKey, nodeType);
         },
 
         // 텍스트 노드에서 새 노드 자동 생성 및 연결
-        createAndConnectTextNode: async (fromNodeKey, nodeType = "text") => {
+        createAndConnectTextNode: async (fromNodeKey: string, nodeType: "text" | "choice" = "text") => {
           return await nodeOperationsDomain.createAndConnectTextNode(fromNodeKey, nodeType);
         },
 
         // 템플릿/씬 관리
-        createTemplate: (templateKey) => {
+        createTemplate: (templateKey: string) => {
           projectDomain.createTemplate(templateKey);
         },
 
-        createScene: (templateKey, sceneKey) => {
+        createScene: (templateKey: string, sceneKey: string) => {
           projectDomain.createScene(templateKey, sceneKey);
         },
 
@@ -234,7 +243,7 @@ export const useEditorStore: UseBoundStore<StoreApi<IEditorStore>> = create<IEdi
         },
 
         // 개선된 자식 노드 위치 계산 - 실제 동적 크기 기반 (리팩터링됨)
-        calculateChildNodePosition: (parentNodeKey, choiceKey) => {
+        calculateChildNodePosition: (parentNodeKey: string, choiceKey?: string) => {
           return layoutDomain.calculateChildNodePosition(parentNodeKey, choiceKey);
         },
 
@@ -286,11 +295,11 @@ export const useEditorStore: UseBoundStore<StoreApi<IEditorStore>> = create<IEdi
         },
 
         // 키 참조 업데이트
-        updateNodeKeyReference: (nodeKey, keyType, newKeyRef) => {
+        updateNodeKeyReference: (nodeKey: string, keyType: "speaker" | "text", newKeyRef: string) => {
           nodeDomain.updateNodeKeyReference(nodeKey, keyType, newKeyRef);
         },
 
-        updateChoiceKeyReference: (nodeKey, choiceKey, newKeyRef) => {
+        updateChoiceKeyReference: (nodeKey: string, choiceKey: string, newKeyRef: string) => {
           nodeDomain.updateChoiceKeyReference(nodeKey, choiceKey, newKeyRef);
         },
 
@@ -299,16 +308,16 @@ export const useEditorStore: UseBoundStore<StoreApi<IEditorStore>> = create<IEdi
           return await layoutDomain.arrangeAllNodes(internal);
         },
 
-        arrangeSelectedNodeChildren: async (nodeKey, internal = false) => {
+        arrangeSelectedNodeChildren: async (nodeKey: string, internal: boolean = false) => {
           return await layoutDomain.arrangeSelectedNodeChildren(nodeKey, internal);
         },
 
-        arrangeSelectedNodeDescendants: async (nodeKey, internal = false) => {
+        arrangeSelectedNodeDescendants: async (nodeKey: string, internal: boolean = false) => {
           return await layoutDomain.arrangeSelectedNodeDescendants(nodeKey, internal);
         },
 
         // 뷰포트 동기화
-        setViewport: (v) => {
+        setViewport: (v: { x: number; y: number; zoom: number; width: number; height: number }) => {
           layoutDomain.setViewport(v);
         },
         getViewportCenterPosition: () => {
@@ -342,7 +351,7 @@ export const useEditorStore: UseBoundStore<StoreApi<IEditorStore>> = create<IEdi
             hidden: false,
           };
 
-          set((state) => ({
+          set((state: IEditorStore) => ({
             ...state,
             nodes: {
               ...state.nodes,
@@ -355,7 +364,7 @@ export const useEditorStore: UseBoundStore<StoreApi<IEditorStore>> = create<IEdi
         },
 
         updateSceneNode: (nodeKey: string, sceneKey: string, description: string) => {
-          set((state) => {
+          set((state: IEditorStore) => {
             const node = state.nodes[nodeKey];
             if (!node || node.nodeType !== "scene") return state;
 
@@ -380,7 +389,7 @@ export const useEditorStore: UseBoundStore<StoreApi<IEditorStore>> = create<IEdi
         },
 
         deleteSceneNode: (nodeKey: string) => {
-          set((state) => {
+          set((state: IEditorStore) => {
             const node = state.nodes[nodeKey];
             if (!node || node.nodeType !== "scene") return state;
 
@@ -398,7 +407,7 @@ export const useEditorStore: UseBoundStore<StoreApi<IEditorStore>> = create<IEdi
         },
 
         connectSceneToDialogue: (sceneNodeKey: string, dialogueNodeKey: string) => {
-          set((state) => {
+          set((state: IEditorStore) => {
             const node = state.nodes[sceneNodeKey];
             if (!node || node.nodeType !== "scene") return state;
 
@@ -422,7 +431,7 @@ export const useEditorStore: UseBoundStore<StoreApi<IEditorStore>> = create<IEdi
         },
 
         disconnectSceneFromDialogue: (sceneNodeKey: string) => {
-          set((state) => {
+          set((state: IEditorStore) => {
             const node = state.nodes[sceneNodeKey];
             if (!node || node.nodeType !== "scene") return state;
 
@@ -455,7 +464,7 @@ export const useEditorStore: UseBoundStore<StoreApi<IEditorStore>> = create<IEdi
 
           const finalTemplateName = templateName || "template_key";
 
-          set((state) => ({
+          set((state: IEditorStore) => ({
             ...state,
             templateName: finalTemplateName,
           }));
@@ -479,7 +488,7 @@ export const useEditorStore: UseBoundStore<StoreApi<IEditorStore>> = create<IEdi
             hidden: false,
           };
 
-          set((state) => ({
+          set((state: IEditorStore) => ({
             ...state,
             nodes: {
               ...state.nodes,
@@ -492,7 +501,7 @@ export const useEditorStore: UseBoundStore<StoreApi<IEditorStore>> = create<IEdi
         },
 
         updateEventNode: (nodeKey: string, eventKey: string, eventType: "onEnter" | "onShow" | "onTrySkip" | "onExit") => {
-          set((state) => {
+          set((state: IEditorStore) => {
             const node = state.nodes[nodeKey];
             if (!node || node.nodeType !== "event") return state;
 
@@ -516,7 +525,7 @@ export const useEditorStore: UseBoundStore<StoreApi<IEditorStore>> = create<IEdi
         },
 
         deleteEventNode: (nodeKey: string) => {
-          set((state) => {
+          set((state: IEditorStore) => {
             const node = state.nodes[nodeKey];
             if (!node || node.nodeType !== "event") return state;
 
@@ -537,7 +546,7 @@ export const useEditorStore: UseBoundStore<StoreApi<IEditorStore>> = create<IEdi
     {
       name: "script-weaver-editor", // localStorage key
       version: 1,
-      onRehydrateStorage: () => (state) => {
+      onRehydrateStorage: () => (state: IEditorStore | undefined) => {
         // LocalizationStore에 EditorStore 참조 설정
         if (state) {
           // selectedNodeKeys가 Set이 아닌 경우 안전하게 변환
@@ -550,7 +559,7 @@ export const useEditorStore: UseBoundStore<StoreApi<IEditorStore>> = create<IEdi
         }
       },
     }
-  )
+  ) as any // v3.0: persist middleware type mismatch due to optional fields (runtime OK)
 );
 
 // 초기 참조 설정

@@ -180,7 +180,14 @@ export class NodeDomain implements Omit<INodeDomain, "lastDraggedNodeKey" | "las
       const updatedState = this.getState();
       const dialogueNodes = Object.values(updatedState.nodes)
         .filter((n): n is EditorNodeWrapper => n.nodeType === "dialogue");
-      cleanupUnusedKeysAfterDeletion(dialogueNodes);
+
+      // v3.0: EditorNodeWrapper 배열을 Scene 형식으로 변환
+      const sceneForCleanup: Scene = {};
+      dialogueNodes.forEach(node => {
+        sceneForCleanup[node.nodeKey] = node;
+      });
+
+      cleanupUnusedKeysAfterDeletion(sceneForCleanup);
       this.coreServices.pushToHistory("노드 삭제");
     }
   }
@@ -216,32 +223,27 @@ export class NodeDomain implements Omit<INodeDomain, "lastDraggedNodeKey" | "las
    */
   updateDialogue(nodeKey: string, dialogue: Partial<Dialogue>): void {
     const state = this.getState();
-    const currentScene = state.templateData[state.currentTemplate]?.[state.currentScene];
+    const node = state.nodes[nodeKey];
 
-    if (!currentScene || !currentScene[nodeKey]) {
+    if (!node || node.nodeType !== "dialogue") {
       return;
     }
 
-    const existingNode = currentScene[nodeKey];
+    const existingNode = node as EditorNodeWrapper;
 
-    const updatedNode = {
+    const updatedNode: EditorNodeWrapper = {
       ...existingNode,
       dialogue: {
         ...existingNode.dialogue,
         ...dialogue,
-      },
+      } as Dialogue,
     };
 
+    // v3.0: 통합 nodes 맵에서 직접 업데이트
     this.setState({
-      templateData: {
-        ...state.templateData,
-        [state.currentTemplate]: {
-          ...state.templateData[state.currentTemplate],
-          [state.currentScene]: {
-            ...currentScene,
-            [nodeKey]: updatedNode,
-          },
-        },
+      nodes: {
+        ...state.nodes,
+        [nodeKey]: updatedNode,
       },
     });
   }
@@ -259,7 +261,9 @@ export class NodeDomain implements Omit<INodeDomain, "lastDraggedNodeKey" | "las
 
       if (speakerText.trim()) {
         // 기존 키가 있고 한 곳에서만 사용되는 경우 기존 키 재사용
-        const currentSpeakerKey = this.getState().templateData[this.getState().currentTemplate]?.[this.getState().currentScene]?.[nodeKey]?.dialogue.speakerKeyRef;
+        // v3.0: nodes 맵에서 직접 조회
+        const node = this.getState().nodes[nodeKey];
+        const currentSpeakerKey = node && node.nodeType === "dialogue" ? (node as EditorNodeWrapper).dialogue.speakerKeyRef : undefined;
         if (currentSpeakerKey) {
           const usageCount = localizationStore.getKeyUsageCount(currentSpeakerKey);
           if (usageCount === 1) {
@@ -280,7 +284,9 @@ export class NodeDomain implements Omit<INodeDomain, "lastDraggedNodeKey" | "las
         }
       } else {
         // 빈 텍스트인 경우 키 참조 제거 및 키 삭제
-        const currentSpeakerKey = this.getState().templateData[this.getState().currentTemplate]?.[this.getState().currentScene]?.[nodeKey]?.dialogue.speakerKeyRef;
+        // v3.0: nodes 맵에서 직접 조회
+        const node = this.getState().nodes[nodeKey];
+        const currentSpeakerKey = node && node.nodeType === "dialogue" ? (node as EditorNodeWrapper).dialogue.speakerKeyRef : undefined;
         if (currentSpeakerKey) {
           const usageCount = localizationStore.getKeyUsageCount(currentSpeakerKey);
           if (usageCount === 1) {
@@ -298,7 +304,9 @@ export class NodeDomain implements Omit<INodeDomain, "lastDraggedNodeKey" | "las
 
       if (contentText.trim()) {
         // 기존 키가 있고 한 곳에서만 사용되는 경우 기존 키 재사용
-        const currentTextKey = this.getState().templateData[this.getState().currentTemplate]?.[this.getState().currentScene]?.[nodeKey]?.dialogue.textKeyRef;
+        // v3.0: nodes 맵에서 직접 조회
+        const node = this.getState().nodes[nodeKey];
+        const currentTextKey = node && node.nodeType === "dialogue" ? (node as EditorNodeWrapper).dialogue.textKeyRef : undefined;
         if (currentTextKey) {
           const usageCount = localizationStore.getKeyUsageCount(currentTextKey);
           if (usageCount === 1) {
@@ -319,7 +327,9 @@ export class NodeDomain implements Omit<INodeDomain, "lastDraggedNodeKey" | "las
         }
       } else {
         // 빈 텍스트인 경우 키 참조 제거 및 키 삭제
-        const currentTextKey = this.getState().templateData[this.getState().currentTemplate]?.[this.getState().currentScene]?.[nodeKey]?.dialogue.textKeyRef;
+        // v3.0: nodes 맵에서 직접 조회
+        const node = this.getState().nodes[nodeKey];
+        const currentTextKey = node && node.nodeType === "dialogue" ? (node as EditorNodeWrapper).dialogue.textKeyRef : undefined;
         if (currentTextKey) {
           const usageCount = localizationStore.getKeyUsageCount(currentTextKey);
           if (usageCount === 1) {
@@ -339,13 +349,14 @@ export class NodeDomain implements Omit<INodeDomain, "lastDraggedNodeKey" | "las
    */
   updateChoiceText(nodeKey: string, choiceKey: string, choiceText: string): void {
     const state = this.getState();
-    const currentScene = state.templateData[state.currentTemplate]?.[state.currentScene];
+    // v3.0: nodes 맵에서 직접 조회
+    const nodeWrapper = state.nodes[nodeKey];
 
-    if (!currentScene || !currentScene[nodeKey]) {
+    if (!nodeWrapper || nodeWrapper.nodeType !== "dialogue") {
       return;
     }
 
-    const node = currentScene[nodeKey];
+    const node = nodeWrapper as EditorNodeWrapper;
     if (node.dialogue.type !== "choice") {
       return;
     }
@@ -409,21 +420,14 @@ export class NodeDomain implements Omit<INodeDomain, "lastDraggedNodeKey" | "las
    */
   connectNodes(fromNodeKey: string, toNodeKey: string, choiceKey?: string): void {
     const state = this.getState();
-    const template = state.templateData[state.currentTemplate] || {};
-    // 전역 탐색: fromNode가 속한 씬 찾기
-    let hostScene: Record<string, EditorNodeWrapper> | null = null;
-    for (const sc of Object.values(template)) {
-      if (sc && fromNodeKey in sc) {
-        hostScene = sc as Record<string, EditorNodeWrapper>;
-        break;
-      }
-    }
+    // v3.0: nodes 맵에서 직접 조회
+    const fromNodeWrapper = state.nodes[fromNodeKey];
 
-    if (!hostScene) {
+    if (!fromNodeWrapper || fromNodeWrapper.nodeType !== "dialogue") {
       return;
     }
 
-    const fromNode = hostScene[fromNodeKey];
+    const fromNode = fromNodeWrapper as EditorNodeWrapper;
 
     if (fromNode.dialogue.type === "text") {
       // 텍스트 노드의 경우 nextNodeKey 설정
@@ -447,20 +451,21 @@ export class NodeDomain implements Omit<INodeDomain, "lastDraggedNodeKey" | "las
    */
   disconnectNodes(fromNodeKey: string, choiceKey?: string): void {
     const state = this.getState();
-    const currentScene = state.templateData[state.currentTemplate]?.[state.currentScene];
+    // v3.0: nodes 맵에서 직접 조회
+    const fromNodeWrapper = state.nodes[fromNodeKey];
 
-    if (!currentScene || !currentScene[fromNodeKey]) {
+    if (!fromNodeWrapper || fromNodeWrapper.nodeType !== "dialogue") {
       return;
     }
 
-    const fromNode = currentScene[fromNodeKey];
+    const fromNode = fromNodeWrapper as EditorNodeWrapper;
 
     if (fromNode.dialogue.type === "text") {
       // 텍스트 노드의 경우 nextNodeKey 제거
       const textDialogue = fromNode.dialogue as TextDialogue;
       const updatedDialogue: Partial<TextDialogue> = {
         ...textDialogue,
-        nextNodeKey: undefined,
+        nextNodeKey: "",
       };
       this.updateDialogue(fromNodeKey, updatedDialogue);
     } else if (fromNode.dialogue.type === "choice" && choiceKey) {
@@ -470,7 +475,7 @@ export class NodeDomain implements Omit<INodeDomain, "lastDraggedNodeKey" | "las
       if (currentChoice) {
         const updatedChoice = {
           ...currentChoice,
-          nextNodeKey: undefined,
+          nextNodeKey: "",
         };
         const updatedChoices = {
           ...dialogue.choices,
@@ -495,8 +500,9 @@ export class NodeDomain implements Omit<INodeDomain, "lastDraggedNodeKey" | "las
    */
   getCurrentNodeCount(): number {
     const state = this.getState();
-    const currentScene = state.templateData[state.currentTemplate]?.[state.currentScene];
-    return currentScene ? Object.keys(currentScene).length : 0;
+    // v3.0: nodes 맵에서 dialogue 노드만 카운트
+    const dialogueNodes = Object.values(state.nodes).filter(n => n.nodeType === "dialogue");
+    return dialogueNodes.length;
   }
 
   /**
@@ -528,13 +534,14 @@ export class NodeDomain implements Omit<INodeDomain, "lastDraggedNodeKey" | "las
    */
   updateChoiceKeyReference(nodeKey: string, choiceKey: string, newKeyRef: string): void {
     const state = this.getState();
-    const currentScene = state.templateData[state.currentTemplate]?.[state.currentScene];
+    // v3.0: nodes 맵에서 직접 조회
+    const nodeWrapper = state.nodes[nodeKey];
 
-    if (!currentScene || !currentScene[nodeKey]) {
+    if (!nodeWrapper || nodeWrapper.nodeType !== "dialogue") {
       return;
     }
 
-    const node = currentScene[nodeKey];
+    const node = nodeWrapper as EditorNodeWrapper;
     if (node.dialogue.type !== "choice") {
       return;
     }
@@ -570,13 +577,15 @@ export class NodeDomain implements Omit<INodeDomain, "lastDraggedNodeKey" | "las
    */
   convertNodeType(nodeKey: string, targetType: "text" | "choice"): void {
     const state = this.getState();
-    const currentScene = state.templateData[state.currentTemplate]?.[state.currentScene];
-    const currentNode = currentScene?.[nodeKey];
+    // v3.0: nodes 맵에서 직접 조회
+    const nodeWrapper = state.nodes[nodeKey];
 
-    if (!currentNode) {
+    if (!nodeWrapper || nodeWrapper.nodeType !== "dialogue") {
       state.showToast?.("변환할 노드를 찾을 수 없습니다.", "warning");
       return;
     }
+
+    const currentNode = nodeWrapper as EditorNodeWrapper;
 
     const currentDialogue = currentNode.dialogue;
 
@@ -691,17 +700,17 @@ export class NodeDomain implements Omit<INodeDomain, "lastDraggedNodeKey" | "las
   /**
    * 특정 노드를 참조하는 다른 노드들을 찾습니다.
    */
-  private _findReferencingNodes(currentScene: Scene, nodeKey: string): string[] {
+  private _findReferencingNodes(dialogueNodes: EditorNodeWrapper[], nodeKey: string): string[] {
     const referencingNodes: string[] = [];
 
-    for (const [key, node] of Object.entries(currentScene)) {
-      if (key === nodeKey) continue;
+    for (const node of dialogueNodes) {
+      if (node.nodeKey === nodeKey) continue;
 
       const dialogue = node.dialogue;
 
       // 텍스트 노드의 nextNodeKey 체크
       if (dialogue.type === "text" && dialogue.nextNodeKey === nodeKey) {
-        referencingNodes.push(`${key} (텍스트 노드)`);
+        referencingNodes.push(`${node.nodeKey} (텍스트 노드)`);
       }
 
       // 선택지 노드의 각 선택지 nextNodeKey 체크
@@ -709,7 +718,7 @@ export class NodeDomain implements Omit<INodeDomain, "lastDraggedNodeKey" | "las
         const choiceDialogue = dialogue as ChoiceDialogue;
         for (const [choiceKey, choice] of Object.entries(choiceDialogue.choices)) {
           if (choice.nextNodeKey === nodeKey) {
-            referencingNodes.push(`${key} > ${choiceKey}`);
+            referencingNodes.push(`${node.nodeKey} > ${choiceKey}`);
           }
         }
       }
@@ -729,25 +738,24 @@ export class NodeDomain implements Omit<INodeDomain, "lastDraggedNodeKey" | "las
     // 삭제할 노드를 참조하는 다른 노드들 찾기
     const referencingNodes = this._findReferencingNodes(dialogueNodes, nodeKey);
 
-    // 참조 정리와 노드 삭제를 하나의 업데이트로 처리
-    const finalScene = { ...currentScene };
+    // v3.0: 통합 nodes 맵에서 참조 정리와 노드 삭제를 하나의 업데이트로 처리
+    const finalNodes = { ...state.nodes };
 
     if (referencingNodes.length > 0) {
       const message = `다음 노드들이 삭제 대상을 참조하고 있습니다:\n${referencingNodes.join(", ")}\n\n참조를 제거하고 삭제를 진행합니다.`;
       state.showToast?.(message, "warning");
 
-      for (const [key, node] of Object.entries(finalScene)) {
-        if (key === nodeKey) continue;
+      for (const [key, node] of Object.entries(finalNodes)) {
+        if (key === nodeKey || node.nodeType !== "dialogue") continue;
 
-        // 타입 가드: node가 EditorNodeWrapper인지 확인
-        const nodeWrapper = node as EditorNodeWrapper;
-        const dialogue = nodeWrapper.dialogue;
+        const dialogueNode = node as EditorNodeWrapper;
+        const dialogue = dialogueNode.dialogue;
 
         // 텍스트 노드의 nextNodeKey 정리
         if (dialogue.type === "text" && dialogue.nextNodeKey === nodeKey) {
           const textDialogue = dialogue as TextDialogue;
-          finalScene[key] = {
-            ...finalScene[key],
+          finalNodes[key] = {
+            ...dialogueNode,
             dialogue: {
               ...textDialogue,
               nextNodeKey: undefined,
@@ -765,15 +773,15 @@ export class NodeDomain implements Omit<INodeDomain, "lastDraggedNodeKey" | "las
             if (choice.nextNodeKey === nodeKey) {
               updatedChoices[choiceKey] = {
                 ...choice,
-                nextNodeKey: undefined,
+                nextNodeKey: "",
               };
               choicesUpdated = true;
             }
           }
 
           if (choicesUpdated) {
-            finalScene[key] = {
-              ...finalScene[key],
+            finalNodes[key] = {
+              ...dialogueNode,
               dialogue: {
                 ...choiceDialogue,
                 choices: updatedChoices,
@@ -784,19 +792,13 @@ export class NodeDomain implements Omit<INodeDomain, "lastDraggedNodeKey" | "las
       }
     }
 
-    // 실제 노드 삭제 수행 (참조 정리된 씬에서)
-    const { [nodeKey]: _deletedNode, ...remainingNodes } = finalScene;
+    // 실제 노드 삭제 수행 (참조 정리된 nodes에서)
+    const { [nodeKey]: _deletedNode, ...remainingNodes } = finalNodes;
     void _deletedNode;
 
     // 한 번의 setState로 참조 정리와 노드 삭제를 동시에 처리
     this.setState({
-      templateData: {
-        ...state.templateData,
-        [state.currentTemplate]: {
-          ...state.templateData[state.currentTemplate],
-          [state.currentScene]: remainingNodes,
-        },
-      },
+      nodes: remainingNodes,
       selectedNodeKey: state.selectedNodeKey === nodeKey ? undefined : state.selectedNodeKey,
     });
   }
@@ -813,13 +815,14 @@ export class NodeDomain implements Omit<INodeDomain, "lastDraggedNodeKey" | "las
     hasPositionChanged: boolean;
   } {
     const state = this.getState();
-    const currentScene = state.templateData[state.currentTemplate]?.[state.currentScene];
+    // v3.0: nodes 맵에서 직접 조회
+    const nodeWrapper = state.nodes[nodeKey];
 
-    if (!currentScene || !currentScene[nodeKey]) {
+    if (!nodeWrapper || nodeWrapper.nodeType !== "dialogue") {
       return { isValid: false, currentNode: null, hasPositionChanged: false };
     }
 
-    const currentNode = currentScene[nodeKey];
+    const currentNode = nodeWrapper as EditorNodeWrapper;
     const hasPositionChanged = currentNode.position.x !== position.x || currentNode.position.y !== position.y;
 
     return { isValid: true, currentNode, hasPositionChanged };

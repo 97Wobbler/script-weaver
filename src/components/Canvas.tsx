@@ -154,9 +154,7 @@ const generateEventEdges = (eventWrappers: EventNodeWrapper[]): Edge[] => {
 
 export default function Canvas() {
   const {
-    templateData,
-    currentTemplate,
-    currentScene,
+    nodes: storeNodes,
     moveNode,
     setSelectedNode,
     selectedNodeKey,
@@ -176,12 +174,6 @@ export default function Canvas() {
     pushToHistory,
     arrangeSelectedNodeDescendants,
   } = useEditorStore();
-  
-  // 씬 노드 상태 구독
-  const sceneNodes = useEditorStore((state) => state.sceneNodes);
-  
-  // 이벤트 노드 상태 구독
-  const eventNodes = useEditorStore((state) => state.eventNodes);
 
   // Canvas 영역 참조
   const canvasRef = useRef<HTMLDivElement>(null);
@@ -190,18 +182,15 @@ export default function Canvas() {
   // 드래그 선택을 위한 상태
   // 드래그 선택 관련 상태는 현재 미사용
 
-  // 현재 씬의 노드들을 React Flow 형식으로 변환 (다중 선택 지원)
+  // v3.0: 모든 노드들을 React Flow 형식으로 변환 (다중 선택 지원)
   const { nodes: reactFlowNodes, edges: reactFlowEdges } = useMemo(() => {
     // selectedNodeKeys가 Set이 아닌 경우 안전하게 처리
     const safeSelectedNodeKeys = selectedNodeKeys instanceof Set ? selectedNodeKeys : new Set(Array.isArray(selectedNodeKeys) ? selectedNodeKeys : []);
 
-    // 단일 캔버스: 현재 템플릿의 모든 씬 노드를 하나의 목록으로 합치기
-    const allScenes = templateData[currentTemplate] || {};
-    const nodeWrappers = Object.values(allScenes).flatMap((sc) => Object.values(sc || {}));
-    // 씬 노드 데이터를 구독된 상태에서 가져오기
-    const sceneWrappers = Object.values(sceneNodes || {}) as SceneNodeWrapper[];
-    // 이벤트 노드 데이터를 구독된 상태에서 가져오기
-    const eventWrappers = Object.values(eventNodes || {}) as EventNodeWrapper[];
+    // v3.0: 노드들을 타입별로 분리
+    const nodeWrappers = Object.values(storeNodes).filter(n => n.nodeType === "dialogue") as EditorNodeWrapper[];
+    const sceneWrappers = Object.values(storeNodes).filter(n => n.nodeType === "scene") as SceneNodeWrapper[];
+    const eventWrappers = Object.values(storeNodes).filter(n => n.nodeType === "event") as EventNodeWrapper[];
 
     // 대화 노드들을 React Flow Node로 변환
     const dialogueNodes = nodeWrappers.map((wrapper) => {
@@ -287,7 +276,7 @@ export default function Canvas() {
     const edges = allEdges.filter((edge) => visibleNodeKeys.has(edge.source) && visibleNodeKeys.has(edge.target));
 
     return { nodes: allNodes, edges };
-  }, [templateData, currentTemplate, selectedNodeKey, selectedNodeKeys, sceneNodes, eventNodes]);
+  }, [storeNodes, selectedNodeKey, selectedNodeKeys]);
 
   const [nodes, setNodes, onNodesChange] = useNodesState(reactFlowNodes);
   const [edges, setEdges, onEdgesChange] = useEdgesState(reactFlowEdges);
@@ -393,17 +382,17 @@ export default function Canvas() {
         connectNodes(connection.source, connection.target);
         pushToHistory(`노드 연결 생성: ${connection.source} → ${connection.target}`);
       } else if (connection.sourceHandle === "onTrySkip") {
-        // onTrySkip 전용 연결 처리: 이벤트 노드 또는 대화 노드 중 하나만 허용
+        // v3.0: onTrySkip 전용 연결 처리: 이벤트 노드 또는 대화 노드 중 하나만 허용
         const state = useEditorStore.getState();
-        const currentSceneData = state.templateData[state.currentTemplate]?.[state.currentScene];
-        const sourceWrapper = currentSceneData?.[connection.source as string];
-        if (!sourceWrapper) return;
+        const sourceNode = state.nodes[connection.source as string];
+        if (!sourceNode || sourceNode.nodeType !== "dialogue") return;
+        const sourceWrapper = sourceNode as EditorNodeWrapper;
 
-        const isTargetEvent = !!state.eventNodes?.[connection.target as string];
-        const isTargetDialogue = !!currentSceneData?.[connection.target as string];
-        if (!isTargetEvent && !isTargetDialogue) {
-          return;
-        }
+        const targetNode = state.nodes[connection.target as string];
+        if (!targetNode) return;
+
+        const isTargetEvent = targetNode.nodeType === "event";
+        const isTargetDialogue = targetNode.nodeType === "dialogue";
 
         // 단일 연결만 허용하므로 기존 연결은 덮어쓴다
         const updated = {
@@ -417,11 +406,10 @@ export default function Canvas() {
         state.pushToHistory(`onTrySkip 연결: ${connection.source} → ${connection.target}`);
         return;
       } else if (connection.sourceHandle === "event-output") {
-        // 이벤트 노드 → 대화 노드 연결 (이벤트 노드의 단일 자식)
+        // v3.0: 이벤트 노드 → 대화 노드 연결 (이벤트 노드의 단일 자식)
         const state = useEditorStore.getState();
-        const currentSceneData = state.templateData[state.currentTemplate]?.[state.currentScene];
-        const isTargetDialogue = !!currentSceneData?.[connection.target as string];
-        if (!isTargetDialogue) {
+        const targetNode = state.nodes[connection.target as string];
+        if (!targetNode || targetNode.nodeType !== "dialogue") {
           return;
         }
         useEditorStore.setState((s) => ({
@@ -480,15 +468,13 @@ export default function Canvas() {
       if (cmdKey && event.key === "a") {
         if (!isInputting) {
           event.preventDefault();
-          const currentSceneData = templateData[currentTemplate]?.[currentScene];
-          const allDialogueKeys = currentSceneData ? Object.keys(currentSceneData) : [];
-          const allSceneKeys = Object.keys(useEditorStore.getState().sceneNodes || {});
-          const allEventKeys = Object.keys(useEditorStore.getState().eventNodes || {});
-          const allNodeKeys = [...allDialogueKeys, ...allSceneKeys, ...allEventKeys];
+          // v3.0: 모든 노드 선택
+          const state = useEditorStore.getState();
+          const allNodeKeys = Object.keys(state.nodes);
           if (allNodeKeys.length > 0) {
-            selectMultipleNodes(allNodeKeys as string[]);
+            selectMultipleNodes(allNodeKeys);
             // 다중 선택 시에도 PropertyPanel 표시를 위해 첫 번째 노드를 selectedNodeKey로 설정
-            setSelectedNode(allNodeKeys[0] as string);
+            setSelectedNode(allNodeKeys[0]);
           }
         }
         return;
@@ -512,12 +498,17 @@ export default function Canvas() {
           const safeSelectedNodeKeys = selectedNodeKeys instanceof Set ? selectedNodeKeys : new Set(Array.isArray(selectedNodeKeys) ? selectedNodeKeys : []);
           const targetKeys = safeSelectedNodeKeys.size > 0 ? Array.from(safeSelectedNodeKeys) : selectedNodeKey ? [selectedNodeKey] : [];
           if (targetKeys.length === 0) return;
-          const currentSceneData = templateData[currentTemplate]?.[currentScene];
-          if (!currentSceneData) return;
+
+          // v3.0: dialogue 노드만 필터링하여 수집
+          const state = useEditorStore.getState();
+          const dialogueNodesMap = Object.values(state.nodes)
+            .filter(n => n.nodeType === "dialogue")
+            .reduce((acc, n) => ({ ...acc, [n.nodeKey]: n as EditorNodeWrapper }), {} as Record<string, EditorNodeWrapper>);
+
           // 후손까지 모두 수집
           const allKeysToDelete = new Set<string>();
           targetKeys.forEach((rootKey) => {
-            const { nodes } = collectNodes(currentSceneData, { rootNodeId: rootKey, depth: null, includeRoot: true });
+            const { nodes } = collectNodes(dialogueNodesMap, { rootNodeId: rootKey, depth: null, includeRoot: true });
             nodes.forEach((node) => allKeysToDelete.add(node.nodeKey));
           });
           if (allKeysToDelete.size === 0) return;
@@ -622,9 +613,6 @@ export default function Canvas() {
       deleteSelectedNodes,
       setSelectedNode,
       clearSelection,
-      templateData,
-      currentTemplate,
-      currentScene,
       undo,
       redo,
       canUndo,

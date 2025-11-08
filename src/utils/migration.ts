@@ -110,7 +110,7 @@ const migrateNode = (legacyNode: LegacyEditorNodeWrapper, templateKey: string, s
       migratedDialogue = migrateChoiceDialogue(legacyDialogue as LegacyChoiceDialogue, templateKey, sceneKey, localizationData);
       break;
     case "input":
-      migratedDialogue = migrateInputDialogue(legacyDialogue as LegacyInputDialogue);
+      migratedDialogue = migrateInputDialogue(legacyDialogue as LegacyInputDialogue) as any;
       break;
     default:
       throw new Error(`알 수 없는 대화 타입: ${(legacyDialogue as { type: string }).type}`);
@@ -118,6 +118,7 @@ const migrateNode = (legacyNode: LegacyEditorNodeWrapper, templateKey: string, s
 
   return {
     nodeKey: legacyNode.nodeKey,
+    nodeType: "dialogue",
     dialogue: migratedDialogue,
     position: legacyNode.position,
   };
@@ -144,7 +145,7 @@ const migrateTextDialogue = (legacy: LegacyTextDialogue, templateKey: string, sc
     speakerKeyRef: legacy.speakerKey,
     textKeyRef: legacy.textKey,
     nextNodeKey: legacy.nextNodeKey,
-    speed: legacy.speed,
+    speed: legacy.speed as any,
     onEnterCallbackKey: legacy.onEnterCallbackKey,
     onExitCallbackKey: legacy.onExitCallbackKey,
     isSkippable: legacy.isSkippable,
@@ -190,7 +191,7 @@ const migrateChoiceDialogue = (legacy: LegacyChoiceDialogue, templateKey: string
     speakerKeyRef: legacy.speakerKey,
     textKeyRef: legacy.textKey,
     choices: migratedChoices,
-    speed: legacy.speed,
+    speed: legacy.speed as any,
     shuffle: legacy.shuffle,
     onEnterCallbackKey: legacy.onEnterCallbackKey,
     onExitCallbackKey: legacy.onExitCallbackKey,
@@ -223,7 +224,7 @@ export const needsMigration = (data: Record<string, unknown>): boolean => {
         for (const sceneValue of Object.values(templateValue as Record<string, unknown>)) {
           if (typeof sceneValue === "object" && sceneValue !== null) {
             for (const nodeWrapper of Object.values(sceneValue as Record<string, unknown>)) {
-              const node = nodeWrapper as { dialogue: { type: string } };
+              const node = nodeWrapper as { dialogue: any };
               // 새로운 구조에는 speakerText가 있고, 기존 구조에는 없음
               if (node.dialogue && node.dialogue.speakerText === undefined && node.dialogue.contentText === undefined) {
                 return true;
