@@ -1,5 +1,5 @@
 import { useLocalizationStore } from "../localizationStore";
-import type { EditorNodeWrapper, Dialogue, Scene, TextDialogue, ChoiceDialogue } from "../../types/dialogue";
+import type { EditorNodeWrapper, NodeWrapper, Dialogue, Scene, TextDialogue, ChoiceDialogue } from "../../types/dialogue";
 import type { ICoreServices, INodeDomain, NodeDeletionOptions, DomainGetState, DomainSetState } from "../types/editorTypes";
 import { cleanupUnusedKeysAfterDeletion } from "../../utils/keyCleanup";
 
@@ -147,9 +147,10 @@ export class NodeDomain implements Omit<INodeDomain, "lastDraggedNodeKey" | "las
   updateNode(nodeKey: string, updates: Partial<EditorNodeWrapper>): void {
     this.setState((state) => {
       const node = state.nodes[nodeKey];
-      if (!node || node.nodeType !== "dialogue") return state;
+      if (!node) return state;
 
-      const updatedNode = { ...node, ...updates } as EditorNodeWrapper;
+      // v3.0: 모든 노드 타입 지원 (dialogue, scene, event)
+      const updatedNode = { ...node, ...updates } as NodeWrapper;
       return {
         nodes: {
           ...state.nodes,
@@ -811,21 +812,20 @@ export class NodeDomain implements Omit<INodeDomain, "lastDraggedNodeKey" | "las
     position: { x: number; y: number }
   ): {
     isValid: boolean;
-    currentNode: EditorNodeWrapper | null;
+    currentNode: NodeWrapper | null;
     hasPositionChanged: boolean;
   } {
     const state = this.getState();
-    // v3.0: nodes 맵에서 직접 조회
+    // v3.0: nodes 맵에서 직접 조회 (모든 노드 타입 지원)
     const nodeWrapper = state.nodes[nodeKey];
 
-    if (!nodeWrapper || nodeWrapper.nodeType !== "dialogue") {
+    if (!nodeWrapper) {
       return { isValid: false, currentNode: null, hasPositionChanged: false };
     }
 
-    const currentNode = nodeWrapper as EditorNodeWrapper;
-    const hasPositionChanged = currentNode.position.x !== position.x || currentNode.position.y !== position.y;
+    const hasPositionChanged = nodeWrapper.position.x !== position.x || nodeWrapper.position.y !== position.y;
 
-    return { isValid: true, currentNode, hasPositionChanged };
+    return { isValid: true, currentNode: nodeWrapper, hasPositionChanged };
   }
 
   /**

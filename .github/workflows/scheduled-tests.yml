@@ -1,0 +1,121 @@
+name: Scheduled Regression Tests
+
+# P2 테스트를 주기적으로 실행 (nightly/weekly)
+on:
+  schedule:
+    # 매일 밤 2시 (KST 11시) UTC 기준
+    - cron: '0 2 * * *'
+  workflow_dispatch: # 수동 실행 가능
+
+jobs:
+  # P2 테스트 (부가 기능 + 엣지 케이스)
+  p2-tests:
+    name: P2 Tests (Nightly)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '18'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Playwright browsers
+        run: npx playwright install chromium --with-deps
+
+      - name: Run P2 E2E Tests
+        run: npm run test:e2e -- --grep @p2
+
+      - name: Run P2 Unit Tests
+        run: npm run test:unit
+
+      - name: Upload Playwright Report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: p2-playwright-report
+          path: playwright-report/
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: p2-test-results
+          path: test-results/
+
+  # 전체 회귀 테스트 실행
+  full-regression:
+    name: Full Regression Suite
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '18'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Playwright browsers
+        run: npx playwright install chromium --with-deps
+
+      - name: Run All Tests
+        run: |
+          npm run test:smoke
+          npm run test:integration
+          npm run test:e2e
+
+      - name: Generate Coverage Report
+        run: npm run test:coverage
+
+      - name: Upload Full Report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: full-regression-report
+          path: |
+            playwright-report/
+            test-results/
+            coverage/
+
+  # 성능 벤치마크 (100개 노드 테스트)
+  performance-benchmark:
+    name: Performance Benchmark
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '18'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run Performance Tests
+        run: npm run test:unit -- tests/unit/REFACTOR-V3-UNIT-001
+
+      - name: Upload benchmark results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: performance-benchmark
+          path: test-results/

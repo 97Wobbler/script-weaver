@@ -22,3 +22,21 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Test results and coverage
+test-results/
+playwright-report/
+playwright/.cache/
+coverage/
+.nyc_output/
+*.lcov
+
+# Playwright artifacts
+downloads/
+videos/
+screenshots/
+trace.zip
+playwright/.auth/
+
+# Vitest
+.vitest/

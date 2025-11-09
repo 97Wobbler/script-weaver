@@ -1076,8 +1076,8 @@ export interface IEditorStore extends EditorState, IProjectDomain, IHistoryDomai
   updateTemplateName: (templateName: string) => void;
   
   // ===== 이벤트 노드 관련 함수 =====
-  createEventNode: (eventKey: string, eventType: EventType) => string;
-  updateEventNode: (nodeKey: string, eventKey: string, eventType: EventType) => void;
+  createEventNode: (eventKey: string, description?: string) => string;
+  updateEventNode: (nodeKey: string, eventKey: string, description?: string) => void;
   deleteEventNode: (nodeKey: string) => void;
 }
 

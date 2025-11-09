@@ -1,6 +1,6 @@
 import type { EditorState, TemplateDialogues, ValidationResult } from "../../types/dialogue";
 import type { IEditorStore, ICoreServices } from "../types/editorTypes";
-import { exportToGameJSON as exportToGameJSONUtil, exportToCSV as exportToCSVUtil, importFromJSON as importFromJSONUtil, validateTemplateData } from "../../utils/importExport";
+import { exportToJSONV3, exportToGameJSON as exportToGameJSONUtil, exportToCSV as exportToCSVUtil, importFromJSON as importFromJSONUtil, validateTemplateData } from "../../utils/importExport";
 import { useLocalizationStore } from "../localizationStore";
 import { migrateTemplateData, needsMigration } from "../../utils/migration";
 
@@ -194,12 +194,14 @@ export const createProjectDomain = (
       return validateTemplateData(state.templateData || {});
     },
 
-    // Import/Export - LocalizationStore 연동
+    // Import/Export - LocalizationStore 연동 (v3.0: nodes 기반)
     exportToJSON: () => {
       const state = get();
       const localizationStore = useLocalizationStore.getState();
       const localizationData = localizationStore.exportLocalizationData();
-      return exportToGameJSONUtil(state.templateData || {}, localizationData);
+
+      // v3.0: nodes 구조 export
+      return exportToJSONV3(state.templateName, state.nodes, localizationData);
     },
 
     exportToCSV: () => {
@@ -212,25 +214,49 @@ export const createProjectDomain = (
     importFromJSON: (jsonString: string) => {
       const importResult = importFromJSONUtil(jsonString);
 
-      // EditorStore 업데이트 및 히스토리 초기화
-      set({
-        templateData: importResult.templateData,
-        currentTemplate: Object.keys(importResult.templateData)[0] || "default",
-        currentScene: "main",
-        selectedNodeKey: undefined,
-        selectedNodeKeys: new Set<string>(),
-        // 히스토리 초기화 - 새로운 프로젝트 시작점 설정
-        history: [
-          {
-            templateData: JSON.parse(JSON.stringify(importResult.templateData)),
-            localizationData: useLocalizationStore.getState().exportLocalizationData(),
-            timestamp: Date.now(),
-            action: "JSON 파일 Import",
-          },
-        ],
-        historyIndex: 0,
-        isUndoRedoInProgress: false,
-      });
+      // v3.0 형식인 경우
+      if (importResult.nodes) {
+        set({
+          nodes: importResult.nodes,
+          templateName: importResult.templateName || "Untitled Project",
+          templateData: {}, // v3.0은 templateData 사용 안함
+          currentTemplate: "default",
+          currentScene: "main",
+          selectedNodeKey: undefined,
+          selectedNodeKeys: new Set<string>(),
+          // 히스토리 초기화
+          history: [
+            {
+              templateData: {},
+              localizationData: importResult.localizationData,
+              timestamp: Date.now(),
+              action: "JSON 파일 Import (v3.0)",
+            },
+          ],
+          historyIndex: 0,
+          isUndoRedoInProgress: false,
+        });
+      } else {
+        // v2.0 또는 레거시 형식
+        set({
+          templateData: importResult.templateData,
+          currentTemplate: Object.keys(importResult.templateData)[0] || "default",
+          currentScene: "main",
+          selectedNodeKey: undefined,
+          selectedNodeKeys: new Set<string>(),
+          // 히스토리 초기화
+          history: [
+            {
+              templateData: JSON.parse(JSON.stringify(importResult.templateData)),
+              localizationData: useLocalizationStore.getState().exportLocalizationData(),
+              timestamp: Date.now(),
+              action: "JSON 파일 Import",
+            },
+          ],
+          historyIndex: 0,
+          isUndoRedoInProgress: false,
+        });
+      }
 
       // LocalizationStore 업데이트
       const localizationStore = useLocalizationStore.getState();

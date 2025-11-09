@@ -10,12 +10,12 @@ interface EventChipDragData {
 
 export function convertEventChipToNode(data: EventChipDragData) {
 	const state = useEditorStore.getState() as unknown as EditorState & {
-		createEventNode: (eventKey: string, eventType: "onEnter" | "onShow" | "onTrySkip" | "onExit") => string;
+		createEventNode: (eventKey: string, description?: string) => string;
 		updateDialogue: (nodeKey: string, dialogue: Dialogue) => void;
 		pushToHistory: (msg: string) => void;
 	};
 
-	const eventNodeKey = state.createEventNode(data.eventKey, "onEnter");
+	const eventNodeKey = state.createEventNode(data.eventKey);
 
 	if (data.sourceNodeKey) {
 		// v3.0: 통합 nodes 맵 사용

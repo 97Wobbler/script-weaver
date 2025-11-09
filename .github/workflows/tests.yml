@@ -1,0 +1,211 @@
+name: Regression Tests
+
+on:
+  push:
+    branches: [main, refactor/*, develop]
+  pull_request:
+    branches: [main]
+
+jobs:
+  # Job 1: Smoke Tests (빌드 차단 검증)
+  smoke-tests:
+    name: Smoke Tests (<2min)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '18'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run Smoke Tests
+        run: npm run test:smoke
+
+      - name: Upload test results
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-test-results
+          path: test-results/
+
+  # Job 2: P0 E2E Tests (핵심 경로 검증)
+  p0-e2e-tests:
+    name: P0 E2E Tests (<10min)
+    runs-on: ubuntu-latest
+    needs: smoke-tests
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '18'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Playwright browsers
+        run: npx playwright install chromium --with-deps
+
+      - name: Run P0 E2E Tests
+        run: npm run test:e2e -- --grep @p0
+
+      - name: Upload Playwright Report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: p0-playwright-report
+          path: playwright-report/
+
+      - name: Upload test results
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: p0-test-results
+          path: test-results/
+
+  # Job 3: P0 Integration/Component Tests
+  p0-integration-tests:
+    name: P0 Integration/Component Tests
+    runs-on: ubuntu-latest
+    needs: smoke-tests
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '18'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run Integration Tests
+        run: npm run test:integration
+
+      - name: Upload test results
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: p0-integration-test-results
+          path: coverage/
+
+  # Job 4: P1 E2E Tests (중요 기능 검증)
+  p1-e2e-tests:
+    name: P1 E2E Tests (<30min)
+    runs-on: ubuntu-latest
+    needs: [p0-e2e-tests, p0-integration-tests]
+    timeout-minutes: 35
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '18'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Playwright browsers
+        run: npx playwright install chromium --with-deps
+
+      - name: Run P1 E2E Tests
+        run: npm run test:e2e -- --grep @p1
+
+      - name: Upload Playwright Report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: p1-playwright-report
+          path: playwright-report/
+
+  # Job 5: Test Coverage Report (선택적)
+  test-coverage:
+    name: Test Coverage
+    runs-on: ubuntu-latest
+    needs: smoke-tests
+    if: github.event_name == 'pull_request'
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '18'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run tests with coverage
+        run: npm run test:coverage
+
+      - name: Upload coverage to Codecov (optional)
+        uses: codecov/codecov-action@v4
+        with:
+          files: ./coverage/coverage-final.json
+          flags: unittests
+          name: codecov-umbrella
+          fail_ci_if_error: false
+
+      - name: Upload coverage report
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-report
+          path: coverage/
+
+  # Job 6: Quality Gate Decision
+  quality-gate:
+    name: Quality Gate Decision
+    runs-on: ubuntu-latest
+    needs: [smoke-tests, p0-e2e-tests, p0-integration-tests]
+    if: always()
+
+    steps:
+      - name: Check Smoke Tests Status
+        if: needs.smoke-tests.result != 'success'
+        run: |
+          echo "::error::Smoke Tests failed - Build blocked"
+          exit 1
+
+      - name: Check P0 E2E Tests Status
+        if: needs.p0-e2e-tests.result != 'success'
+        run: |
+          echo "::error::P0 E2E Tests failed - Build blocked"
+          exit 1
+
+      - name: Check P0 Integration Tests Status
+        if: needs.p0-integration-tests.result != 'success'
+        run: |
+          echo "::error::P0 Integration Tests failed - Build blocked"
+          exit 1
+
+      - name: Quality Gate Passed
+        run: |
+          echo "✅ Quality Gate Passed - All P0 tests successful"
+          echo "- Smoke Tests: Passed"
+          echo "- P0 E2E Tests: Passed"
+          echo "- P0 Integration Tests: Passed"

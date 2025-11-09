@@ -60,7 +60,7 @@ const convertEventNodeToReactFlowNode = (wrapper: EventNodeWrapper, selectedKey?
     data: {
       nodeKey: wrapper.nodeKey,
       eventKey: wrapper.event.eventKey,
-      eventType: wrapper.event.eventType,
+      description: wrapper.event.description,
     },
   };
 };
@@ -326,27 +326,8 @@ export default function Canvas() {
   // 노드 드래그 완료 핸들러 (더 확실한 위치 저장)
   const handleNodeDragStop = useCallback(
     (_event: React.MouseEvent, node: Node) => {
-      // 대화 노드 외에 씬/이벤트 노드도 위치 저장
+      // v3.0: 모든 노드 타입 (dialogue, scene, event) 위치 저장
       moveNode(node.id, node.position);
-      const { sceneNodes, eventNodes } = useEditorStore.getState();
-      if (sceneNodes && sceneNodes[node.id]) {
-        useEditorStore.setState((state) => ({
-          ...state,
-          sceneNodes: {
-            ...state.sceneNodes,
-            [node.id]: { ...state.sceneNodes[node.id], position: node.position },
-          },
-        }));
-      }
-      if (eventNodes && eventNodes[node.id]) {
-        useEditorStore.setState((state) => ({
-          ...state,
-          eventNodes: {
-            ...state.eventNodes,
-            [node.id]: { ...state.eventNodes[node.id], position: node.position },
-          },
-        }));
-      }
     },
     [moveNode]
   );

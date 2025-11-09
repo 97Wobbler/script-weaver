@@ -84,7 +84,12 @@ export interface SceneMeta {
 // 이벤트 액션
 export interface EventAction {
   eventKey: string; // 스크립트에 보낼 키
-  eventType: "onEnter" | "onShow" | "onTrySkip" | "onExit";
+  description?: string; // 기획자가 작성하는 이벤트 설명 (주석)
+  // eventType은 제거됨 - 노드 위치/연결에 따라 자동 결정됨
+  // onEnter: 대화 노드 앞에 배치
+  // onExit: 이벤트 노드 뒤에 연결된 노드 없음
+  // onShow: 대화 노드 안에 칩으로 포함
+  // onTrySkip: 대화 노드의 onTrySkip 핸들로부터 연결
 }
 
 // ===== v3.0 평탄한 데이터 구조 =====

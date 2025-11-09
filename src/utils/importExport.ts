@@ -172,18 +172,31 @@ export const exportToGameJSON = (templateData: TemplateDialogues, localizationDa
   }
 };
 
-// JSON Import 함수 - 새로운 형식과 레거시 형식 모두 지원
+// JSON Import 함수 - v3.0, v2.0, 레거시 형식 모두 지원
 export const importFromJSON = (
   jsonString: string
 ): {
   templateData: TemplateDialogues;
   localizationData: LocalizationData;
+  nodes?: { [nodeKey: string]: NodeWrapper };
+  templateName?: string;
   needsMigration: boolean;
 } => {
   try {
     const parsed = JSON.parse(jsonString);
 
-    // 새로운 형식인지 확인 (version과 localizationData 존재)
+    // v3.0 형식 확인 (nodes 기반)
+    if (parsed.version === "3.0.0" && parsed.nodes) {
+      return {
+        templateData: {}, // v3.0은 templateData 사용 안함
+        localizationData: parsed.localizationData || {},
+        nodes: parsed.nodes,
+        templateName: parsed.templateName || "Untitled Project",
+        needsMigration: false,
+      };
+    }
+
+    // v2.0 형식 확인 (version과 localizationData 존재)
     if (parsed.version && parsed.templateData && parsed.localizationData !== undefined) {
       return {
         templateData: parsed.templateData,

@@ -473,7 +473,7 @@ export const useEditorStore = create<IEditorStore>()(
         },
 
         // ===== 이벤트 노드 관련 함수 =====
-        createEventNode: (eventKey: string, eventType: "onEnter" | "onShow" | "onTrySkip" | "onExit") => {
+        createEventNode: (eventKey: string, description?: string) => {
           const nodeKey = `event_${Date.now()}`;
           const position = layoutDomain.getNextNodePosition();
 
@@ -482,7 +482,7 @@ export const useEditorStore = create<IEditorStore>()(
             nodeType: "event",
             event: {
               eventKey,
-              eventType,
+              description,
             },
             position,
             hidden: false,
@@ -500,7 +500,7 @@ export const useEditorStore = create<IEditorStore>()(
           return nodeKey;
         },
 
-        updateEventNode: (nodeKey: string, eventKey: string, eventType: "onEnter" | "onShow" | "onTrySkip" | "onExit") => {
+        updateEventNode: (nodeKey: string, eventKey: string, description?: string) => {
           set((state: IEditorStore) => {
             const node = state.nodes[nodeKey];
             if (!node || node.nodeType !== "event") return state;
@@ -514,7 +514,7 @@ export const useEditorStore = create<IEditorStore>()(
                   ...eventNode,
                   event: {
                     eventKey,
-                    eventType,
+                    description,
                   },
                 },
               },

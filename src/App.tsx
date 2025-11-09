@@ -73,7 +73,7 @@ function App() {
   });
 
   // 토스트 타이머 참조
-  const toastTimerRef = useRef<number | null>(null);
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // 전역 토스트 표시 함수
   const showToast = (message: string, type: "success" | "info" | "warning" = "info") => {
