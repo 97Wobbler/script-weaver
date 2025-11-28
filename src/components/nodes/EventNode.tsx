@@ -16,7 +16,7 @@ interface EventNodeStateEntry {
 export default function EventNode({ data, selected }: NodeProps<EventNodeData>) {
   const { eventKey, nodeKey } = data;
   const pushToHistory = useEditorStore((s) => s.pushToHistory);
-  const eventNodes = useEditorStore((s) => s.eventNodes);
+  const nodes = useEditorStore((s) => s.nodes);
   const canCreateNewNode = useEditorStore((s) => s.canCreateNewNode);
   const createTextNode = useEditorStore((s) => s.createTextNode);
   const setSelectedNode = useEditorStore((s) => s.setSelectedNode);
@@ -24,13 +24,25 @@ export default function EventNode({ data, selected }: NodeProps<EventNodeData>) 
   const updateNodeVisibility = useEditorStore((s) => s.updateNodeVisibility);
   const showToast = useEditorStore((s) => s.showToast);
   const [isHovering, setIsHovering] = React.useState(false);
-  const hasChild = Boolean(eventNodes?.[nodeKey]?.childNodeKey);
+  
+  // v3.0: nodes에서 이벤트 노드 정보 가져오기
+  const eventNode = nodes[nodeKey] as import('../../types/dialogue').EventNodeWrapper | undefined;
+  const hasChild = Boolean(eventNode?.childNodeKey);
 
   const handleDisconnect = (e: React.MouseEvent) => {
     e.stopPropagation();
-    const current = eventNodes?.[nodeKey];
-    if (!current || !current.childNodeKey) return;
+    if (!eventNode || !eventNode.childNodeKey) return;
+    
+    // v3.0: nodes와 eventNodes 모두 업데이트
     useEditorStore.setState((state) => ({
+      nodes: {
+        ...state.nodes,
+        [nodeKey]: {
+          ...eventNode,
+          childNodeKey: undefined,
+        },
+      },
+      // 레거시 eventNodes도 동기화 (하위 호환성)
       eventNodes: {
         ...state.eventNodes,
         [nodeKey]: {
@@ -55,8 +67,19 @@ export default function EventNode({ data, selected }: NodeProps<EventNodeData>) 
       // 레이아웃 전 숨김으로 깜빡임 최소화
       updateNodeVisibility(newNodeKey, true);
       // 이벤트 노드 → 새 텍스트 노드 연결 (Canvas의 로직과 동일한 상태 업데이트)
+      const currentEventNode = nodes[nodeKey] as import('../../types/dialogue').EventNodeWrapper | undefined;
+      if (!currentEventNode) return;
+      
       useEditorStore.setState((s) => ({
         ...s,
+        nodes: {
+          ...s.nodes,
+          [nodeKey]: {
+            ...currentEventNode,
+            childNodeKey: newNodeKey,
+          },
+        },
+        // 레거시 eventNodes도 동기화 (하위 호환성)
         eventNodes: {
           ...s.eventNodes,
           [nodeKey]: {

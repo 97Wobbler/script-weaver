@@ -389,12 +389,29 @@ export default function Canvas() {
       } else if (connection.sourceHandle === "event-output") {
         // v3.0: 이벤트 노드 → 대화 노드 연결 (이벤트 노드의 단일 자식)
         const state = useEditorStore.getState();
+        const sourceNode = state.nodes[connection.source as string];
         const targetNode = state.nodes[connection.target as string];
+        
+        if (!sourceNode || sourceNode.nodeType !== "event") {
+          return;
+        }
         if (!targetNode || targetNode.nodeType !== "dialogue") {
           return;
         }
+
+        const eventNode = sourceNode as import('../types/dialogue').EventNodeWrapper;
+        
+        // nodes에서 이벤트 노드 업데이트 (v3.0 통합 구조)
         useEditorStore.setState((s) => ({
           ...s,
+          nodes: {
+            ...s.nodes,
+            [connection.source as string]: {
+              ...eventNode,
+              childNodeKey: connection.target as string,
+            },
+          },
+          // 레거시 eventNodes도 동기화 (하위 호환성)
           eventNodes: {
             ...s.eventNodes,
             [connection.source as string]: {

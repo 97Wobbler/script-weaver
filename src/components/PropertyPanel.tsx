@@ -17,7 +17,6 @@ export default function PropertyPanel() {
     selectedNodeKey,
     // selectedNodeKeys,
     nodes,
-    eventNodes,
     updateNodeText,
     updateChoiceText,
     addChoice,
@@ -376,9 +375,9 @@ export default function PropertyPanel() {
     // 수동 입력 우선
     if (dialogueNode.dialogue.onEnterCallbackKey) {
       // 수동 입력된 키에 해당하는 이벤트 노드 찾기
-      const eventNode = Object.values(eventNodes || {}).find(
-        (en) => en.event.eventKey === dialogueNode.dialogue.onEnterCallbackKey
-      );
+      const eventNode = Object.values(nodes || {}).find(
+        (n) => n.nodeType === "event" && (n as import('../types/dialogue').EventNodeWrapper).event?.eventKey === dialogueNode.dialogue.onEnterCallbackKey
+      ) as import('../types/dialogue').EventNodeWrapper | undefined;
       if (eventNode) {
         return { eventKey: dialogueNode.dialogue.onEnterCallbackKey, eventNodeKey: eventNode.nodeKey };
       }
@@ -386,12 +385,16 @@ export default function PropertyPanel() {
     }
 
     // 자동 계산: 이벤트 노드의 childNodeKey가 이 대화 노드를 가리키는 경우
-    for (const eventNode of Object.values(eventNodes || {})) {
-      if (eventNode.childNodeKey === dialogueNode.nodeKey) {
-        return {
-          eventKey: eventNode.event.eventKey || "(이벤트 키 없음)",
-          eventNodeKey: eventNode.nodeKey,
-        };
+    // eventNodes는 별도로 관리되지만, nodes에서도 이벤트 노드를 찾을 수 있음
+    for (const node of Object.values(nodes || {})) {
+      if (node.nodeType === "event") {
+        const eventNode = node as import('../types/dialogue').EventNodeWrapper;
+        if (eventNode.childNodeKey === dialogueNode.nodeKey) {
+          return {
+            eventKey: eventNode.event?.eventKey || "(이벤트 키 없음)",
+            eventNodeKey: eventNode.nodeKey,
+          };
+        }
       }
     }
     return null;
@@ -401,9 +404,9 @@ export default function PropertyPanel() {
     // 수동 입력 우선
     if (dialogueNode.dialogue.onExitCallbackKey) {
       // 수동 입력된 키에 해당하는 이벤트 노드 찾기
-      const eventNode = Object.values(eventNodes || {}).find(
-        (en) => en.event.eventKey === dialogueNode.dialogue.onExitCallbackKey
-      );
+      const eventNode = Object.values(nodes || {}).find(
+        (n) => n.nodeType === "event" && (n as import('../types/dialogue').EventNodeWrapper).event?.eventKey === dialogueNode.dialogue.onExitCallbackKey
+      ) as import('../types/dialogue').EventNodeWrapper | undefined;
       if (eventNode) {
         return { eventKey: dialogueNode.dialogue.onExitCallbackKey, eventNodeKey: eventNode.nodeKey };
       }
@@ -417,7 +420,7 @@ export default function PropertyPanel() {
         const eventNode = nextNode as import('../types/dialogue').EventNodeWrapper;
         if (!eventNode.childNodeKey) {
           return {
-            eventKey: eventNode.event.eventKey || "(이벤트 키 없음)",
+            eventKey: eventNode.event?.eventKey || "(이벤트 키 없음)",
             eventNodeKey: eventNode.nodeKey,
           };
         }
@@ -433,7 +436,7 @@ export default function PropertyPanel() {
           const eventNode = nextNode as import('../types/dialogue').EventNodeWrapper;
           if (!eventNode.childNodeKey) {
             return {
-              eventKey: eventNode.event.eventKey || "(이벤트 키 없음)",
+              eventKey: eventNode.event?.eventKey || "(이벤트 키 없음)",
               eventNodeKey: eventNode.nodeKey,
             };
           }
