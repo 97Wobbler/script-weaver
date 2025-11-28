@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import { useEditorStore } from "../store/editorStore";
 import { DialogueSpeed } from "../types/dialogue";
+import { calculateOnEnterForUI, calculateOnExitForUI } from "../utils/eventCalculations";
 
 interface LocalTextState {
   speakerText: string;
@@ -370,85 +371,9 @@ export default function PropertyPanel() {
   const dialogueNode = selectedNode as import('../types/dialogue').EditorNodeWrapper;
   const currentSpeed = dialogueNode.dialogue.type === "text" || dialogueNode.dialogue.type === "choice" ? dialogueNode.dialogue.speed || "NORMAL" : "NORMAL";
 
-  // STORY-001: onEnter/onExit 계산
-  const calculateOnEnter = (): { eventKey: string; eventNodeKey: string } | null => {
-    // 수동 입력 우선
-    if (dialogueNode.dialogue.onEnterCallbackKey) {
-      // 수동 입력된 키에 해당하는 이벤트 노드 찾기
-      const eventNode = Object.values(nodes || {}).find(
-        (n) => n.nodeType === "event" && (n as import('../types/dialogue').EventNodeWrapper).event?.eventKey === dialogueNode.dialogue.onEnterCallbackKey
-      ) as import('../types/dialogue').EventNodeWrapper | undefined;
-      if (eventNode) {
-        return { eventKey: dialogueNode.dialogue.onEnterCallbackKey, eventNodeKey: eventNode.nodeKey };
-      }
-      return { eventKey: dialogueNode.dialogue.onEnterCallbackKey, eventNodeKey: "" };
-    }
-
-    // 자동 계산: 이벤트 노드의 childNodeKey가 이 대화 노드를 가리키는 경우
-    // eventNodes는 별도로 관리되지만, nodes에서도 이벤트 노드를 찾을 수 있음
-    for (const node of Object.values(nodes || {})) {
-      if (node.nodeType === "event") {
-        const eventNode = node as import('../types/dialogue').EventNodeWrapper;
-        if (eventNode.childNodeKey === dialogueNode.nodeKey) {
-          return {
-            eventKey: eventNode.event?.eventKey || "(이벤트 키 없음)",
-            eventNodeKey: eventNode.nodeKey,
-          };
-        }
-      }
-    }
-    return null;
-  };
-
-  const calculateOnExit = (): { eventKey: string; eventNodeKey: string } | null => {
-    // 수동 입력 우선
-    if (dialogueNode.dialogue.onExitCallbackKey) {
-      // 수동 입력된 키에 해당하는 이벤트 노드 찾기
-      const eventNode = Object.values(nodes || {}).find(
-        (n) => n.nodeType === "event" && (n as import('../types/dialogue').EventNodeWrapper).event?.eventKey === dialogueNode.dialogue.onExitCallbackKey
-      ) as import('../types/dialogue').EventNodeWrapper | undefined;
-      if (eventNode) {
-        return { eventKey: dialogueNode.dialogue.onExitCallbackKey, eventNodeKey: eventNode.nodeKey };
-      }
-      return { eventKey: dialogueNode.dialogue.onExitCallbackKey, eventNodeKey: "" };
-    }
-
-    // 자동 계산: 대화 노드의 nextNodeKey가 이벤트 노드를 가리키고, 그 이벤트에 자식이 없는 경우
-    if (dialogueNode.dialogue.type === "text" && dialogueNode.dialogue.nextNodeKey) {
-      const nextNode = nodes[dialogueNode.dialogue.nextNodeKey];
-      if (nextNode?.nodeType === "event") {
-        const eventNode = nextNode as import('../types/dialogue').EventNodeWrapper;
-        if (!eventNode.childNodeKey) {
-          return {
-            eventKey: eventNode.event?.eventKey || "(이벤트 키 없음)",
-            eventNodeKey: eventNode.nodeKey,
-          };
-        }
-      }
-    }
-
-    // ChoiceDialogue의 경우: 첫 번째 선택지만 확인 (단순화)
-    if (dialogueNode.dialogue.type === "choice" && dialogueNode.dialogue.choices) {
-      const firstChoice = Object.values(dialogueNode.dialogue.choices)[0];
-      if (firstChoice?.nextNodeKey) {
-        const nextNode = nodes[firstChoice.nextNodeKey];
-        if (nextNode?.nodeType === "event") {
-          const eventNode = nextNode as import('../types/dialogue').EventNodeWrapper;
-          if (!eventNode.childNodeKey) {
-            return {
-              eventKey: eventNode.event?.eventKey || "(이벤트 키 없음)",
-              eventNodeKey: eventNode.nodeKey,
-            };
-          }
-        }
-      }
-    }
-
-    return null;
-  };
-
-  const onEnterInfo = calculateOnEnter();
-  const onExitInfo = calculateOnExit();
+  // STORY-001: onEnter/onExit 계산 (공통 유틸리티 사용)
+  const onEnterInfo = calculateOnEnterForUI(dialogueNode, nodes);
+  const onExitInfo = calculateOnExitForUI(dialogueNode, nodes);
 
   const handleOnEnterClick = () => {
     if (onEnterInfo?.eventNodeKey) {
