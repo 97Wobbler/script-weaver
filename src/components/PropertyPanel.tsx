@@ -17,9 +17,7 @@ export default function PropertyPanel() {
     selectedNodeKey,
     // selectedNodeKeys,
     nodes,
-    templateData,
-    currentTemplate,
-    currentScene,
+    eventNodes,
     updateNodeText,
     updateChoiceText,
     addChoice,
@@ -28,6 +26,7 @@ export default function PropertyPanel() {
     pushToHistoryWithTextEdit,
     convertNodeType,
     updateSceneNode,
+    setSelectedNode,
   } = useEditorStore();
 
 
@@ -372,6 +371,94 @@ export default function PropertyPanel() {
   const dialogueNode = selectedNode as import('../types/dialogue').EditorNodeWrapper;
   const currentSpeed = dialogueNode.dialogue.type === "text" || dialogueNode.dialogue.type === "choice" ? dialogueNode.dialogue.speed || "NORMAL" : "NORMAL";
 
+  // STORY-001: onEnter/onExit 계산
+  const calculateOnEnter = (): { eventKey: string; eventNodeKey: string } | null => {
+    // 수동 입력 우선
+    if (dialogueNode.dialogue.onEnterCallbackKey) {
+      // 수동 입력된 키에 해당하는 이벤트 노드 찾기
+      const eventNode = Object.values(eventNodes || {}).find(
+        (en) => en.event.eventKey === dialogueNode.dialogue.onEnterCallbackKey
+      );
+      if (eventNode) {
+        return { eventKey: dialogueNode.dialogue.onEnterCallbackKey, eventNodeKey: eventNode.nodeKey };
+      }
+      return { eventKey: dialogueNode.dialogue.onEnterCallbackKey, eventNodeKey: "" };
+    }
+
+    // 자동 계산: 이벤트 노드의 childNodeKey가 이 대화 노드를 가리키는 경우
+    for (const eventNode of Object.values(eventNodes || {})) {
+      if (eventNode.childNodeKey === dialogueNode.nodeKey) {
+        return {
+          eventKey: eventNode.event.eventKey || "(이벤트 키 없음)",
+          eventNodeKey: eventNode.nodeKey,
+        };
+      }
+    }
+    return null;
+  };
+
+  const calculateOnExit = (): { eventKey: string; eventNodeKey: string } | null => {
+    // 수동 입력 우선
+    if (dialogueNode.dialogue.onExitCallbackKey) {
+      // 수동 입력된 키에 해당하는 이벤트 노드 찾기
+      const eventNode = Object.values(eventNodes || {}).find(
+        (en) => en.event.eventKey === dialogueNode.dialogue.onExitCallbackKey
+      );
+      if (eventNode) {
+        return { eventKey: dialogueNode.dialogue.onExitCallbackKey, eventNodeKey: eventNode.nodeKey };
+      }
+      return { eventKey: dialogueNode.dialogue.onExitCallbackKey, eventNodeKey: "" };
+    }
+
+    // 자동 계산: 대화 노드의 nextNodeKey가 이벤트 노드를 가리키고, 그 이벤트에 자식이 없는 경우
+    if (dialogueNode.dialogue.type === "text" && dialogueNode.dialogue.nextNodeKey) {
+      const nextNode = nodes[dialogueNode.dialogue.nextNodeKey];
+      if (nextNode?.nodeType === "event") {
+        const eventNode = nextNode as import('../types/dialogue').EventNodeWrapper;
+        if (!eventNode.childNodeKey) {
+          return {
+            eventKey: eventNode.event.eventKey || "(이벤트 키 없음)",
+            eventNodeKey: eventNode.nodeKey,
+          };
+        }
+      }
+    }
+
+    // ChoiceDialogue의 경우: 첫 번째 선택지만 확인 (단순화)
+    if (dialogueNode.dialogue.type === "choice" && dialogueNode.dialogue.choices) {
+      const firstChoice = Object.values(dialogueNode.dialogue.choices)[0];
+      if (firstChoice?.nextNodeKey) {
+        const nextNode = nodes[firstChoice.nextNodeKey];
+        if (nextNode?.nodeType === "event") {
+          const eventNode = nextNode as import('../types/dialogue').EventNodeWrapper;
+          if (!eventNode.childNodeKey) {
+            return {
+              eventKey: eventNode.event.eventKey || "(이벤트 키 없음)",
+              eventNodeKey: eventNode.nodeKey,
+            };
+          }
+        }
+      }
+    }
+
+    return null;
+  };
+
+  const onEnterInfo = calculateOnEnter();
+  const onExitInfo = calculateOnExit();
+
+  const handleOnEnterClick = () => {
+    if (onEnterInfo?.eventNodeKey) {
+      setSelectedNode(onEnterInfo.eventNodeKey);
+    }
+  };
+
+  const handleOnExitClick = () => {
+    if (onExitInfo?.eventNodeKey) {
+      setSelectedNode(onExitInfo.eventNodeKey);
+    }
+  };
+
   return (
     <aside ref={panelRef} className="bg-white border-l border-gray-200 flex flex-col relative" style={{ width: `${panelWidth}px` }}>
       <div className="absolute left-0 top-0 bottom-0 w-1 cursor-ew-resize hover:bg-blue-200 transition-colors z-10" onMouseDown={handleResizeStart} />
@@ -431,6 +518,73 @@ export default function PropertyPanel() {
                 </div>
               </div>
             )}
+            {/* STORY-001: onEnter/onExit 표시 섹션 */}
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">onEnter / onExit</label>
+              <div className="space-y-2">
+                <div className="p-3 border border-gray-200 rounded-md bg-gray-50">
+                  <div className="space-y-3">
+                    <div>
+                      <label className="block text-xs text-gray-600 mb-1">onEnter (수동 입력)</label>
+                      <input
+                        type="text"
+                        value={dialogueNode.dialogue.onEnterCallbackKey || ""}
+                        onChange={(e) => {
+                          updateDialogue(selectedNode.nodeKey, {
+                            onEnterCallbackKey: e.target.value || undefined,
+                          });
+                        }}
+                        placeholder="수동으로 이벤트 키 입력 (우선순위 높음)"
+                        className="w-full px-2 py-1 text-sm border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-blue-500"
+                      />
+                      <div className="mt-1">
+                        <label className="block text-xs text-gray-500 mb-1">자동 계산 결과</label>
+                        {onEnterInfo && !dialogueNode.dialogue.onEnterCallbackKey ? (
+                          <div
+                            onClick={onEnterInfo.eventNodeKey ? handleOnEnterClick : undefined}
+                            className={`text-sm ${onEnterInfo.eventNodeKey ? "text-blue-600 cursor-pointer hover:underline" : "text-gray-700"}`}
+                          >
+                            {onEnterInfo.eventKey}
+                          </div>
+                        ) : (
+                          <div className="text-sm text-gray-400">없음</div>
+                        )}
+                      </div>
+                    </div>
+                    <div>
+                      <label className="block text-xs text-gray-600 mb-1">onExit (수동 입력)</label>
+                      <input
+                        type="text"
+                        value={dialogueNode.dialogue.onExitCallbackKey || ""}
+                        onChange={(e) => {
+                          updateDialogue(selectedNode.nodeKey, {
+                            onExitCallbackKey: e.target.value || undefined,
+                          });
+                        }}
+                        placeholder="수동으로 이벤트 키 입력 (우선순위 높음)"
+                        className="w-full px-2 py-1 text-sm border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-blue-500"
+                      />
+                      <div className="mt-1">
+                        <label className="block text-xs text-gray-500 mb-1">자동 계산 결과</label>
+                        {onExitInfo && !dialogueNode.dialogue.onExitCallbackKey ? (
+                          <div
+                            onClick={onExitInfo.eventNodeKey ? handleOnExitClick : undefined}
+                            className={`text-sm ${onExitInfo.eventNodeKey ? "text-blue-600 cursor-pointer hover:underline" : "text-gray-700"}`}
+                          >
+                            {onExitInfo.eventKey}
+                          </div>
+                        ) : (
+                          <div className="text-sm text-gray-400">없음</div>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                  <p className="mt-2 text-xs text-gray-500">
+                    수동 입력이 있으면 우선 사용되고, 없으면 플로우 차트 연결 관계에 따라 자동 계산됩니다. 이벤트 키를 클릭하면 해당 이벤트 노드가 선택됩니다.
+                  </p>
+                </div>
+              </div>
+            </div>
           </div>
           {dialogueNode.dialogue.type === "choice" && (
             <div className="space-y-4">

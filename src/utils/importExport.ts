@@ -1,4 +1,4 @@
-import type { TemplateDialogues, DialogueCSVRow, LocalizationCSVRow, ValidationResult, NodeWrapper, EditorNodeWrapper, SceneNodeWrapper, EventNodeWrapper, Dialogue } from "../types/dialogue";
+import type { TemplateDialogues, DialogueCSVRow, LocalizationCSVRow, ValidationResult, NodeWrapper, EditorNodeWrapper, SceneNodeWrapper, EventNodeWrapper } from "../types/dialogue";
 import type { LocalizationData } from "../store/localizationStore";
 import { TemplateDialoguesSchema, FlexibleTemplateDialoguesSchema } from "../schemas/dialogue";
 
@@ -221,6 +221,107 @@ export const exportToGameJSON = (
       };
     }
 
+    // STORY-001: onEnter/onExit 계산을 위한 이벤트 노드 맵 생성
+    const eventNodeMap = new Map<string, EventNodeWrapper>();
+    eventNodes.forEach((eventNode) => {
+      eventNodeMap.set(eventNode.nodeKey, eventNode);
+    });
+
+    // 이벤트 키 생성 함수 (씬 키 + 순번 기반)
+    const generateEventKey = (sceneKey: string, eventIndex: number): string => {
+      return `scene_${sceneKey}_event_${String(eventIndex).padStart(3, "0")}`;
+    };
+
+    // 씬별 이벤트 인덱스 추적
+    const sceneEventIndices: Record<string, number> = {};
+
+    // onEnter 계산 함수: 대화 노드 앞에 이벤트 노드가 직접 연결되어 있으면 그 이벤트가 onEnter
+    const calculateOnEnter = (dialogueNode: EditorNodeWrapper): string | undefined => {
+      // 수동 입력 우선
+      if (dialogueNode.dialogue.onEnterCallbackKey) {
+        return dialogueNode.dialogue.onEnterCallbackKey;
+      }
+
+      // 이벤트 노드의 childNodeKey가 이 대화 노드를 가리키는 경우
+      for (const eventNode of eventNodeMap.values()) {
+        if (eventNode.childNodeKey === dialogueNode.nodeKey) {
+          // 이벤트 키 반환 (수동 입력이 있으면 그것을, 없으면 자동 생성)
+          if (eventNode.event.eventKey) {
+            return eventNode.event.eventKey;
+          }
+          // 자동 생성: 씬 키 찾기
+          const sceneKey = Object.entries(sceneToNodes).find(([, sceneNodes]) =>
+            sceneNodes.includes(dialogueNode)
+          )?.[0] || "main";
+          if (!sceneEventIndices[sceneKey]) {
+            sceneEventIndices[sceneKey] = 0;
+          }
+          sceneEventIndices[sceneKey]++;
+          return generateEventKey(sceneKey, sceneEventIndices[sceneKey]);
+        }
+      }
+      return undefined;
+    };
+
+    // onExit 계산 함수: 대화 흐름이 끝나고 마지막에 이벤트 노드가 있고, 그 이벤트에 자식이 없으면 그 이벤트가 마지막 대사의 onExit
+    const calculateOnExit = (dialogueNode: EditorNodeWrapper): string | undefined => {
+      // 수동 입력 우선
+      if (dialogueNode.dialogue.onExitCallbackKey) {
+        return dialogueNode.dialogue.onExitCallbackKey;
+      }
+
+      // TextDialogue의 경우
+      if (dialogueNode.dialogue.type === "text" && dialogueNode.dialogue.nextNodeKey) {
+        const nextNode = nodes[dialogueNode.dialogue.nextNodeKey];
+        if (nextNode?.nodeType === "event") {
+          const eventNode = nextNode as EventNodeWrapper;
+          // 이벤트 노드에 자식이 없으면 onExit
+          if (!eventNode.childNodeKey) {
+            if (eventNode.event.eventKey) {
+              return eventNode.event.eventKey;
+            }
+              // 자동 생성
+              const sceneKey = Object.entries(sceneToNodes).find(([, sceneNodes]) =>
+                sceneNodes.includes(dialogueNode)
+              )?.[0] || "main";
+            if (!sceneEventIndices[sceneKey]) {
+              sceneEventIndices[sceneKey] = 0;
+            }
+            sceneEventIndices[sceneKey]++;
+            return generateEventKey(sceneKey, sceneEventIndices[sceneKey]);
+          }
+        }
+      }
+
+      // ChoiceDialogue의 경우: 모든 선택지가 이벤트 노드로 끝나고 그 이벤트에 자식이 없으면 onExit
+      if (dialogueNode.dialogue.type === "choice" && dialogueNode.dialogue.choices) {
+        // 모든 선택지가 같은 이벤트 노드로 끝나는지 확인 (단순화: 첫 번째 선택지만 확인)
+        const firstChoice = Object.values(dialogueNode.dialogue.choices)[0];
+        if (firstChoice?.nextNodeKey) {
+          const nextNode = nodes[firstChoice.nextNodeKey];
+          if (nextNode?.nodeType === "event") {
+            const eventNode = nextNode as EventNodeWrapper;
+            if (!eventNode.childNodeKey) {
+              if (eventNode.event.eventKey) {
+                return eventNode.event.eventKey;
+              }
+              // 자동 생성
+              const sceneKey = Object.entries(sceneToNodes).find(([, sceneNodes]) =>
+                sceneNodes.includes(dialogueNode)
+              )?.[0] || "main";
+              if (!sceneEventIndices[sceneKey]) {
+                sceneEventIndices[sceneKey] = 0;
+              }
+              sceneEventIndices[sceneKey]++;
+              return generateEventKey(sceneKey, sceneEventIndices[sceneKey]);
+            }
+          }
+        }
+      }
+
+      return undefined;
+    };
+
     // 4. nodes 객체 생성 (ID 변환 및 데이터 변환)
     const exportNodes: GameDialogueExport["nodes"] = {};
 
@@ -306,12 +407,15 @@ export const exportToGameJSON = (
         nodeData.isSkippable = dialogue.isSkippable;
       }
 
-      if (dialogue.onEnterCallbackKey) {
-        nodeData.onEnterCallbackKey = dialogue.onEnterCallbackKey;
+      // STORY-001: onEnter/onExit 계산 (수동 입력 우선, 없으면 자동 계산)
+      const onEnterKey = calculateOnEnter(nodeWrapper);
+      if (onEnterKey) {
+        nodeData.onEnterCallbackKey = onEnterKey;
       }
 
-      if (dialogue.onExitCallbackKey) {
-        nodeData.onExitCallbackKey = dialogue.onExitCallbackKey;
+      const onExitKey = calculateOnExit(nodeWrapper);
+      if (onExitKey) {
+        nodeData.onExitCallbackKey = onExitKey;
       }
 
       // speed는 TextDialogue와 ChoiceDialogue에만 있음
