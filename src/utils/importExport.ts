@@ -1,6 +1,47 @@
-import type { TemplateDialogues, DialogueCSVRow, LocalizationCSVRow, ValidationResult, NodeWrapper } from "../types/dialogue";
+import type { TemplateDialogues, DialogueCSVRow, LocalizationCSVRow, ValidationResult, NodeWrapper, EditorNodeWrapper, SceneNodeWrapper, EventNodeWrapper, Dialogue } from "../types/dialogue";
 import type { LocalizationData } from "../store/localizationStore";
 import { TemplateDialoguesSchema, FlexibleTemplateDialoguesSchema } from "../schemas/dialogue";
+
+// STORY-000: 새로운 Export 형식 타입 정의
+// 게임 엔진에서 사용하는 Dialogue 형식 (로컬라이징 키 사용)
+export interface GameDialogue {
+  type: "text" | "choice" | "input";
+  speakerKey?: string;  // Export 시에는 speakerKeyRef → speakerKey
+  textKey?: string;     // Export 시에는 textKeyRef → textKey
+  characterImages?: {
+    left?: { imageUrl: string };
+    right?: { imageUrl: string };
+  };
+  nextNodeKey?: string;
+  choices?: Record<string, {
+    textKey: string;
+    nextNodeKey?: string;
+    onSelectCallbackKey?: string;
+    params?: any[];
+  }>;
+  onSubmitCallbackKey?: string;  // InputDialogue용
+  isSkippable?: boolean;
+  onEnterCallbackKey?: string;
+  onExitCallbackKey?: string;
+  speed?: "slow" | "normal" | "fast";
+  shuffle?: boolean;
+}
+
+export interface GameDialogueExport {
+  scenes: {
+    [sceneKey: string]: {
+      startNodeKey: string;
+    };
+  };
+  nodes: {
+    [nodeKey: string]: GameDialogue;
+  };
+}
+
+// 노드 ID 변환 맵 (내부 ID → Export ID)
+interface NodeIdMapping {
+  [internalId: string]: string;
+}
 
 // v3.0 통합 내보내기 형식 (평탄한 구조)
 export interface ScriptWeaverExportV3 {
@@ -79,98 +120,245 @@ export const exportToJSON = (templateData: TemplateDialogues, localizationData?:
   }
 };
 
-// 게임에서 사용할 최종 JSON 형식 생성
-export const exportToGameJSON = (templateData: TemplateDialogues, localizationData?: LocalizationData): string => {
+// STORY-000: 게임에서 사용할 최종 JSON 형식 생성 (새 구조: scenes/nodes 분리)
+export const exportToGameJSON = (
+  nodes: { [nodeKey: string]: NodeWrapper },
+  localizationData?: LocalizationData
+): string => {
   try {
-    const gameData: Record<string, Record<string, Record<string, unknown>>> = {};
+    // 1. 씬 노드와 대화 노드 분리
+    const sceneNodes: SceneNodeWrapper[] = [];
+    const dialogueNodes: EditorNodeWrapper[] = [];
+    const eventNodes: EventNodeWrapper[] = [];
 
-    Object.entries(templateData).forEach(([templateKey, template]) => {
-      gameData[templateKey] = {};
+    Object.values(nodes).forEach((node) => {
+      if (node.nodeType === "scene") {
+        sceneNodes.push(node as SceneNodeWrapper);
+      } else if (node.nodeType === "dialogue") {
+        dialogueNodes.push(node as EditorNodeWrapper);
+      } else if (node.nodeType === "event") {
+        eventNodes.push(node as EventNodeWrapper);
+      }
+    });
 
-      Object.entries(template).forEach(([sceneKey, scene]) => {
-        gameData[templateKey][sceneKey] = {};
+    // 2. 씬별 노드 그룹화 및 ID 변환 맵 생성
+    const nodeIdMapping: NodeIdMapping = {};
+    const sceneToNodes: Record<string, EditorNodeWrapper[]> = {};
 
-        Object.entries(scene).forEach(([nodeKey, nodeWrapper]) => {
-          const dialogue = (nodeWrapper as { dialogue: unknown }).dialogue;
-          const dialogueData = dialogue as {
-            type: string;
-            speakerKeyRef?: string;
-            textKeyRef?: string;
-            characterImages?: { left?: { imageUrl?: string }; right?: { imageUrl?: string } };
-            nextNodeKey?: string;
-            choices?: Record<string, { textKeyRef?: string; nextNodeKey?: string }>;
-            isSkippable?: boolean;
-            onEnterCallback?: string;
-            onExitCallback?: string;
-          };
+    // 각 씬에 속한 노드 찾기 (startNodeKey부터 BFS로 탐색)
+    sceneNodes.forEach((sceneNode) => {
+      const sceneKey = sceneNode.scene.key;
+      const startNodeKey = sceneNode.scene.startNodeKey;
+      
+      if (!startNodeKey) return;
 
-          const nodeData: Record<string, unknown> = {
-            type: dialogueData.type,
-          };
+      const sceneDialogueNodes: EditorNodeWrapper[] = [];
+      const visited = new Set<string>();
+      const queue: string[] = [startNodeKey];
 
-          // 화자 키 처리
-          if (dialogueData.speakerKeyRef && localizationData?.[dialogueData.speakerKeyRef]) {
-            nodeData.speakerKey = dialogueData.speakerKeyRef;
-          }
+      // BFS로 씬에 속한 모든 대화 노드 찾기
+      while (queue.length > 0) {
+        const currentNodeKey = queue.shift()!;
+        if (visited.has(currentNodeKey)) continue;
+        visited.add(currentNodeKey);
 
-          // 텍스트 키 처리
-          if (dialogueData.textKeyRef && localizationData?.[dialogueData.textKeyRef]) {
-            nodeData.textKey = dialogueData.textKeyRef;
-          }
+        const node = nodes[currentNodeKey] as EditorNodeWrapper | undefined;
+        if (!node || node.nodeType !== "dialogue") continue;
 
-          // 캐릭터 이미지 처리
-          if (dialogueData.characterImages) {
-            nodeData.characterImages = dialogueData.characterImages;
-          }
+        sceneDialogueNodes.push(node);
 
-          // 다음 노드 키 처리
-          if (dialogueData.nextNodeKey) {
-            nodeData.nextNodeKey = dialogueData.nextNodeKey;
-          }
+        // 다음 노드들 추가
+        const dialogue = node.dialogue;
+        if (dialogue.type === "text" && dialogue.nextNodeKey) {
+          queue.push(dialogue.nextNodeKey);
+        } else if (dialogue.type === "choice" && dialogue.choices) {
+          Object.values(dialogue.choices).forEach((choice) => {
+            if (choice.nextNodeKey) {
+              queue.push(choice.nextNodeKey);
+            }
+          });
+        }
+      }
 
-          // 선택지 처리
-          if (dialogueData.type === "choice" && dialogueData.choices) {
-            const choices: Record<string, unknown> = {};
-            Object.entries(dialogueData.choices).forEach(([choiceKey, choice]) => {
-              const choiceData = choice as { textKeyRef?: string; nextNodeKey?: string };
-              const choiceObj: Record<string, unknown> = {};
-              
-              if (choiceData.textKeyRef && localizationData?.[choiceData.textKeyRef]) {
-                choiceObj.textKey = choiceData.textKeyRef;
-              }
-              
-              if (choiceData.nextNodeKey) {
-                choiceObj.nextNodeKey = choiceData.nextNodeKey;
-              }
-              
-              choices[choiceKey] = choiceObj;
-            });
-            nodeData.choices = choices;
-          }
+      sceneToNodes[sceneKey] = sceneDialogueNodes;
 
-          // 기타 속성들
-          if (dialogueData.isSkippable !== undefined) {
-            nodeData.isSkippable = dialogueData.isSkippable;
-          }
-
-          if (dialogueData.onEnterCallback) {
-            nodeData.onEnterCallbackKey = dialogueData.onEnterCallback;
-          }
-
-          if (dialogueData.onExitCallback) {
-            nodeData.onExitCallbackKey = dialogueData.onExitCallback;
-          }
-
-          gameData[templateKey][sceneKey][nodeKey] = nodeData;
-        });
+      // 씬별로 순번 부여하여 ID 변환 맵 생성
+      sceneDialogueNodes.forEach((node, index) => {
+        const exportId = `${sceneKey}_${index}`;
+        nodeIdMapping[node.nodeKey] = exportId;
       });
     });
+
+    // 씬에 속하지 않은 노드 처리 (기본 씬으로 그룹화)
+    const unassignedNodes = dialogueNodes.filter(
+      (node) => !Object.values(sceneToNodes).flat().includes(node)
+    );
+    if (unassignedNodes.length > 0) {
+      const defaultSceneKey = "main";
+      sceneToNodes[defaultSceneKey] = unassignedNodes;
+      unassignedNodes.forEach((node, index) => {
+        const exportId = `${defaultSceneKey}_${index}`;
+        nodeIdMapping[node.nodeKey] = exportId;
+      });
+    }
+
+    // 3. scenes 객체 생성
+    const scenes: GameDialogueExport["scenes"] = {};
+    sceneNodes.forEach((sceneNode) => {
+      const sceneKey = sceneNode.scene.key;
+      const startNodeKey = sceneNode.scene.startNodeKey;
+      if (startNodeKey && nodeIdMapping[startNodeKey]) {
+        scenes[sceneKey] = {
+          startNodeKey: nodeIdMapping[startNodeKey],
+        };
+      }
+    });
+
+    // 씬에 속하지 않은 노드가 있으면 기본 씬 추가
+    if (unassignedNodes.length > 0 && !scenes["main"]) {
+      scenes["main"] = {
+        startNodeKey: nodeIdMapping[unassignedNodes[0].nodeKey] || "main_0",
+      };
+    }
+
+    // 4. nodes 객체 생성 (ID 변환 및 데이터 변환)
+    const exportNodes: GameDialogueExport["nodes"] = {};
+
+    dialogueNodes.forEach((nodeWrapper) => {
+      const internalId = nodeWrapper.nodeKey;
+      const exportId = nodeIdMapping[internalId] || internalId; // 매핑이 없으면 원본 ID 사용
+      const dialogue = nodeWrapper.dialogue;
+
+      const nodeData: GameDialogue = {
+        type: dialogue.type,
+      };
+
+      // 화자 키 처리 (speakerKeyRef → speakerKey)
+      if (dialogue.speakerKeyRef && localizationData?.[dialogue.speakerKeyRef]) {
+        nodeData.speakerKey = dialogue.speakerKeyRef;
+      }
+
+      // 텍스트 키 처리 (textKeyRef → textKey)
+      if (dialogue.textKeyRef && localizationData?.[dialogue.textKeyRef]) {
+        nodeData.textKey = dialogue.textKeyRef;
+      }
+
+      // 캐릭터 이미지 처리 (BaseDialogue에 있지만 타입 가드 필요)
+      if ("characterImages" in dialogue && dialogue.characterImages) {
+        nodeData.characterImages = dialogue.characterImages;
+      }
+
+      // 다음 노드 키 변환
+      if (dialogue.type === "text" && dialogue.nextNodeKey) {
+        nodeData.nextNodeKey = nodeIdMapping[dialogue.nextNodeKey] || dialogue.nextNodeKey;
+      }
+
+      // 선택지 처리
+      if (dialogue.type === "choice" && dialogue.choices) {
+        const choices: Record<string, {
+          textKey: string;
+          nextNodeKey?: string;
+          onSelectCallbackKey?: string;
+          params?: any[];
+        }> = {};
+        Object.entries(dialogue.choices).forEach(([choiceKey, choice]) => {
+          const choiceObj: {
+            textKey: string;
+            nextNodeKey?: string;
+            onSelectCallbackKey?: string;
+            params?: any[];
+          } = {
+            textKey: choice.textKeyRef || "", // textKeyRef가 없으면 빈 문자열
+          };
+          
+          if (choice.textKeyRef && localizationData?.[choice.textKeyRef]) {
+            choiceObj.textKey = choice.textKeyRef;
+          }
+          
+          if (choice.nextNodeKey) {
+            choiceObj.nextNodeKey = nodeIdMapping[choice.nextNodeKey] || choice.nextNodeKey;
+          }
+          
+          if (choice.onSelectedCallbackKey) {
+            choiceObj.onSelectCallbackKey = choice.onSelectedCallbackKey;
+          }
+          
+          if ((choice as any).params) {
+            choiceObj.params = (choice as any).params;
+          }
+          
+          choices[choiceKey] = choiceObj;
+        });
+        nodeData.choices = choices;
+      }
+
+      // InputDialogue 처리
+      if (dialogue.type === "input") {
+        if (dialogue.onSuccessCallbackKey) {
+          // InputDialogue는 onSubmitCallbackKey를 사용하지만, 현재 타입에는 onSuccessCallbackKey가 있음
+          // 실제 게임 엔진 예시를 보면 onSubmitCallbackKey를 사용하므로 확인 필요
+          (nodeData as any).onSubmitCallbackKey = dialogue.onSuccessCallbackKey;
+        }
+      }
+
+      // 기타 속성들
+      if (dialogue.isSkippable !== undefined) {
+        nodeData.isSkippable = dialogue.isSkippable;
+      }
+
+      if (dialogue.onEnterCallbackKey) {
+        nodeData.onEnterCallbackKey = dialogue.onEnterCallbackKey;
+      }
+
+      if (dialogue.onExitCallbackKey) {
+        nodeData.onExitCallbackKey = dialogue.onExitCallbackKey;
+      }
+
+      // speed는 TextDialogue와 ChoiceDialogue에만 있음
+      if ((dialogue.type === "text" || dialogue.type === "choice") && "speed" in dialogue && dialogue.speed) {
+        // DialogueSpeed enum을 문자열로 변환
+        const speedValue = dialogue.speed as string;
+        if (speedValue === "SLOW" || speedValue === "NORMAL" || speedValue === "FAST") {
+          nodeData.speed = speedValue.toLowerCase() as "slow" | "normal" | "fast";
+        } else {
+          nodeData.speed = speedValue as "slow" | "normal" | "fast";
+        }
+      }
+
+      if (dialogue.type === "choice" && "shuffle" in dialogue && dialogue.shuffle !== undefined) {
+        nodeData.shuffle = dialogue.shuffle;
+      }
+
+      exportNodes[exportId] = nodeData;
+    });
+
+    // 5. 최종 Export 구조 생성
+    const gameData: GameDialogueExport = {
+      scenes,
+      nodes: exportNodes,
+    };
 
     return JSON.stringify(gameData, null, 2);
   } catch (error) {
     throw new Error(`게임 JSON 내보내기 실패: ${error instanceof Error ? error.message : "알 수 없는 오류"}`);
   }
 };
+
+// 레거시 호환성을 위한 오버로드 (기존 코드 호환)
+export function exportToGameJSONLegacy(templateData: TemplateDialogues, localizationData?: LocalizationData): string {
+  // templateData를 nodes 형식으로 변환 (임시 호환성 레이어)
+  const nodes: { [nodeKey: string]: NodeWrapper } = {};
+  
+  Object.values(templateData).forEach((template) => {
+    Object.values(template).forEach((scene) => {
+      Object.entries(scene).forEach(([nodeKey, nodeWrapper]) => {
+        nodes[nodeKey] = nodeWrapper;
+      });
+    });
+  });
+
+  return exportToGameJSON(nodes, localizationData);
+}
 
 // JSON Import 함수 - v3.0, v2.0, 레거시 형식 모두 지원
 export const importFromJSON = (

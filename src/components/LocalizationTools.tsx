@@ -69,19 +69,12 @@ export default function LocalizationTools({ showToast }: LocalizationToolsProps)
     }
   };
 
-  // 게임용 JSON 출력
+  // 게임용 JSON 출력 (STORY-000: 새 구조 사용)
   const handleExportGameJSON = async () => {
     try {
-      // v3.0: nodes에서 templateData 형식으로 변환 (레거시 호환)
       const { nodes } = useEditorStore.getState();
-      const dialogueNodes = Object.values(nodes).filter(n => n.nodeType === "dialogue") as import("../types/dialogue").EditorNodeWrapper[];
-      const legacyTemplateData: import("../types/dialogue").TemplateDialogues = {
-        default: {
-          main: dialogueNodes.reduce((acc, n) => ({ ...acc, [n.nodeKey]: n }), {})
-        }
-      };
       const { exportToGameJSON } = await import("../utils/importExport");
-      const gameJsonData = exportToGameJSON(legacyTemplateData, localizationData);
+      const gameJsonData = exportToGameJSON(nodes, localizationData);
       copyToClipboard(gameJsonData, "게임용 JSON");
     } catch {
       showToast("게임용 JSON 생성에 실패했습니다.", "warning");
