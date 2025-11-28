@@ -78,7 +78,7 @@
 
 ### G-02 씬/이벤트 시스템 완성
 
-- [ ] onEnter/onExit 연결 기능 완성
+- [ ] onEnter/onExit 계산 및 표시 기능 완성 (Export 시 자동 계산, PropertyPanel 읽기 전용 표시)
 - [ ] 칩-노드 전환 케이스 확장 (단일 캔버스 기준)
 - [ ] 씬/이벤트 노드 편집 UI 개선
 

@@ -22,8 +22,8 @@
 | `type`               | `"text" \| "choice" \| "input"` | ✅  | 노드 종류 식별자 (Discriminated Union) |
 | `speakerKey`         | `string`                        | –  | 발화 캐릭터의 로컬라이징 키                 |
 | `textKey`            | `string`                        | –  | 화면에 표시할 텍스트의 로컬라이징 키            |
-| `onEnterCallbackKey` | `string`                        | –  | 노드 진입 시 호출할 콜백 식별자              |
-| `onExitCallbackKey`  | `string`                        | –  | 노드 종료 시 호출할 콜백 식별자              |
+| `onEnterCallbackKey` | `string`                        | –  | 노드 진입 시 호출할 콜백 식별자 (Export 시 자동 계산) |
+| `onExitCallbackKey`  | `string`                        | –  | 노드 종료 시 호출할 콜백 식별자 (Export 시 자동 계산) |
 | `isSkippable`        | `boolean`                       | –  | 플레이어가 스킵(자동 진행) 가능 여부           |
 | `onShowEventKey`     | `string`                        | –  | (v2.0) 대화 표시와 동시에 실행할 이벤트 키     |
 | `onTrySkipEventKey`  | `string`                        | –  | (v2.0) 스킵 시도 시 실행할 이벤트 키         |
@@ -154,14 +154,25 @@ export interface EventNode {
   * `eventKey` – 게임 엔진에서 실행할 콜백의 키값
 
 * **연결 패턴**:
-  1. **대화 → 이벤트 → 대화**: 이벤트 노드가 다음 대화의 `onEnter`로 작동
+  1. **이벤트 → 대화**: 이벤트 노드가 다음 대화의 `onEnter`로 작동
   2. **대화 → 이벤트 (자식 없음)**: 이벤트 노드가 이전 대화의 `onExit`로 작동
   3. **선택지 → 이벤트**: 선택지의 `onSelectedCallbackKey`로 설정
 
+* **연결 제약사항** ⚠️:
+  * **이벤트 노드끼리는 연결 불가**: 이벤트 노드는 대화 노드에만 연결 가능
+  * **단일 자식만 허용**: 하나의 이벤트 노드는 최대 하나의 자식 대화 노드만 가질 수 있음 (`childNodeKey`)
+  * **다중 부모 허용**: 여러 대화 노드에서 같은 이벤트 노드를 참조 가능 (재사용)
+
+* **onEnter/onExit 계산 규칙**:
+  * **onEnter**: 대화 노드 앞에 이벤트 노드가 직접 연결되어 있으면, 그 이벤트가 해당 대화의 onEnter
+    * 예: `이벤트A - 대사1` → 이벤트A는 대사1의 onEnter
+  * **onExit**: 대화 흐름이 끝나고 마지막에 이벤트 노드가 있고, 그 이벤트에 자식이 없으면, 그 이벤트가 마지막 대사의 onExit
+    * 예: `대사2 - 이벤트B (종료, 자식 없음)` → 이벤트B는 대사2의 onExit
+  * **계산 시점**: Export 시점에만 계산 (에디터 state에는 저장하지 않음)
+
 * **특징**:
-  * 여러 부모 노드에서 공유 가능 (다중 부모 허용)
-  * 하나의 자식 노드만 가질 수 있음 (단, 조건부 이벤트는 추후 확장 예정)
   * 시각적으로 무채색 계열 박스로 표현
+  * 이벤트 키는 수동 입력 우선, 없으면 자동 생성 (씬 키 + 순번 기반)
 
 ---
 
