@@ -203,6 +203,10 @@ export const useEditorStore = create<IEditorStore>()(
           return nodeOperationsDomain.createInputNode(contentText, speakerText);
         },
 
+        createConditionRouterNode: () => {
+          return nodeOperationsDomain.createConditionRouterNode();
+        },
+
         // 선택지 관리 (실제 텍스트 기반)
         addChoice: (nodeKey: string, choiceKey: string, choiceText: string, nextNodeKey: string = "") => {
           nodeOperationsDomain.addChoice(nodeKey, choiceKey, choiceText, nextNodeKey);

@@ -102,10 +102,23 @@ export interface EventAction {
 
 // ===== v3.0 평탄한 데이터 구조 =====
 
+// v3.0: ConditionRouterNode (조건 라우터 노드)
+export interface ConditionRouterNode {
+  type: "condition-router";
+  conditions: {
+    [conditionKey: string]: {
+      description: string;        // 기획자용 메모: "입력값이 '정답'과 일치하면", "player.level > 10이면" 등
+      nextTarget: DialogueTarget; // 조건 만족 시 이동할 타겟
+    };
+  };
+  defaultNextTarget?: DialogueTarget; // 모든 조건 불일치 시 이동할 타겟
+  position: { x: number; y: number }; // 캔버스 좌표
+}
+
 // 기본 노드 래퍼 (모든 노드의 공통 속성)
 export interface BaseNodeWrapper {
   nodeKey: string;
-  nodeType: "dialogue" | "scene" | "event";
+  nodeType: "dialogue" | "scene" | "event" | "condition-router";
   position: { x: number; y: number };
   hidden?: boolean;
 }
@@ -129,8 +142,14 @@ export interface EventNodeWrapper extends BaseNodeWrapper {
   childNodeKey?: string;
 }
 
+// 조건 라우터 노드 래퍼 (v3.0)
+export interface ConditionRouterNodeWrapper extends BaseNodeWrapper {
+  nodeType: "condition-router";
+  router: ConditionRouterNode;
+}
+
 // 노드 유니온 타입 (타입 가드용)
-export type NodeWrapper = EditorNodeWrapper | SceneNodeWrapper | EventNodeWrapper;
+export type NodeWrapper = EditorNodeWrapper | SceneNodeWrapper | EventNodeWrapper | ConditionRouterNodeWrapper;
 
 // ===== 레거시 타입 (하위 호환성 - 추후 제거 예정) =====
 /** @deprecated v3.0에서 제거됨. NodeWrapper 사용 권장 */
@@ -149,6 +168,7 @@ export interface EditorState {
   selectedNodeKey?: string;
   nodes: { [nodeKey: string]: NodeWrapper };
   selectedNodeKeys?: Set<string>;
+  // ConditionRouterNode는 nodes에 포함됨 (NodeWrapper 유니온 타입에 포함)
 
   // 레거시 필드 (하위 호환성 - optional)
   /** @deprecated v3.0에서 제거됨 */

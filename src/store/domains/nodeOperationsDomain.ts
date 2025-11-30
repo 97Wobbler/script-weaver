@@ -1,4 +1,4 @@
-import type { EditorNodeWrapper, Dialogue, Scene, TemplateDialogues, TextDialogue, ChoiceDialogue, InputDialogue } from "../../types/dialogue";
+import type { EditorNodeWrapper, Dialogue, Scene, TemplateDialogues, TextDialogue, ChoiceDialogue, InputDialogue, ConditionRouterNodeWrapper, ConditionRouterNode } from "../../types/dialogue";
 import type { ICoreServices, ExtendedClipboardData, ConnectionInfo, DomainGetState, DomainSetState, INodeDomain, ILayoutDomain, IHistoryDomain } from "../types/editorTypes";
 import { useLocalizationStore } from "../localizationStore";
 import { cleanupUnusedKeysAfterDeletion } from "../../utils/keyCleanup";
@@ -189,6 +189,36 @@ export class NodeOperationsDomain {
       nodeKey,
       nodeType: "dialogue",
       dialogue,
+      position,
+      hidden: false,
+    };
+
+    this.nodeDomain.addNode(node);
+    return nodeKey;
+  }
+
+  /**
+   * ConditionRouterNode 노드 생성 (v3.0)
+   */
+  createConditionRouterNode(): string {
+    const validationResult = this.coreServices.validateNodeCountLimit();
+    if (!validationResult.isValid) {
+      return "";
+    }
+
+    const nodeKey = this.coreServices.generateNodeKey();
+    const position = this.layoutDomain.getNextNodePosition();
+
+    const router: ConditionRouterNode = {
+      type: "condition-router",
+      conditions: {},
+      position,
+    };
+
+    const node: ConditionRouterNodeWrapper = {
+      nodeKey,
+      nodeType: "condition-router",
+      router,
       position,
       hidden: false,
     };

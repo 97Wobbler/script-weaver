@@ -82,6 +82,35 @@ export const InputDialogueSchema = BaseDialogueSchema.extend({
 // 합집합 스키마 (Discriminated Union)
 export const DialogueSchema = z.discriminatedUnion("type", [TextDialogueSchema, ChoiceDialogueSchema, InputDialogueSchema]);
 
+// v3.0: ConditionRouterNode 스키마
+export const ConditionRouterNodeSchema = z.object({
+  type: z.literal("condition-router"),
+  conditions: z.record(
+    z.string(),
+    z.object({
+      description: z.string(),
+      nextTarget: DialogueTargetSchema,
+    })
+  ),
+  defaultNextTarget: DialogueTargetSchema.optional(),
+  position: z.object({
+    x: z.number(),
+    y: z.number(),
+  }),
+});
+
+// ConditionRouterNode 래퍼 스키마
+export const ConditionRouterNodeWrapperSchema = z.object({
+  nodeKey: z.string(),
+  nodeType: z.literal("condition-router"),
+  router: ConditionRouterNodeSchema,
+  position: z.object({
+    x: z.number(),
+    y: z.number(),
+  }),
+  hidden: z.boolean().optional(),
+});
+
 // 에디터 노드 래퍼 스키마
 export const EditorNodeWrapperSchema = z.object({
   nodeKey: z.string(),

@@ -55,7 +55,7 @@ development_status:
   epic-2: backlog
   STORY-002-플로우-시뮬레이터: done
   STORY-003-InputDialogue-노드-UI: done
-  STORY-005-ConditionRouterNode-노드-UI: ready-for-dev
+  STORY-005-ConditionRouterNode-노드-UI: review
   epic-2-retrospective: optional
 
   # Epic 3: 폴리싱 및 UX 개선

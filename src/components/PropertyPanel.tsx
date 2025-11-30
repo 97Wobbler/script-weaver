@@ -353,6 +353,322 @@ export default function PropertyPanel() {
     );
   }
 
+  // ConditionRouterNode 렌더링 (v3.0)
+  if (selectedNode.nodeType === 'condition-router' && 'router' in selectedNode) {
+    const routerNode = selectedNode as import('../types/dialogue').ConditionRouterNodeWrapper;
+    const conditionKeys = Object.keys(routerNode.router.conditions);
+
+    const handleAddCondition = () => {
+      if (!selectedNodeKey) return;
+      const newConditionKey = `condition_${Date.now()}`;
+      const updatedRouter = {
+        ...routerNode.router,
+        conditions: {
+          ...routerNode.router.conditions,
+          [newConditionKey]: {
+            description: "",
+            nextTarget: {
+              targetType: "dialogue" as const,
+              targetKey: "",
+            },
+          },
+        },
+      };
+      const updatedNode = {
+        ...routerNode,
+        router: updatedRouter,
+      };
+      useEditorStore.getState().updateNode(selectedNodeKey, updatedNode);
+    };
+
+    const handleRemoveCondition = (conditionKey: string) => {
+      if (!selectedNodeKey) return;
+      const updatedConditions = { ...routerNode.router.conditions };
+      delete updatedConditions[conditionKey];
+      const updatedRouter = {
+        ...routerNode.router,
+        conditions: updatedConditions,
+      };
+      const updatedNode = {
+        ...routerNode,
+        router: updatedRouter,
+      };
+      useEditorStore.getState().updateNode(selectedNodeKey, updatedNode);
+    };
+
+    const handleUpdateConditionDescription = (conditionKey: string, description: string) => {
+      if (!selectedNodeKey) return;
+      const updatedRouter = {
+        ...routerNode.router,
+        conditions: {
+          ...routerNode.router.conditions,
+          [conditionKey]: {
+            ...routerNode.router.conditions[conditionKey],
+            description,
+          },
+        },
+      };
+      const updatedNode = {
+        ...routerNode,
+        router: updatedRouter,
+      };
+      useEditorStore.getState().updateNode(selectedNodeKey, updatedNode);
+    };
+
+    const handleUpdateConditionNextTarget = (conditionKey: string, nextTarget: import('../types/dialogue').DialogueTarget) => {
+      if (!selectedNodeKey) return;
+      const updatedRouter = {
+        ...routerNode.router,
+        conditions: {
+          ...routerNode.router.conditions,
+          [conditionKey]: {
+            ...routerNode.router.conditions[conditionKey],
+            nextTarget,
+          },
+        },
+      };
+      const updatedNode = {
+        ...routerNode,
+        router: updatedRouter,
+      };
+      useEditorStore.getState().updateNode(selectedNodeKey, updatedNode);
+    };
+
+    const handleUpdateDefaultNextTarget = (defaultNextTarget?: import('../types/dialogue').DialogueTarget) => {
+      if (!selectedNodeKey) return;
+      const updatedRouter = {
+        ...routerNode.router,
+        defaultNextTarget,
+      };
+      const updatedNode = {
+        ...routerNode,
+        router: updatedRouter,
+      };
+      useEditorStore.getState().updateNode(selectedNodeKey, updatedNode);
+    };
+
+    // 사용 가능한 노드 키 목록 생성 (연결 대상 선택용)
+    const availableNodeKeys = Object.keys(nodes).filter(key => {
+      const node = nodes[key];
+      // ConditionRouterNode → ConditionRouterNode 연결 금지
+      return node.nodeType !== 'condition-router';
+    });
+
+    return (
+      <aside ref={panelRef} className="bg-white border-l border-gray-200 flex flex-col relative" style={{ width: `${panelWidth}px` }}>
+        <div className="absolute left-0 top-0 bottom-0 w-1 cursor-ew-resize hover:bg-blue-200 transition-colors z-10" onMouseDown={handleResizeStart} />
+        <div className="flex-1 overflow-y-auto p-4 min-h-0">
+          <div className="space-y-6">
+            <div>
+              <h3 className="text-lg font-semibold text-gray-900 mb-2">조건 라우터 노드</h3>
+              <div className="text-sm text-gray-600 space-y-1">
+                <p>노드 ID: {selectedNode.nodeKey}</p>
+              </div>
+            </div>
+
+            {/* Conditions 관리 */}
+            <div className="space-y-4">
+              <div className="flex items-center justify-between">
+                <h4 className="text-md font-medium text-gray-900">조건</h4>
+                <button
+                  onClick={handleAddCondition}
+                  className="px-3 py-1 text-sm bg-orange-500 text-white rounded-md hover:bg-orange-600 transition-colors"
+                >
+                  + 조건 추가
+                </button>
+              </div>
+
+              {conditionKeys.length === 0 ? (
+                <p className="text-sm text-gray-400 italic">조건이 없습니다. 조건을 추가하세요.</p>
+              ) : (
+                <div className="space-y-3">
+                  {conditionKeys.map((conditionKey, index) => {
+                    const condition = routerNode.router.conditions[conditionKey];
+                    return (
+                      <div key={conditionKey} className="p-3 border border-gray-200 rounded-md bg-gray-50">
+                        <div className="flex items-center justify-between mb-2">
+                          <span className="text-sm font-medium text-gray-700">조건 {index + 1}</span>
+                          <button
+                            onClick={() => handleRemoveCondition(conditionKey)}
+                            className="px-2 py-1 text-xs text-red-600 hover:text-red-800 hover:bg-red-50 rounded transition-colors"
+                          >
+                            삭제
+                          </button>
+                        </div>
+
+                        {/* Description 입력 */}
+                        <div className="mb-2">
+                          <label className="block text-xs text-gray-600 mb-1">설명 (기획자용 메모)</label>
+                          <textarea
+                            value={condition.description}
+                            onChange={(e) => handleUpdateConditionDescription(conditionKey, e.target.value)}
+                            placeholder="예: 입력값이 '정답'과 일치하면, player.level > 10이면"
+                            rows={2}
+                            className="w-full px-2 py-1 text-sm border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-orange-500 resize-none"
+                          />
+                        </div>
+
+                        {/* nextTarget 연결 UI */}
+                        <div>
+                          <label className="block text-xs text-gray-600 mb-1">연결 대상</label>
+                          <div className="space-y-2">
+                            <select
+                              value={condition.nextTarget.targetType}
+                              onChange={(e) => {
+                                handleUpdateConditionNextTarget(conditionKey, {
+                                  ...condition.nextTarget,
+                                  targetType: e.target.value as "event" | "dialogue" | "condition-router",
+                                });
+                              }}
+                              className="w-full px-2 py-1 text-sm border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-orange-500"
+                            >
+                              <option value="dialogue">대화</option>
+                              <option value="event">이벤트</option>
+                              <option value="condition-router" disabled>조건 라우터 (금지)</option>
+                            </select>
+                            <select
+                              value={condition.nextTarget.targetKey}
+                              onChange={(e) => {
+                                handleUpdateConditionNextTarget(conditionKey, {
+                                  ...condition.nextTarget,
+                                  targetKey: e.target.value,
+                                });
+                              }}
+                              className="w-full px-2 py-1 text-sm border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-orange-500"
+                            >
+                              <option value="">선택하세요</option>
+                              {availableNodeKeys
+                                .filter(key => {
+                                  const node = nodes[key];
+                                  if (condition.nextTarget.targetType === "dialogue") {
+                                    return node.nodeType === "dialogue";
+                                  } else if (condition.nextTarget.targetType === "event") {
+                                    return node.nodeType === "event";
+                                  }
+                                  return false;
+                                })
+                                .map(key => (
+                                  <option key={key} value={key}>
+                                    {key} ({nodes[key].nodeType})
+                                  </option>
+                                ))}
+                            </select>
+                            {condition.nextTarget.description && (
+                              <input
+                                type="text"
+                                value={condition.nextTarget.description}
+                                onChange={(e) => {
+                                  handleUpdateConditionNextTarget(conditionKey, {
+                                    ...condition.nextTarget,
+                                    description: e.target.value,
+                                  });
+                                }}
+                                placeholder="연결 설명 (선택적)"
+                                className="w-full px-2 py-1 text-sm border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-orange-500"
+                              />
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            {/* Default Next Target */}
+            <div className="pt-4 border-t border-gray-200">
+              <h4 className="text-md font-medium text-gray-900 mb-2">기본 연결 (defaultNextTarget)</h4>
+              <p className="text-xs text-gray-500 mb-2">모든 조건이 불일치할 때 이동할 대상 (선택적)</p>
+              {routerNode.router.defaultNextTarget ? (
+                <div className="space-y-2">
+                  <select
+                    value={routerNode.router.defaultNextTarget.targetType}
+                    onChange={(e) => {
+                      handleUpdateDefaultNextTarget({
+                        ...routerNode.router.defaultNextTarget!,
+                        targetType: e.target.value as "event" | "dialogue" | "condition-router",
+                      });
+                    }}
+                    className="w-full px-2 py-1 text-sm border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-orange-500"
+                  >
+                    <option value="dialogue">대화</option>
+                    <option value="event">이벤트</option>
+                    <option value="condition-router" disabled>조건 라우터 (금지)</option>
+                  </select>
+                  <select
+                    value={routerNode.router.defaultNextTarget.targetKey}
+                    onChange={(e) => {
+                      handleUpdateDefaultNextTarget({
+                        ...routerNode.router.defaultNextTarget!,
+                        targetKey: e.target.value,
+                      });
+                    }}
+                    className="w-full px-2 py-1 text-sm border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-orange-500"
+                  >
+                    <option value="">선택하세요</option>
+                    {availableNodeKeys
+                      .filter(key => {
+                        const node = nodes[key];
+                        if (routerNode.router.defaultNextTarget?.targetType === "dialogue") {
+                          return node.nodeType === "dialogue";
+                        } else if (routerNode.router.defaultNextTarget?.targetType === "event") {
+                          return node.nodeType === "event";
+                        }
+                        return false;
+                      })
+                      .map(key => (
+                        <option key={key} value={key}>
+                          {key} ({nodes[key].nodeType})
+                        </option>
+                      ))}
+                  </select>
+                  <input
+                    type="text"
+                    value={routerNode.router.defaultNextTarget.description || ""}
+                    onChange={(e) => {
+                      handleUpdateDefaultNextTarget({
+                        ...routerNode.router.defaultNextTarget!,
+                        description: e.target.value,
+                      });
+                    }}
+                    placeholder="연결 설명 (선택적)"
+                    className="w-full px-2 py-1 text-sm border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-orange-500"
+                  />
+                  <button
+                    onClick={() => handleUpdateDefaultNextTarget(undefined)}
+                    className="w-full px-2 py-1 text-xs text-red-600 hover:text-red-800 hover:bg-red-50 rounded transition-colors"
+                  >
+                    기본 연결 제거
+                  </button>
+                </div>
+              ) : (
+                <button
+                  onClick={() => {
+                    handleUpdateDefaultNextTarget({
+                      targetType: "dialogue",
+                      targetKey: "",
+                    });
+                  }}
+                  className="w-full px-3 py-2 text-sm border border-gray-300 rounded-md hover:bg-gray-50 transition-colors"
+                >
+                  기본 연결 추가
+                </button>
+              )}
+            </div>
+
+            <div className="pt-4 border-t border-gray-200">
+              <p className="text-xs text-gray-500">
+                조건 라우터 노드는 입력값 또는 플레이어 상태를 기반으로 조건부 분기를 수행합니다.
+                기획자는 각 조건에 메모만 작성하고, 실제 조건 판별 로직은 개발자가 구현합니다.
+              </p>
+            </div>
+          </div>
+        </div>
+      </aside>
+    );
+  }
+
   // dialogue 노드가 아니면 지원 안함 메시지
   if (selectedNode.nodeType !== 'dialogue' || !('dialogue' in selectedNode)) {
     return (

@@ -4,10 +4,11 @@ import "reactflow/dist/style.css";
 import TextNode from "./nodes/TextNode";
 import ChoiceNode from "./nodes/ChoiceNode";
 import InputNode from "./nodes/InputNode";
+import ConditionRouterNode from "./nodes/ConditionRouterNode";
 import SceneNode from "./nodes/SceneNode";
 import EventNode from "./nodes/EventNode";
 import { useEditorStore } from "../store/editorStore";
-import type { EditorNodeWrapper, SceneNodeWrapper, EventNodeWrapper } from "../types/dialogue";
+import type { EditorNodeWrapper, SceneNodeWrapper, EventNodeWrapper, ConditionRouterNodeWrapper } from "../types/dialogue";
 import { collectNodes } from "../utils/layoutEngine";
 import { convertEventChipToNode } from "../utils/dragDrop";
 
@@ -16,6 +17,7 @@ const nodeTypes = {
   textNode: TextNode,
   choiceNode: ChoiceNode,
   inputNode: InputNode,
+  conditionRouterNode: ConditionRouterNode,
   sceneNode: SceneNode,
   eventNode: EventNode,
 };
@@ -61,6 +63,20 @@ const convertSceneNodeToReactFlowNode = (wrapper: SceneNodeWrapper, selectedKey?
   };
 };
 
+// ConditionRouterNodeWrapper를 React Flow Node로 변환 (v3.0)
+const convertConditionRouterNodeToReactFlowNode = (wrapper: ConditionRouterNodeWrapper, selectedKey?: string): Node => {
+  return {
+    id: wrapper.nodeKey,
+    type: "conditionRouterNode",
+    position: wrapper.position,
+    selected: wrapper.nodeKey === selectedKey,
+    data: {
+      nodeKey: wrapper.nodeKey,
+      router: wrapper.router,
+    },
+  };
+};
+
 // EventNodeWrapper를 React Flow Node로 변환
 const convertEventNodeToReactFlowNode = (wrapper: EventNodeWrapper, selectedKey?: string): Node => {
   return {
@@ -74,6 +90,41 @@ const convertEventNodeToReactFlowNode = (wrapper: EventNodeWrapper, selectedKey?
       description: wrapper.event.description,
     },
   };
+};
+
+// ConditionRouterNode 연결선 생성 (v3.0)
+const generateConditionRouterEdges = (conditionRouterWrappers: ConditionRouterNodeWrapper[]): Edge[] => {
+  const edges: Edge[] = [];
+
+  conditionRouterWrappers.forEach((wrapper) => {
+    const { router, nodeKey } = wrapper;
+
+    // 각 조건별 nextTarget 연결
+    Object.entries(router.conditions).forEach(([conditionKey, condition]) => {
+      if (condition.nextTarget) {
+        edges.push({
+          id: `${nodeKey}-condition-${conditionKey}-to-${condition.nextTarget.targetKey}`,
+          source: nodeKey,
+          target: condition.nextTarget.targetKey,
+          sourceHandle: `condition-${conditionKey}`,
+          style: { stroke: "#f97316", strokeWidth: 2 },
+        });
+      }
+    });
+
+    // defaultNextTarget 연결
+    if (router.defaultNextTarget) {
+      edges.push({
+        id: `${nodeKey}-default-to-${router.defaultNextTarget.targetKey}`,
+        source: nodeKey,
+        target: router.defaultNextTarget.targetKey,
+        sourceHandle: "default-next-target",
+        style: { stroke: "#fb923c", strokeWidth: 2, strokeDasharray: "4 2" },
+      });
+    }
+  });
+
+  return edges;
 };
 
 // 연결선 생성 (nextNodeKey 기반)
@@ -213,6 +264,7 @@ export default function Canvas() {
     const nodeWrappers = Object.values(storeNodes).filter(n => n.nodeType === "dialogue") as EditorNodeWrapper[];
     const sceneWrappers = Object.values(storeNodes).filter(n => n.nodeType === "scene") as SceneNodeWrapper[];
     const eventWrappers = Object.values(storeNodes).filter(n => n.nodeType === "event") as EventNodeWrapper[];
+    const conditionRouterWrappers = Object.values(storeNodes).filter(n => n.nodeType === "condition-router") as ConditionRouterNodeWrapper[];
 
     // 대화 노드들을 React Flow Node로 변환
     const dialogueNodes = nodeWrappers.map((wrapper) => {
@@ -278,22 +330,46 @@ export default function Canvas() {
       return reactFlowNode;
     });
 
+    // ConditionRouterNode들을 React Flow Node로 변환
+    const conditionRouterNodes = conditionRouterWrappers.map((wrapper) => {
+      const isSelected = safeSelectedNodeKeys.size > 0 ? safeSelectedNodeKeys.has(wrapper.nodeKey) : wrapper.nodeKey === selectedNodeKey;
+
+      const reactFlowNode = {
+        ...convertConditionRouterNodeToReactFlowNode(wrapper, selectedNodeKey),
+        selected: isSelected,
+      };
+
+      // hidden 노드의 경우 CSS로 숨김 처리
+      if (wrapper.hidden) {
+        reactFlowNode.style = {
+          ...reactFlowNode.style,
+          opacity: 0,
+          pointerEvents: "none",
+        };
+      }
+
+      return reactFlowNode;
+    });
+
     // 모든 노드 합치기
-    const allNodes = [...dialogueNodes, ...sceneReactFlowNodes, ...eventReactFlowNodes];
+    const allNodes = [...dialogueNodes, ...sceneReactFlowNodes, ...eventReactFlowNodes, ...conditionRouterNodes];
 
     // visible 노드들만으로 연결선 생성
     const visibleNodeWrappers = nodeWrappers.filter((wrapper) => !wrapper.hidden);
     const visibleSceneWrappers = sceneWrappers.filter((wrapper) => !wrapper.hidden);
     const visibleEventWrappers = eventWrappers.filter((wrapper) => !wrapper.hidden);
+    const visibleConditionRouterWrappers = conditionRouterWrappers.filter((wrapper) => !wrapper.hidden);
     const dialogueEdges = generateEdges(nodeWrappers);
     const sceneEdges = generateSceneEdges(sceneWrappers);
     const eventEdges = generateEventEdges(eventWrappers);
-    const allEdges = [...dialogueEdges, ...sceneEdges, ...eventEdges];
+    const conditionRouterEdges = generateConditionRouterEdges(conditionRouterWrappers);
+    const allEdges = [...dialogueEdges, ...sceneEdges, ...eventEdges, ...conditionRouterEdges];
     
     const visibleNodeKeys = new Set([
       ...visibleNodeWrappers.map((w) => w.nodeKey),
       ...visibleSceneWrappers.map((w) => w.nodeKey),
-      ...visibleEventWrappers.map((w) => w.nodeKey)
+      ...visibleEventWrappers.map((w) => w.nodeKey),
+      ...visibleConditionRouterWrappers.map((w) => w.nodeKey)
     ]);
     const edges = allEdges.filter((edge) => visibleNodeKeys.has(edge.source) && visibleNodeKeys.has(edge.target));
 

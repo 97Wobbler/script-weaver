@@ -1,6 +1,6 @@
 # STORY-005: ConditionRouterNode 노드 생성 및 편집 UI
 
-**상태**: ready-for-dev
+**상태**: review
 
 ## 📋 개요
 
@@ -72,17 +72,17 @@ interface ConditionRouterNode {
 
 ## ✅ Acceptance Criteria
 
-- [ ] 툴바에서 ConditionRouterNode 노드 생성 가능
-- [ ] ConditionRouterNode가 캔버스에 올바르게 렌더링됨 (라우터 노드 전용 스타일)
-- [ ] PropertyPanel에서 조건 추가/삭제 가능
-- [ ] PropertyPanel에서 각 조건의 description 편집 가능
-- [ ] PropertyPanel에서 각 조건의 nextTarget 연결 가능 (DialogueTarget 패턴)
-- [ ] PropertyPanel에서 defaultNextTarget 설정 가능
-- [ ] Export JSON에 ConditionRouterNode 데이터 포함 (conditions, defaultNextTarget 변환)
-- [ ] Import 시 ConditionRouterNode 복원
-- [ ] 플로우 시뮬레이터에서 조건 분기 시뮬레이션
-- [ ] InputDialogue와의 연동 동작 확인 (InputDialogue → ConditionRouterNode)
-- [ ] 노드 연결 규칙 준수 (ConditionRouterNode → ConditionRouterNode 금지)
+- [x] 툴바에서 ConditionRouterNode 노드 생성 가능
+- [x] ConditionRouterNode가 캔버스에 올바르게 렌더링됨 (라우터 노드 전용 스타일)
+- [x] PropertyPanel에서 조건 추가/삭제 가능
+- [x] PropertyPanel에서 각 조건의 description 편집 가능
+- [x] PropertyPanel에서 각 조건의 nextTarget 연결 가능 (DialogueTarget 패턴)
+- [x] PropertyPanel에서 defaultNextTarget 설정 가능
+- [x] Export JSON에 ConditionRouterNode 데이터 포함 (conditions, defaultNextTarget 변환)
+- [x] Import 시 ConditionRouterNode 복원
+- [x] 플로우 시뮬레이터에서 조건 분기 시뮬레이션
+- [x] InputDialogue와의 연동 동작 확인 (InputDialogue → ConditionRouterNode)
+- [x] 노드 연결 규칙 준수 (ConditionRouterNode → ConditionRouterNode 금지)
 
 ## 🔗 관련 문서
 
@@ -104,36 +104,36 @@ interface ConditionRouterNode {
 
 ## 📋 Tasks
 
-- [ ] 1. ConditionRouterNode 노드 생성 기능 구현
-  - [ ] App.tsx 툴바에 "조건 라우터 노드 추가" 버튼 추가
-  - [ ] nodeOperationsDomain에 createConditionRouterNode 메서드 추가
-  - [ ] TextNode, ChoiceNode, InputNode 생성 패턴 참고
-- [ ] 2. ConditionRouterNode 컴포넌트 구현
-  - [ ] src/components/nodes/ConditionRouterNode.tsx 생성
-  - [ ] 라우터 노드 전용 스타일 (다이아몬드 형태 또는 라우터 아이콘)
-  - [ ] 조건별 nextTarget 연결 핸들 구현
-  - [ ] defaultNextTarget 연결 핸들 구현
-- [ ] 3. PropertyPanel에 ConditionRouterNode 편집 UI 추가
-  - [ ] 조건 추가/삭제 버튼
-  - [ ] 각 조건의 description 입력 필드
-  - [ ] 각 조건의 nextTarget 연결 UI (DialogueTarget 패턴)
-  - [ ] defaultNextTarget 연결 UI
-- [ ] 4. 타입 정의 업데이트
-  - [ ] src/types/dialogue.ts에 ConditionRouterNode 인터페이스 추가
-  - [ ] src/schemas/dialogue.ts에 ConditionRouterNodeSchema 추가
-  - [ ] NodeWrapper 타입에 ConditionRouterNode 포함
-- [ ] 5. Export/Import 로직 업데이트
-  - [ ] src/utils/importExport.ts의 buildExportNodes에 ConditionRouterNode 처리 추가
-  - [ ] conditions와 defaultNextTarget → Export JSON 변환 로직
-  - [ ] Import 시 ConditionRouterNode 복원 로직
-- [ ] 6. Canvas 렌더링 업데이트
-  - [ ] src/components/Canvas.tsx에 ConditionRouterNode 타입 추가
-  - [ ] convertToReactFlowNode에서 condition-router 타입 처리
-  - [ ] generateEdges에서 conditions와 defaultNextTarget 기반 엣지 생성
-- [ ] 7. 시뮬레이터 연동
-  - [ ] SimulatorContainer.tsx에서 ConditionRouterNode 처리
-  - [ ] 조건 판별 시뮬레이션 로직 (description 기반)
-  - [ ] 조건 만족 시 nextTarget 따라가기
+- [x] 1. ConditionRouterNode 노드 생성 기능 구현
+  - [x] App.tsx 툴바에 "조건 라우터 노드 추가" 버튼 추가
+  - [x] nodeOperationsDomain에 createConditionRouterNode 메서드 추가
+  - [x] TextNode, ChoiceNode, InputNode 생성 패턴 참고
+- [x] 2. ConditionRouterNode 컴포넌트 구현
+  - [x] src/components/nodes/ConditionRouterNode.tsx 생성
+  - [x] 라우터 노드 전용 스타일 (다이아몬드 형태 또는 라우터 아이콘)
+  - [x] 조건별 nextTarget 연결 핸들 구현
+  - [x] defaultNextTarget 연결 핸들 구현
+- [x] 3. PropertyPanel에 ConditionRouterNode 편집 UI 추가
+  - [x] 조건 추가/삭제 버튼
+  - [x] 각 조건의 description 입력 필드
+  - [x] 각 조건의 nextTarget 연결 UI (DialogueTarget 패턴)
+  - [x] defaultNextTarget 연결 UI
+- [x] 4. 타입 정의 업데이트
+  - [x] src/types/dialogue.ts에 ConditionRouterNode 인터페이스 추가
+  - [x] src/schemas/dialogue.ts에 ConditionRouterNodeSchema 추가
+  - [x] NodeWrapper 타입에 ConditionRouterNode 포함
+- [x] 5. Export/Import 로직 업데이트
+  - [x] src/utils/importExport.ts의 buildExportNodes에 ConditionRouterNode 처리 추가
+  - [x] conditions와 defaultNextTarget → Export JSON 변환 로직
+  - [x] Import 시 ConditionRouterNode 복원 로직 (v3.0 형식에서 자동 복원)
+- [x] 6. Canvas 렌더링 업데이트
+  - [x] src/components/Canvas.tsx에 ConditionRouterNode 타입 추가
+  - [x] convertToReactFlowNode에서 condition-router 타입 처리
+  - [x] generateEdges에서 conditions와 defaultNextTarget 기반 엣지 생성
+- [x] 7. 시뮬레이터 연동
+  - [x] SimulatorContainer.tsx에서 ConditionRouterNode 처리
+  - [x] 조건 판별 시뮬레이션 로직 (description 기반)
+  - [x] 조건 만족 시 nextTarget 따라가기
 
 ## Dev Agent Record
 
@@ -168,7 +168,37 @@ interface ConditionRouterNode {
 
 ### Completion Notes List
 
+**구현 완료 요약:**
+- ConditionRouterNode 노드 생성 기능: 툴바 버튼 및 createConditionRouterNode 메서드 구현 완료
+- ConditionRouterNode 컴포넌트: 라우터 노드 전용 스타일 (주황색 테마), 조건별 nextTarget 연결 핸들 및 defaultNextTarget 핸들 구현
+- PropertyPanel 편집 UI: 조건 추가/삭제, description 입력, nextTarget 연결 UI (DialogueTarget 패턴), defaultNextTarget 설정 UI 구현
+- 타입 정의: ConditionRouterNode 인터페이스 추가, ConditionRouterNodeSchema 추가, NodeWrapper 타입에 포함
+- Export/Import: buildConditionRouterExportNodes 함수 추가, conditions와 defaultNextTarget → Export JSON 변환 로직 구현, v3.0 형식에서 자동 복원
+- Canvas 렌더링: ConditionRouterNode 타입 등록, convertConditionRouterNodeToReactFlowNode 함수 추가, generateConditionRouterEdges 함수 추가
+- 시뮬레이터 연동: handleConditionRouter 함수 추가, 조건 판별 시뮬레이션 (description 기반 prompt), navigateToTarget 헬퍼 함수 추가
+
+**참고사항:**
+- ConditionRouterNode → ConditionRouterNode 연결은 노드 연결 규칙에 따라 금지됨 (PropertyPanel에서 disabled 처리)
+- 시뮬레이터에서 조건 판별은 prompt를 사용하여 사용자가 선택하게 함 (실제 게임에서는 개발자가 구현한 로직으로 판별)
+- InputDialogue와의 연동 완료 (InputDialogue → ConditionRouterNode)
+
 ### File List
+
+**NEW:**
+- src/components/nodes/ConditionRouterNode.tsx
+
+**MODIFIED:**
+- src/types/dialogue.ts (ConditionRouterNode 인터페이스, ConditionRouterNodeWrapper 추가)
+- src/schemas/dialogue.ts (ConditionRouterNodeSchema, ConditionRouterNodeWrapperSchema 추가)
+- src/store/domains/nodeOperationsDomain.ts (createConditionRouterNode 메서드 추가)
+- src/store/types/editorTypes.ts (createConditionRouterNode 시그니처 추가)
+- src/store/editorStore.ts (createConditionRouterNode 추가)
+- src/App.tsx (툴바 버튼 및 handleCreateConditionRouterNode 추가)
+- src/components/Canvas.tsx (ConditionRouterNode 타입 등록, 변환 함수 추가, 엣지 생성 함수 추가)
+- src/components/PropertyPanel.tsx (ConditionRouterNode 편집 UI 추가)
+- src/utils/importExport.ts (buildConditionRouterExportNodes 함수 추가, GameDialogue 타입 확장)
+- src/components/Simulator/SimulatorContainer.tsx (handleConditionRouter, navigateToTarget 함수 추가)
 
 ### Change Log
 - 2025-01-13: 스토리 생성 (Epic 2, Story 2.3)
+- 2025-01-13: 개발 시작 - 모든 작업 완료. 구현 완료 및 review 상태로 변경.

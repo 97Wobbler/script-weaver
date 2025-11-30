@@ -11,7 +11,7 @@ import DialogueIframe from "./DialogueIframe";
 import EventSnackbar from "./EventSnackbar";
 import SimulatorToolbar from "./SimulatorToolbar";
 import { calculateOnEnterForUI, calculateOnExitForUI } from "../../utils/eventCalculations";
-import type { EditorNodeWrapper, EventNodeWrapper, NodeWrapper } from "../../types/dialogue";
+import type { EditorNodeWrapper, EventNodeWrapper, NodeWrapper, ConditionRouterNodeWrapper } from "../../types/dialogue";
 
 interface SimulatorContainerProps {
   startNodeKey: string;
@@ -250,6 +250,133 @@ export default function SimulatorContainer({ startNodeKey, onClose }: SimulatorC
     }
   }, [nodes, currentNodeKey, logHistory, onClose]);
 
+  // Target으로 이동하는 헬퍼 함수
+  const navigateToTarget = useCallback((target: import("../../types/dialogue").DialogueTarget, fromKey: string) => {
+    if (target.targetType === "dialogue") {
+      // 대화 노드로 이동
+      const targetNode = nodes[target.targetKey];
+      if (targetNode && targetNode.nodeType === "dialogue") {
+        setCurrentNodeKey(target.targetKey);
+        showDialogueRef.current(target.targetKey, true);
+        logHistory(`노드 이동: ${fromKey} → ${target.targetKey} (ConditionRouter → Dialogue)`);
+      } else {
+        logHistory(`경고: 대상 노드를 찾을 수 없습니다: ${target.targetKey}`);
+      }
+    } else if (target.targetType === "event") {
+      // 이벤트 노드 처리
+      const eventNode = nodes[target.targetKey];
+      if (eventNode && eventNode.nodeType === "event") {
+        const eventWrapper = eventNode as EventNodeWrapper;
+        const eventKey = eventWrapper.event?.eventKey || "(이벤트 키 없음)";
+
+        if (!eventWrapper.childNodeKey) {
+          // 이벤트만 있고 종료
+          setPendingEvent({
+            type: "onSubmit",
+            eventKey,
+            onConfirm: () => {
+              onClose();
+            },
+          });
+          logHistory(`ConditionRouter → 이벤트 (이벤트만): ${eventKey}`);
+        } else {
+          // 이벤트 + 대사 연결
+          setPendingEvent({
+            type: "onSubmit",
+            eventKey,
+            onConfirm: () => {
+              setPendingEvent(null);
+              const nextNodeKey = eventWrapper.childNodeKey;
+              if (nextNodeKey) {
+                setCurrentNodeKey(nextNodeKey);
+                showDialogueRef.current(nextNodeKey, true);
+                logHistory(`노드 이동: ${fromKey} → ${nextNodeKey} (ConditionRouter → 이벤트 → 대사)`);
+              }
+            },
+          });
+          logHistory(`ConditionRouter → 이벤트 (이벤트+대사): ${eventKey}`);
+        }
+      } else {
+        logHistory(`경고: 대상 이벤트 노드를 찾을 수 없습니다: ${target.targetKey}`);
+      }
+    } else if (target.targetType === "condition-router") {
+      // ConditionRouterNode → ConditionRouterNode 연결은 금지되어 있지만, 시뮬레이터에서는 경고만 표시
+      logHistory(`경고: ConditionRouterNode → ConditionRouterNode 연결은 금지되어 있습니다: ${target.targetKey}`);
+    }
+  }, [nodes, logHistory, onClose]);
+
+  // ConditionRouterNode 처리 (v3.0)
+  const handleConditionRouter = useCallback((routerWrapper: ConditionRouterNodeWrapper, inputValue?: string) => {
+    const router = routerWrapper.router;
+    const conditionKeys = Object.keys(router.conditions);
+    const currentKey = routerWrapper.nodeKey;
+
+    logHistory(`ConditionRouterNode 도달: ${currentKey}${inputValue ? ` (입력값: "${inputValue}")` : ""}`);
+
+    if (conditionKeys.length === 0) {
+      // 조건이 없으면 defaultNextTarget으로 이동
+      if (router.defaultNextTarget) {
+        const target = router.defaultNextTarget;
+        navigateToTarget(target, currentKey);
+      } else {
+        logHistory(`경고: ConditionRouterNode에 조건이 없고 defaultNextTarget도 없습니다: ${currentKey}`);
+        onClose();
+      }
+      return;
+    }
+
+    // 조건 판별 시뮬레이션: 사용자에게 조건 선택하게 하기
+    // 실제 게임에서는 개발자가 구현한 로직으로 판별하지만, 시뮬레이터에서는 description 기반으로 선택
+    const conditionOptions = conditionKeys.map((key, index) => {
+      const condition = router.conditions[key];
+      return {
+        key,
+        index: index + 1,
+        description: condition.description || `조건 ${index + 1}`,
+        nextTarget: condition.nextTarget,
+      };
+    });
+
+    // 조건 선택 UI 표시 (간단한 alert 또는 더 나은 UI)
+    const conditionDescriptions = conditionOptions.map((opt, idx) => `${idx + 1}. ${opt.description}`).join("\n");
+    const selectedIndex = prompt(
+      `조건을 선택하세요 (시뮬레이션):\n\n${conditionDescriptions}\n\n${conditionOptions.length + 1}. 기본 연결 (모든 조건 불일치)`,
+      "1"
+    );
+
+    if (selectedIndex === null) {
+      // 취소 시 종료
+      logHistory(`조건 선택 취소됨`);
+      return;
+    }
+
+    const selectedNum = parseInt(selectedIndex, 10);
+    if (isNaN(selectedNum) || selectedNum < 1 || selectedNum > conditionOptions.length + 1) {
+      logHistory(`유효하지 않은 선택: ${selectedIndex}`);
+      return;
+    }
+
+    if (selectedNum <= conditionOptions.length) {
+      // 선택된 조건의 nextTarget으로 이동
+      const selectedCondition = conditionOptions[selectedNum - 1];
+      if (selectedCondition.nextTarget) {
+        logHistory(`조건 선택: ${selectedCondition.description}`);
+        navigateToTarget(selectedCondition.nextTarget, currentKey);
+      } else {
+        logHistory(`경고: 선택된 조건에 nextTarget이 없습니다: ${selectedCondition.key}`);
+      }
+    } else {
+      // 기본 연결 (모든 조건 불일치)
+      if (router.defaultNextTarget) {
+        logHistory(`기본 연결 선택 (모든 조건 불일치)`);
+        navigateToTarget(router.defaultNextTarget, currentKey);
+      } else {
+        logHistory(`경고: 기본 연결이 설정되지 않았습니다: ${currentKey}`);
+        onClose();
+      }
+    }
+  }, [navigateToTarget, logHistory, onClose]);
+
   // 대화 노드 표시
   const showDialogue = useCallback((nodeKey: string, skipOnEnter = false) => {
     const node = nodes[nodeKey];
@@ -310,7 +437,7 @@ export default function SimulatorContainer({ startNodeKey, onClose }: SimulatorC
             } else {
               iframeRef.current.contentWindow.addEventListener('load', sendMessage, { once: true });
             }
-          } catch (e) {
+          } catch {
             // cross-origin 에러 무시하고 그냥 전송 시도
             sendMessage();
           }
@@ -644,9 +771,14 @@ export default function SimulatorContainer({ startNodeKey, onClose }: SimulatorC
                   logHistory(`경고: 대상 이벤트 노드를 찾을 수 없습니다: ${target.targetKey}`);
                 }
               } else if (target.targetType === "condition-router") {
-                // ConditionRouterNode 처리 (아직 구현되지 않음)
-                logHistory(`경고: ConditionRouterNode는 아직 구현되지 않았습니다: ${target.targetKey}`);
-                // TODO: ConditionRouterNode 구현 후 처리 로직 추가
+                // ConditionRouterNode 처리 (v3.0)
+                const routerNode = nodes[target.targetKey];
+                if (routerNode && routerNode.nodeType === "condition-router") {
+                  const routerWrapper = routerNode as ConditionRouterNodeWrapper;
+                  handleConditionRouter(routerWrapper, inputContent);
+                } else {
+                  logHistory(`경고: ConditionRouterNode를 찾을 수 없습니다: ${target.targetKey}`);
+                }
               }
             } else {
               logHistory(`InputDialogue에 nextTarget이 설정되지 않았습니다.`);

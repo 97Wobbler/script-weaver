@@ -7,6 +7,7 @@ import type {
   EditorNodeWrapper,
   SceneNodeWrapper,
   EventNodeWrapper,
+  ConditionRouterNodeWrapper,
 } from "../types/dialogue";
 import type { LocalizationData } from "../store/localizationStore";
 import {
@@ -18,7 +19,7 @@ import { calculateOnEnterKey, calculateOnExitKey } from "./eventCalculations";
 // STORY-000: 새로운 Export 형식 타입 정의
 // 게임 엔진에서 사용하는 Dialogue 형식 (로컬라이징 키 사용)
 export interface GameDialogue {
-  type: "text" | "choice" | "input";
+  type: "text" | "choice" | "input" | "condition-router";
   speakerKey?: string; // Export 시에는 speakerKeyRef → speakerKey
   textKey?: string; // Export 시에는 textKeyRef → textKey
   characterImages?: {
@@ -41,6 +42,17 @@ export interface GameDialogue {
   onExitCallbackKey?: string;
   speed?: "slow" | "normal" | "fast";
   shuffle?: boolean;
+  // ConditionRouterNode용 (v3.0)
+  conditions?: Record<
+    string,
+    {
+      description: string;
+      nextNodeKey?: string;
+      callbackKey?: string;
+    }
+  >;
+  defaultNextNodeKey?: string;
+  defaultCallbackKey?: string;
 }
 
 export interface GameDialogueExport {
@@ -162,10 +174,12 @@ function separateNodesByType(nodes: { [nodeKey: string]: NodeWrapper }): {
   sceneNodes: SceneNodeWrapper[];
   dialogueNodes: EditorNodeWrapper[];
   eventNodes: EventNodeWrapper[];
+  conditionRouterNodes: ConditionRouterNodeWrapper[];
 } {
   const sceneNodes: SceneNodeWrapper[] = [];
   const dialogueNodes: EditorNodeWrapper[] = [];
   const eventNodes: EventNodeWrapper[] = [];
+  const conditionRouterNodes: ConditionRouterNodeWrapper[] = [];
 
   Object.values(nodes).forEach((node) => {
     if (node.nodeType === "scene") {
@@ -174,10 +188,12 @@ function separateNodesByType(nodes: { [nodeKey: string]: NodeWrapper }): {
       dialogueNodes.push(node as EditorNodeWrapper);
     } else if (node.nodeType === "event") {
       eventNodes.push(node as EventNodeWrapper);
+    } else if (node.nodeType === "condition-router") {
+      conditionRouterNodes.push(node as ConditionRouterNodeWrapper);
     }
   });
 
-  return { sceneNodes, dialogueNodes, eventNodes };
+  return { sceneNodes, dialogueNodes, eventNodes, conditionRouterNodes };
 }
 
 /**
@@ -478,6 +494,102 @@ function buildExportNodes(
   return exportNodes;
 }
 
+/**
+ * ConditionRouterNode Export 처리 (v3.0)
+ */
+function buildConditionRouterExportNodes(
+  conditionRouterNodes: ConditionRouterNodeWrapper[],
+  nodeIdMapping: NodeIdMapping,
+  allNodes: { [nodeKey: string]: NodeWrapper },
+  eventNodeMap: Map<string, EventNodeWrapper>
+): GameDialogueExport["nodes"] {
+  const exportNodes: GameDialogueExport["nodes"] = {};
+
+  conditionRouterNodes.forEach((nodeWrapper) => {
+    const internalId = nodeWrapper.nodeKey;
+    const exportId = nodeIdMapping[internalId] || internalId;
+    const router = nodeWrapper.router;
+
+    const nodeData: GameDialogue = {
+      type: "condition-router",
+    };
+
+    // conditions 변환
+    const conditions: Record<
+      string,
+      {
+        description: string;
+        nextNodeKey?: string;
+        callbackKey?: string;
+      }
+    > = {};
+
+    Object.entries(router.conditions).forEach(([conditionKey, condition]) => {
+      const conditionData: {
+        description: string;
+        nextNodeKey?: string;
+        callbackKey?: string;
+      } = {
+        description: condition.description,
+      };
+
+      // nextTarget → Export JSON 변환
+      if (condition.nextTarget) {
+        const target = condition.nextTarget;
+        if (target.targetType === "dialogue") {
+          // 대화 노드로 연결 → nextNodeKey로 변환
+          conditionData.nextNodeKey = nodeIdMapping[target.targetKey] || target.targetKey;
+        } else if (target.targetType === "event") {
+          // 이벤트 노드로 연결 → 이벤트의 childNodeKey 확인
+          const eventNode = eventNodeMap.get(target.targetKey);
+          if (eventNode?.childNodeKey) {
+            // 이벤트 뒤에 대화가 있으면 → 그 대화의 키로 변환
+            conditionData.nextNodeKey = nodeIdMapping[eventNode.childNodeKey] || eventNode.childNodeKey;
+          } else {
+            // 이벤트만 있으면 → callbackKey로 설정 (게임 엔진에서 처리)
+            conditionData.callbackKey = target.targetKey;
+          }
+        } else if (target.targetType === "condition-router") {
+          // 조건 라우터 → 게임 엔진에서 처리하므로 nextNodeKey로 설정
+          conditionData.nextNodeKey = nodeIdMapping[target.targetKey] || target.targetKey;
+        }
+      }
+
+      conditions[conditionKey] = conditionData;
+    });
+
+    if (Object.keys(conditions).length > 0) {
+      nodeData.conditions = conditions;
+    }
+
+    // defaultNextTarget 변환
+    if (router.defaultNextTarget) {
+      const target = router.defaultNextTarget;
+      if (target.targetType === "dialogue") {
+        // 대화 노드로 연결 → defaultNextNodeKey로 변환
+        nodeData.defaultNextNodeKey = nodeIdMapping[target.targetKey] || target.targetKey;
+      } else if (target.targetType === "event") {
+        // 이벤트 노드로 연결 → 이벤트의 childNodeKey 확인
+        const eventNode = eventNodeMap.get(target.targetKey);
+        if (eventNode?.childNodeKey) {
+          // 이벤트 뒤에 대화가 있으면 → 그 대화의 키로 변환
+          nodeData.defaultNextNodeKey = nodeIdMapping[eventNode.childNodeKey] || eventNode.childNodeKey;
+        } else {
+          // 이벤트만 있으면 → defaultCallbackKey로 설정 (게임 엔진에서 처리)
+          nodeData.defaultCallbackKey = target.targetKey;
+        }
+      } else if (target.targetType === "condition-router") {
+        // 조건 라우터 → 게임 엔진에서 처리하므로 defaultNextNodeKey로 설정
+        nodeData.defaultNextNodeKey = nodeIdMapping[target.targetKey] || target.targetKey;
+      }
+    }
+
+    exportNodes[exportId] = nodeData;
+  });
+
+  return exportNodes;
+}
+
 // STORY-000: 게임에서 사용할 최종 JSON 형식 생성 (새 구조: scenes/nodes 분리)
 export const exportToGameJSON = (
   nodes: { [nodeKey: string]: NodeWrapper },
@@ -485,7 +597,7 @@ export const exportToGameJSON = (
 ): string => {
   try {
     // 1. 노드 타입별 분리
-    const { sceneNodes, dialogueNodes, eventNodes } =
+    const { sceneNodes, dialogueNodes, eventNodes, conditionRouterNodes } =
       separateNodesByType(nodes);
 
     // 2. 씬별 노드 그룹화 및 ID 변환 맵 생성
@@ -517,7 +629,7 @@ export const exportToGameJSON = (
     const sceneEventIndices: Record<string, number> = {};
 
     // 4. nodes 객체 생성 (ID 변환 및 데이터 변환)
-    const exportNodes = buildExportNodes(
+    const dialogueExportNodes = buildExportNodes(
       dialogueNodes,
       nodeIdMapping,
       nodes,
@@ -528,10 +640,19 @@ export const exportToGameJSON = (
       localizationData
     );
 
-    // 5. 최종 Export 구조 생성
+    // 4-1. ConditionRouterNode Export (v3.0)
+    const conditionRouterExportNodes = buildConditionRouterExportNodes(
+      conditionRouterNodes,
+      nodeIdMapping,
+      nodes,
+      eventNodeMap
+    );
+
+    // 5. 최종 Export 구조 생성 (dialogue + conditionRouter 병합)
+    const allExportNodes = { ...dialogueExportNodes, ...conditionRouterExportNodes };
     const gameData: GameDialogueExport = {
       scenes,
-      nodes: exportNodes,
+      nodes: allExportNodes,
     };
 
     return JSON.stringify(gameData, null, 2);

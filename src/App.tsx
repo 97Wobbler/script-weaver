@@ -43,6 +43,7 @@ function App() {
     createTextNode,
     createChoiceNode,
     createInputNode,
+    createConditionRouterNode,
     createSceneNode,
     createEventNode,
     nodes,
@@ -156,6 +157,15 @@ function App() {
   const handleCreateInputNode = () => {
     try {
       const nodeKey = createInputNode("", "");
+      setSelectedNode(nodeKey);
+    } catch (error) {
+      alert(error instanceof Error ? error.message : "노드 생성에 실패했습니다.");
+    }
+  };
+
+  const handleCreateConditionRouterNode = () => {
+    try {
+      const nodeKey = createConditionRouterNode();
       setSelectedNode(nodeKey);
     } catch (error) {
       alert(error instanceof Error ? error.message : "노드 생성에 실패했습니다.");
@@ -437,6 +447,15 @@ function App() {
                     }`}
                     title={!canCreateNode ? `노드 개수 제한 (${nodeCount}/${maxNodes})` : "새 입력 노드 추가"}>
                     + 입력 노드
+                  </button>
+                  <button
+                    onClick={handleCreateConditionRouterNode}
+                    disabled={!canCreateNode}
+                    className={`w-full px-3 py-2 text-sm border rounded-md transition-colors ${
+                      canCreateNode ? "bg-orange-50 text-orange-700 border-orange-200 hover:bg-orange-100" : "bg-gray-100 text-gray-400 border-gray-200 cursor-not-allowed"
+                    }`}
+                    title={!canCreateNode ? `노드 개수 제한 (${nodeCount}/${maxNodes})` : "새 조건 라우터 노드 추가"}>
+                    + 조건 라우터 노드
                   </button>
                   <button
                     onClick={handleCreateEventNode}

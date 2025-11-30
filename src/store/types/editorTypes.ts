@@ -717,6 +717,15 @@ export interface INodeOperationsDomain {
    */
   createInputNode(contentText?: string, speakerText?: string): string;
 
+  /**
+   * 새 ConditionRouterNode를 생성합니다 (v3.0).
+   *
+   * @returns 생성된 노드 키
+   *
+   * **의존성**: CORE SERVICES (validateNodeCountLimit, generateNodeKey), NODE CORE (getNextNodePosition, addNode)
+   */
+  createConditionRouterNode(): string;
+
   // ===== 자동 생성/연결 =====
 
   /**
