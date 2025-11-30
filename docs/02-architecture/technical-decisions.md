@@ -549,8 +549,8 @@ interface ConditionRouterNode {
 3. **확장성**: 복잡한 조건 판별은 ConditionRouterNode에서 처리
 
 **변경 사항**:
-- 제거: `onSuccessCallbackKey`, `onFailedCallbackKey`, `inputResultActions`, `variableName`
-- 추가: `placeholder`, `maxLength`, `pattern`, `validationMessage`, `nextTarget`
+- 제거: `onSuccessCallbackKey`, `onFailedCallbackKey`, `inputResultActions`, `variableName`, `validationMessage`
+- 추가: `placeholder`, `maxLength`, `pattern`, `nextTarget`
 - 입력값은 단일 파라미터 "input"으로 전달
 
 **트레이드오프**:

@@ -125,7 +125,6 @@ export interface InputDialogue extends BaseDialogue {
   placeholder?: string;        // 입력 필드 placeholder
   maxLength?: number;          // 최대 입력 길이
   pattern?: string;            // 정규식 패턴
-  validationMessage?: string; // 검증 실패 시 메시지
   nextTarget?: DialogueTarget; // v3.0: 통합 타겟 패턴 (조건 판별 노드로 연결)
 }
 ```
@@ -136,7 +135,6 @@ export interface InputDialogue extends BaseDialogue {
   * `placeholder` – 입력 필드에 표시할 placeholder 텍스트 (선택적)
   * `maxLength` – 최대 입력 길이 제한 (선택적)
   * `pattern` – 정규식 패턴 (선택적)
-  * `validationMessage` – 검증 실패 시 표시할 메시지 (선택적)
   * `nextTarget` – (v3.0) 입력 후 연결할 타겟 (일반적으로 ConditionRouterNode)
   * `speed` – (v3.0) BaseDialogue로 이동, 모든 노드에서 사용 가능
 

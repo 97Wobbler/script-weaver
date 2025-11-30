@@ -53,7 +53,7 @@ development_status:
   # Epic 2: 사용자 경험 향상
   epic-2: backlog
   STORY-002-플로우-시뮬레이터: done
-  STORY-003-InputDialogue-노드-UI: drafted
+  STORY-003-InputDialogue-노드-UI: ready-for-dev
   epic-2-retrospective: optional
 
   # Epic 3: 폴리싱 및 UX 개선

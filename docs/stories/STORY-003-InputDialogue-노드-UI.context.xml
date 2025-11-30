@@ -1,0 +1,211 @@
+<story-context id="bmad/bmm/workflows/4-implementation/story-context/template" v="1.0">
+  <metadata>
+    <epicId>2</epicId>
+    <storyId>2.2</storyId>
+    <title>InputDialogue 노드 생성 및 편집 UI</title>
+    <status>drafted</status>
+    <generatedAt>2025-01-13</generatedAt>
+    <generator>BMAD Story Context Workflow</generator>
+    <sourceStoryPath>docs/stories/STORY-003-InputDialogue-노드-UI.md</sourceStoryPath>
+  </metadata>
+
+  <story>
+    <asA>기획자</asA>
+    <iWant>InputDialogue 노드를 생성하고 편집할 수 있는 UI</iWant>
+    <soThat>사용자 입력을 받는 대화 노드를 시각적으로 작성하고, 정규식, placeholder, maxLength 등 런타임 속성을 설정할 수 있다</soThat>
+    <tasks>
+1. InputDialogue 노드 생성 기능 구현
+   - App.tsx 툴바에 "입력 노드 추가" 버튼 추가
+   - nodeOperationsDomain에 createInputNode 메서드 추가
+   - TextNode, ChoiceNode 생성 패턴 참고
+
+2. InputNode 컴포넌트 구현
+   - src/components/nodes/InputNode.tsx 생성
+   - TextNode.tsx 구조 참고하여 구현
+   - 입력 필드 아이콘 표시
+   - nextTarget 연결 핸들 구현
+
+3. PropertyPanel에 InputDialogue 편집 UI 추가
+   - placeholder, maxLength, pattern 입력 필드
+   - 정규식 패턴 실시간 검증
+   - nextTarget 연결 UI (DialogueTarget 패턴)
+
+4. 타입 정의 업데이트
+   - src/types/dialogue.ts의 InputDialogue 인터페이스 업데이트 (v3.0 설계 반영)
+   - src/schemas/dialogue.ts의 InputDialogueSchema 업데이트
+   - variableName, validationMessage 제거, nextTarget 추가
+
+5. Export/Import 로직 업데이트
+   - src/utils/importExport.ts의 buildExportNodes에 InputDialogue 처리 추가
+   - nextTarget → Export JSON 변환 로직
+   - Import 시 InputDialogue 복원 로직
+
+6. Canvas 렌더링 업데이트
+   - src/components/Canvas.tsx에 InputNode 타입 추가
+   - convertToReactFlowNode에서 input 타입 처리
+   - generateEdges에서 nextTarget 기반 엣지 생성
+
+7. 시뮬레이터 연동
+   - SimulatorContainer.tsx에서 InputDialogue 처리
+   - dialogue.html의 submit 메시지 처리 완성
+    </tasks>
+  </story>
+
+  <acceptanceCriteria>
+- [ ] 툴바에서 InputDialogue 노드 생성 가능
+- [ ] InputNode가 캔버스에 올바르게 렌더링됨
+- [ ] PropertyPanel에서 모든 입력 속성 편집 가능 (placeholder, maxLength, pattern)
+- [ ] PropertyPanel에서 nextTarget 연결 가능 (DialogueTarget 패턴)
+- [ ] 정규식 패턴 유효성 검사 동작
+- [ ] Export JSON에 InputDialogue 데이터 포함 (nextTarget 변환)
+- [ ] Import 시 InputDialogue 복원
+- [ ] 플로우 시뮬레이터에서 입력 필드 시뮬레이션 (STORY-002와 연동)
+  </acceptanceCriteria>
+
+  <artifacts>
+    <docs>
+      <doc path="docs/02-architecture/data-model.md" title="대화 시스템 타입 정의 문서" section="4-3. InputDialogue (v3.0 재설계)">
+        InputDialogue는 v3.0에서 재설계되었습니다. 입력만 담당하며, 조건 판별은 ConditionRouterNode로 분리되었습니다. nextTarget 패턴을 사용하며, placeholder, maxLength, pattern을 지원합니다.
+      </doc>
+      <doc path="docs/02-architecture/data-model.md" title="대화 시스템 타입 정의 문서" section="2. 통합 타겟 타입 DialogueTarget (v3.0)">
+        모든 노드의 "다음으로 가는 곳"을 DialogueTarget으로 통일합니다. targetType은 "event" | "dialogue" | "condition-router"이며, InputDialogue는 일반적으로 ConditionRouterNode로 연결됩니다.
+      </doc>
+      <doc path="docs/02-architecture/data-model.md" title="대화 시스템 타입 정의 문서" section="5. 노드 연결 규칙 (v3.0)">
+        Dialogue → ConditionRouter 연결이 허용됩니다. ConditionRouter → ConditionRouter는 금지됩니다 (무한 루프 방지).
+      </doc>
+      <doc path="docs/02-architecture/technical-decisions.md" title="기술 결정 로그" section="TD-018: 통합 타겟 패턴 도입">
+        모든 노드의 "다음으로 가는 곳"을 DialogueTarget 타입으로 통일하는 결정이 내려졌습니다. Export 시 처리 규칙이 명시되어 있습니다.
+      </doc>
+      <doc path="docs/02-architecture/technical-decisions.md" title="기술 결정 로그" section="TD-019: ConditionRouterNode 분리">
+        InputDialogue와 조건 판별 로직을 별도 노드로 분리하는 결정이 내려졌습니다. InputDialogue는 입력만 담당합니다.
+      </doc>
+      <doc path="docs/02-architecture/technical-decisions.md" title="기술 결정 로그" section="TD-020: InputDialogue 단순화">
+        InputDialogue는 입력만 담당하며, variableName은 제거되었습니다. 입력값은 단일 파라미터 "input"으로 전달됩니다.
+      </doc>
+      <doc path="docs/02-architecture/technical-decisions.md" title="기술 결정 로그" section="TD-021: speed를 BaseDialogue로 이동">
+        speed 필드가 BaseDialogue로 이동하여 모든 노드에서 사용 가능합니다.
+      </doc>
+      <doc path="docs/01-product/prd.md" title="PRD" section="3.2 비-MVP">
+        G-07: InputDialogue 노드 생성 및 런타임 속성 지원이 곧 추가 예정으로 명시되어 있습니다. 사용자 입력 노드 생성 기능, 정규식, placeholder, maxLength 등이 요구사항입니다.
+      </doc>
+      <doc path="docs/epics.md" title="Epic 및 스토리 정의" section="Epic 2: 사용자 경험 향상">
+        Story 2.2: InputDialogue 노드 UI는 Epic 2에 속하며, 사용자 경험 향상을 위한 기능입니다.
+      </doc>
+    </docs>
+    <code>
+      <artifact path="src/types/dialogue.ts" kind="type-definition" symbol="InputDialogue" lines="63-72" reason="InputDialogue 타입 정의 (현재 레거시 버전, v3.0 설계로 업데이트 필요)">
+        현재 레거시 타입 정의가 있습니다. v3.0 설계에 맞게 업데이트해야 합니다: onSuccessCallbackKey, onFailedCallbackKey, inputResultActions, variableName, validationMessage 제거, placeholder, maxLength, pattern, nextTarget 추가.
+      </artifact>
+      <artifact path="src/schemas/dialogue.ts" kind="schema" symbol="InputDialogueSchema" lines="67-78" reason="Zod 스키마 정의 (v3.0 설계로 업데이트 필요)">
+        현재 레거시 스키마가 있습니다. v3.0 설계에 맞게 업데이트해야 합니다.
+      </artifact>
+      <artifact path="src/store/domains/nodeOperationsDomain.ts" kind="service" symbol="createTextNode" lines="52-96" reason="노드 생성 패턴 참고">
+        TextNode 생성 로직을 참고하여 createInputNode를 구현해야 합니다. 로컬라이제이션 키 생성, 노드 위치 계산, EditorNodeWrapper 생성 패턴을 따릅니다.
+      </artifact>
+      <artifact path="src/store/domains/nodeOperationsDomain.ts" kind="service" symbol="createChoiceNode" lines="101-150" reason="노드 생성 패턴 참고">
+        ChoiceNode 생성 로직도 참고하여 InputNode 생성 시 유사한 패턴을 따릅니다.
+      </artifact>
+      <artifact path="src/components/nodes/TextNode.tsx" kind="component" symbol="TextNode" lines="1-80" reason="노드 컴포넌트 구조 참고">
+        TextNode 컴포넌트 구조를 참고하여 InputNode를 구현합니다. Handle, Position, OnShowChipSection, OnTrySkipHandle 사용 패턴을 따릅니다.
+      </artifact>
+      <artifact path="src/components/nodes/ChoiceNode.tsx" kind="component" symbol="ChoiceNode" lines="1-50" reason="노드 컴포넌트 구조 참고">
+        ChoiceNode도 참고하여 다중 핸들 처리 패턴을 확인합니다.
+      </artifact>
+      <artifact path="src/components/Canvas.tsx" kind="component" symbol="nodeTypes" lines="14-19" reason="노드 타입 등록">
+        nodeTypes 객체에 inputNode를 추가해야 합니다. convertToReactFlowNode에서 input 타입 처리도 필요합니다.
+      </artifact>
+      <artifact path="src/components/Canvas.tsx" kind="component" symbol="generateEdges" lines="68-115" reason="엣지 생성 로직">
+        generateEdges에서 nextTarget 기반 엣지 생성 로직을 추가해야 합니다. 현재는 nextNodeKey만 처리하고 있습니다.
+      </artifact>
+      <artifact path="src/components/PropertyPanel.tsx" kind="component" symbol="PropertyPanel" lines="1-100" reason="속성 편집 UI 구조 참고">
+        PropertyPanel에서 TextDialogue, ChoiceDialogue 편집 UI를 참고하여 InputDialogue 편집 UI를 추가합니다.
+      </artifact>
+      <artifact path="src/utils/importExport.ts" kind="service" symbol="buildExportNodes" lines="301-455" reason="Export 로직">
+        buildExportNodes에서 InputDialogue 처리 로직을 추가해야 합니다. 현재는 레거시 방식만 처리하고 있습니다. nextTarget → Export JSON 변환 로직이 필요합니다.
+      </artifact>
+      <artifact path="src/components/Simulator/SimulatorContainer.tsx" kind="component" symbol="handleMessage" lines="556-598" reason="시뮬레이터 메시지 처리">
+        submit 메시지 처리가 미완성 상태입니다. InputDialogue의 nextTarget을 따라 ConditionRouterNode로 이동하는 로직이 필요합니다.
+      </artifact>
+      <artifact path="src/App.tsx" kind="component" symbol="createTextNode, createChoiceNode" lines="43-46" reason="툴바 버튼 패턴">
+        App.tsx의 툴바에서 createTextNode, createChoiceNode 버튼을 참고하여 createInputNode 버튼을 추가합니다.
+      </artifact>
+    </code>
+    <dependencies>
+      <ecosystem name="node">
+        <package name="react" version="^19.1.0"/>
+        <package name="react-dom" version="^19.1.0"/>
+        <package name="reactflow" version="^11.11.4"/>
+        <package name="zod" version="^3.25.51"/>
+        <package name="zustand" version="^5.0.5"/>
+        <package name="typescript" version="~5.8.3"/>
+      </ecosystem>
+    </dependencies>
+  </artifacts>
+
+  <constraints>
+    <constraint>v3.0 설계 준수: InputDialogue는 입력만 담당, 조건 판별은 ConditionRouterNode로 분리</constraint>
+    <constraint>통합 타겟 패턴 사용: nextTarget (DialogueTarget) 사용, nextNodeKey/callbackKey 분리 방식 제거</constraint>
+    <constraint>variableName, validationMessage 제거: 입력값은 단일 파라미터 "input"으로 전달, 검증 메시지는 게임 엔진에서 처리</constraint>
+    <constraint>speed는 BaseDialogue에서 상속: 모든 노드에서 사용 가능</constraint>
+    <constraint>노드 연결 규칙 준수: Dialogue → ConditionRouter 허용, ConditionRouter → ConditionRouter 금지</constraint>
+    <constraint>기존 노드 생성 패턴 준수: createTextNode, createChoiceNode와 유사한 구조</constraint>
+    <constraint>로컬라이제이션 키 자동 생성: LocalizationStore의 generateTextKey, generateSpeakerKey 사용</constraint>
+    <constraint>노드 수 제한: 100개 제한 검증 필요 (canCreateNewNode)</constraint>
+    <constraint>Export 시 nextTarget 변환: DialogueTarget → Export JSON (nextNodeKey/callbackKey) 변환 로직 필요</constraint>
+    <constraint>시뮬레이터 연동: dialogue.html의 submit 메시지 처리 완성 필요</constraint>
+  </constraints>
+
+  <interfaces>
+    <interface name="InputDialogue" kind="TypeScript interface" signature="interface InputDialogue extends BaseDialogue { type: 'input'; placeholder?: string; maxLength?: number; pattern?: string; nextTarget?: DialogueTarget; }" path="src/types/dialogue.ts"/>
+    <interface name="DialogueTarget" kind="TypeScript interface" signature="interface DialogueTarget { targetType: 'event' | 'dialogue' | 'condition-router'; targetKey: string; description?: string; }" path="docs/02-architecture/data-model.md"/>
+    <interface name="EditorNodeWrapper" kind="TypeScript interface" signature="interface EditorNodeWrapper extends BaseNodeWrapper { nodeType: 'dialogue'; dialogue: Dialogue; }" path="src/types/dialogue.ts"/>
+    <interface name="createInputNode" kind="function" signature="createInputNode(contentText?: string, speakerText?: string): string" path="src/store/domains/nodeOperationsDomain.ts"/>
+    <interface name="updateDialogue" kind="function" signature="updateDialogue(nodeKey: string, updates: Partial&lt;Dialogue&gt;): void" path="src/store/editorStore.ts"/>
+  </interfaces>
+
+  <tests>
+    <standards>
+      프로젝트는 Vitest를 사용한 단위 테스트와 Playwright를 사용한 E2E 테스트를 지원합니다. 테스트는 tests/ 디렉토리에 위치하며, 컴포넌트 테스트는 @testing-library/react를 사용합니다.
+    </standards>
+    <locations>
+      tests/unit/ - 단위 테스트
+      tests/integration/ - 통합 테스트
+      tests/e2e/ - E2E 테스트
+      tests/smoke/ - 스모크 테스트
+    </locations>
+    <ideas>
+      <test acId="툴바에서 InputDialogue 노드 생성 가능">
+        - App.tsx의 툴바 버튼 클릭 시 createInputNode 호출 확인
+        - 노드가 캔버스에 추가되는지 확인
+        - 노드 수 제한(100개) 검증 동작 확인
+      </test>
+      <test acId="InputNode가 캔버스에 올바르게 렌더링됨">
+        - InputNode 컴포넌트가 React Flow에 등록되어 렌더링되는지 확인
+        - 입력 필드 아이콘이 표시되는지 확인
+        - nextTarget 연결 핸들이 표시되는지 확인
+      </test>
+      <test acId="PropertyPanel에서 모든 입력 속성 편집 가능">
+        - placeholder, maxLength, pattern 입력 필드 동작 확인
+        - nextTarget 연결 UI 동작 확인
+        - 입력값 변경 시 노드 업데이트 확인
+      </test>
+      <test acId="정규식 패턴 유효성 검사 동작">
+        - 유효한 정규식 패턴 입력 시 검증 통과 확인
+        - 유효하지 않은 정규식 패턴 입력 시 에러 메시지 표시 확인
+      </test>
+      <test acId="Export JSON에 InputDialogue 데이터 포함">
+        - nextTarget이 Export JSON에 올바르게 변환되는지 확인
+        - placeholder, maxLength, pattern이 포함되는지 확인
+      </test>
+      <test acId="Import 시 InputDialogue 복원">
+        - Export한 JSON을 Import 시 InputDialogue가 올바르게 복원되는지 확인
+        - nextTarget 연결이 복원되는지 확인
+      </test>
+      <test acId="플로우 시뮬레이터에서 입력 필드 시뮬레이션">
+        - InputDialogue 노드 선택 후 시뮬레이션 시작 시 입력 필드 표시 확인
+        - submit 메시지 처리 및 nextTarget 따라가기 확인
+        - ConditionRouterNode로 이동하는지 확인
+      </test>
+    </ideas>
+  </tests>
+</story-context>
