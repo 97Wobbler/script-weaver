@@ -1,0 +1,182 @@
+<story-context id="bmad/bmm/workflows/4-implementation/story-context/template" v="1.0">
+  <metadata>
+    <epicId>2</epicId>
+    <storyId>2.3</storyId>
+    <title>ConditionRouterNode 노드 생성 및 편집 UI</title>
+    <status>drafted</status>
+    <generatedAt>2025-01-13</generatedAt>
+    <generator>BMAD Story Context Workflow</generator>
+    <sourceStoryPath>docs/stories/STORY-005-ConditionRouterNode-노드-UI.md</sourceStoryPath>
+  </metadata>
+
+  <story>
+    <asA>기획자</asA>
+    <iWant>입력값 또는 플레이어 상태를 기반으로 조건부 분기를 수행하는 ConditionRouterNode 노드를 생성하고 편집할 수 있는 UI</iWant>
+    <soThat>InputDialogue와 연동하여 입력값 기반 분기를 구현하거나, 일반 대화 시작 전 플레이어 상태 기반 분기를 구현할 수 있다</soThat>
+    <tasks>
+      <task id="1" title="ConditionRouterNode 노드 생성 기능 구현">
+        <subtask>App.tsx 툴바에 "조건 라우터 노드 추가" 버튼 추가</subtask>
+        <subtask>nodeOperationsDomain에 createConditionRouterNode 메서드 추가</subtask>
+        <subtask>TextNode, ChoiceNode, InputNode 생성 패턴 참고</subtask>
+      </task>
+      <task id="2" title="ConditionRouterNode 컴포넌트 구현">
+        <subtask>src/components/nodes/ConditionRouterNode.tsx 생성</subtask>
+        <subtask>라우터 노드 전용 스타일 (다이아몬드 형태 또는 라우터 아이콘)</subtask>
+        <subtask>조건별 nextTarget 연결 핸들 구현</subtask>
+        <subtask>defaultNextTarget 연결 핸들 구현</subtask>
+      </task>
+      <task id="3" title="PropertyPanel에 ConditionRouterNode 편집 UI 추가">
+        <subtask>조건 추가/삭제 버튼</subtask>
+        <subtask>각 조건의 description 입력 필드</subtask>
+        <subtask>각 조건의 nextTarget 연결 UI (DialogueTarget 패턴)</subtask>
+        <subtask>defaultNextTarget 연결 UI</subtask>
+      </task>
+      <task id="4" title="타입 정의 업데이트">
+        <subtask>src/types/dialogue.ts에 ConditionRouterNode 인터페이스 추가</subtask>
+        <subtask>src/schemas/dialogue.ts에 ConditionRouterNodeSchema 추가</subtask>
+        <subtask>NodeWrapper 타입에 ConditionRouterNode 포함</subtask>
+      </task>
+      <task id="5" title="Export/Import 로직 업데이트">
+        <subtask>src/utils/importExport.ts의 buildExportNodes에 ConditionRouterNode 처리 추가</subtask>
+        <subtask>conditions와 defaultNextTarget → Export JSON 변환 로직</subtask>
+        <subtask>Import 시 ConditionRouterNode 복원 로직</subtask>
+      </task>
+      <task id="6" title="Canvas 렌더링 업데이트">
+        <subtask>src/components/Canvas.tsx에 ConditionRouterNode 타입 추가</subtask>
+        <subtask>convertToReactFlowNode에서 condition-router 타입 처리</subtask>
+        <subtask>generateEdges에서 conditions와 defaultNextTarget 기반 엣지 생성</subtask>
+      </task>
+      <task id="7" title="시뮬레이터 연동">
+        <subtask>SimulatorContainer.tsx에서 ConditionRouterNode 처리</subtask>
+        <subtask>조건 판별 시뮬레이션 로직 (description 기반)</subtask>
+        <subtask>조건 만족 시 nextTarget 따라가기</subtask>
+      </task>
+    </tasks>
+  </story>
+
+  <acceptanceCriteria>
+    <criterion id="AC1">툴바에서 ConditionRouterNode 노드 생성 가능</criterion>
+    <criterion id="AC2">ConditionRouterNode가 캔버스에 올바르게 렌더링됨 (라우터 노드 전용 스타일)</criterion>
+    <criterion id="AC3">PropertyPanel에서 조건 추가/삭제 가능</criterion>
+    <criterion id="AC4">PropertyPanel에서 각 조건의 description 편집 가능</criterion>
+    <criterion id="AC5">PropertyPanel에서 각 조건의 nextTarget 연결 가능 (DialogueTarget 패턴)</criterion>
+    <criterion id="AC6">PropertyPanel에서 defaultNextTarget 설정 가능</criterion>
+    <criterion id="AC7">Export JSON에 ConditionRouterNode 데이터 포함 (conditions, defaultNextTarget 변환)</criterion>
+    <criterion id="AC8">Import 시 ConditionRouterNode 복원</criterion>
+    <criterion id="AC9">플로우 시뮬레이터에서 조건 분기 시뮬레이션</criterion>
+    <criterion id="AC10">InputDialogue와의 연동 동작 확인 (InputDialogue → ConditionRouterNode)</criterion>
+    <criterion id="AC11">노드 연결 규칙 준수 (ConditionRouterNode → ConditionRouterNode 금지)</criterion>
+  </acceptanceCriteria>
+
+  <artifacts>
+    <docs>
+      <doc path="docs/02-architecture/data-model.md" title="데이터 모델 (v3.0)" section="4-4. ConditionRouterNode">
+        ConditionRouterNode 인터페이스 정의: type, conditions (description, nextTarget), defaultNextTarget, position. v3.0 설계 원칙: 기획자는 메모만 작성, 개발자가 로직 구현. 연결 제약사항: 라우터 → 라우터 금지, 라우터 → 이벤트/대화 허용.
+      </doc>
+      <doc path="docs/02-architecture/data-model.md" title="데이터 모델 (v3.0)" section="5. 노드 연결 규칙">
+        노드 간 연결 허용 여부 명시: ConditionRouter → Dialogue/Event 허용, ConditionRouter → ConditionRouter 금지 (무한 루프 방지).
+      </doc>
+      <doc path="docs/02-architecture/technical-decisions.md" title="기술 결정" section="TD-019: ConditionRouterNode 분리">
+        InputDialogue와 조건 판별 로직을 별도 노드로 분리한 결정. 단일 책임 원칙, 재사용성, 기획자 친화성. UX 개선: InputDialogue 생성 시 자동으로 ConditionRouterNode 연결 제안.
+      </doc>
+      <doc path="docs/stories/STORY-003-InputDialogue-노드-UI.md" title="STORY-003: InputDialogue 노드 UI">
+        InputDialogue 구현 완료. DialogueTarget 패턴 사용, nextTarget 연결 UI, Export/Import 로직, 시뮬레이터 연동 완료. ConditionRouterNode와의 연동 고려 필요.
+      </doc>
+      <doc path="docs/01-product/prd.md" title="PRD" section="G-07: InputDialogue 노드">
+        사용자 입력 노드 생성 기능, 입력 유효성 검사, 입력값 변수 저장 및 조건부 분기 연결 요구사항.
+      </doc>
+    </docs>
+    <code>
+      <artifact path="src/types/dialogue.ts" kind="type-definition" symbol="DialogueTarget" lines="10-15">
+        v3.0 통합 타겟 타입: targetType ("event" | "dialogue" | "condition-router"), targetKey, description. ConditionRouterNode의 conditions와 defaultNextTarget에서 사용.
+      </artifact>
+      <artifact path="src/types/dialogue.ts" kind="type-definition" symbol="BaseDialogue" lines="24-43">
+        모든 노드가 공유하는 기본 구조. speed 속성 포함 (v3.0). ConditionRouterNode는 별도 인터페이스이지만 DialogueTarget 패턴을 공유.
+      </artifact>
+      <artifact path="src/components/nodes/InputNode.tsx" kind="component" symbol="InputNode" lines="1-213">
+        InputNode 컴포넌트 구조 참고. Handle, Position, OnShowChipSection, OnTrySkipHandle 패턴. ConditionRouterNode 컴포넌트 구현 시 참고.
+      </artifact>
+      <artifact path="src/store/domains/nodeOperationsDomain.ts" kind="service" symbol="createInputNode" lines="154-198">
+        createInputNode 메서드 패턴. 노드 키 생성, 위치 계산, 로컬라이제이션 키 생성, 노드 추가. createConditionRouterNode 구현 시 동일 패턴 적용.
+      </artifact>
+      <artifact path="src/components/PropertyPanel.tsx" kind="component" symbol="InputDialogue 편집 UI" lines="538-705">
+        InputDialogue 편집 UI 패턴. placeholder, maxLength, pattern 입력 필드, nextTarget 연결 UI. ConditionRouterNode 조건 관리 UI 구현 시 참고.
+      </artifact>
+      <artifact path="src/components/Canvas.tsx" kind="component" symbol="nodeTypes" lines="14-21">
+        React Flow nodeTypes 등록. textNode, choiceNode, inputNode, sceneNode, eventNode. conditionRouterNode 추가 필요.
+      </artifact>
+      <artifact path="src/components/Canvas.tsx" kind="function" symbol="convertToReactFlowNode" lines="24-46">
+        EditorNodeWrapper를 React Flow Node로 변환. dialogue.type에 따라 nodeType 결정. condition-router 타입 처리 추가 필요.
+      </artifact>
+      <artifact path="src/utils/importExport.ts" kind="function" symbol="buildExportNodes" lines="386-421">
+        InputDialogue Export 로직. nextTarget → Export JSON 변환 (dialogue, event, condition-router). ConditionRouterNode의 conditions와 defaultNextTarget 변환 로직 추가 필요.
+      </artifact>
+      <artifact path="src/components/Simulator/SimulatorContainer.tsx" kind="component" symbol="handleMessage" lines="582-655">
+        InputDialogue submit 메시지 처리. nextTarget 따라가기 로직 (dialogue, event, condition-router). ConditionRouterNode 처리 로직 구현 필요 (현재 TODO 주석).
+      </artifact>
+      <artifact path="src/App.tsx" kind="component" symbol="createInputNode" lines="43-45, 158">
+        툴바에서 createInputNode 호출 패턴. createConditionRouterNode 버튼 추가 필요.
+      </artifact>
+      <artifact path="src/schemas/dialogue.ts" kind="schema" symbol="DialogueTargetSchema" lines="7-11">
+        DialogueTarget Zod 스키마. ConditionRouterNodeSchema에서 conditions와 defaultNextTarget 검증에 사용.
+      </artifact>
+      <artifact path="src/store/types/editorTypes.ts" kind="interface" symbol="INodeOperationsDomain" lines="696-718">
+        createTextNode, createChoiceNode, createInputNode 메서드 시그니처. createConditionRouterNode 추가 필요.
+      </artifact>
+    </code>
+    <dependencies>
+      <ecosystem name="node">
+        <package name="react" version="^19.1.0">React UI 라이브러리</package>
+        <package name="react-dom" version="^19.1.0">React DOM 렌더링</package>
+        <package name="reactflow" version="^11.11.4">노드 기반 플로우 차트 라이브러리</package>
+        <package name="zod" version="^3.25.51">런타임 타입 검증 스키마</package>
+        <package name="zustand" version="^5.0.5">상태 관리 라이브러리</package>
+      </ecosystem>
+    </dependencies>
+  </artifacts>
+
+  <constraints>
+    <constraint>v3.0 설계 원칙 준수: DialogueTarget 패턴 사용, 기획자는 메모만 작성, 개발자가 로직 구현</constraint>
+    <constraint>노드 연결 규칙 준수: ConditionRouterNode → ConditionRouterNode 금지 (무한 루프 방지)</constraint>
+    <constraint>기존 패턴 일관성: TextNode, ChoiceNode, InputNode 생성/렌더링 패턴 참고</constraint>
+    <constraint>타입 안전성: TypeScript 타입 정의 및 Zod 스키마 모두 업데이트</constraint>
+    <constraint>Export/Import 호환성: 기존 Export JSON 형식과 호환되도록 변환 로직 구현</constraint>
+    <constraint>시뮬레이터 연동: 조건 판별 로직은 description 기반으로 시뮬레이션 (실제 로직은 게임 엔진에서 구현)</constraint>
+  </constraints>
+
+  <interfaces>
+    <interface name="ConditionRouterNode" kind="TypeScript interface" signature="interface ConditionRouterNode { type: 'condition-router'; conditions: { [conditionKey: string]: { description: string; nextTarget: DialogueTarget; }; }; defaultNextTarget?: DialogueTarget; position: { x: number; y: number }; }" path="src/types/dialogue.ts">
+      ConditionRouterNode 타입 정의. v3.0 설계에 따라 conditions와 defaultNextTarget에 DialogueTarget 패턴 사용.
+    </interface>
+    <interface name="DialogueTarget" kind="TypeScript interface" signature="interface DialogueTarget { targetType: 'event' | 'dialogue' | 'condition-router'; targetKey: string; description?: string; }" path="src/types/dialogue.ts">
+      v3.0 통합 타겟 타입. 모든 노드의 "다음으로 가는 곳"을 통일. ConditionRouterNode의 conditions와 defaultNextTarget에서 사용.
+    </interface>
+    <interface name="createConditionRouterNode" kind="function signature" signature="createConditionRouterNode(): string" path="src/store/domains/nodeOperationsDomain.ts">
+      ConditionRouterNode 노드 생성 메서드. createInputNode 패턴 참고하여 구현.
+    </interface>
+  </interfaces>
+
+  <tests>
+    <standards>
+      프로젝트는 Vitest를 사용한 단위 테스트, Playwright를 사용한 E2E 테스트를 지원합니다. 테스트는 tests/unit, tests/integration, tests/e2e 디렉토리에 위치합니다. STORY-003에서 테스트 커버리지 부족이 지적되었으므로, ConditionRouterNode 구현 시 단위 테스트와 통합 테스트를 추가하는 것을 권장합니다.
+    </standards>
+    <locations>
+      <location>tests/unit</location>
+      <location>tests/integration</location>
+      <location>tests/e2e</location>
+    </locations>
+    <ideas>
+      <test ac="AC1">툴바 버튼 클릭 시 ConditionRouterNode 생성 확인</test>
+      <test ac="AC2">ConditionRouterNode가 캔버스에 올바른 스타일로 렌더링되는지 확인</test>
+      <test ac="AC3">PropertyPanel에서 조건 추가/삭제 기능 테스트</test>
+      <test ac="AC4">조건 description 편집 기능 테스트</test>
+      <test ac="AC5">조건 nextTarget 연결 UI 동작 테스트</test>
+      <test ac="AC6">defaultNextTarget 설정 기능 테스트</test>
+      <test ac="AC7">Export JSON에 ConditionRouterNode 데이터 포함 확인</test>
+      <test ac="AC8">Import 시 ConditionRouterNode 복원 확인</test>
+      <test ac="AC9">시뮬레이터에서 조건 분기 시뮬레이션 동작 확인</test>
+      <test ac="AC10">InputDialogue → ConditionRouterNode 연동 E2E 테스트</test>
+      <test ac="AC11">ConditionRouterNode → ConditionRouterNode 연결 시도 시 경고 표시 확인</test>
+    </ideas>
+  </tests>
+</story-context>

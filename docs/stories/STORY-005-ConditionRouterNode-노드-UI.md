@@ -1,6 +1,6 @@
 # STORY-005: ConditionRouterNode 노드 생성 및 편집 UI
 
-**상태**: drafted
+**상태**: ready-for-dev
 
 ## 📋 개요
 
@@ -139,7 +139,7 @@ interface ConditionRouterNode {
 
 ### Context Reference
 
-<!-- Path(s) to story context XML will be added here by context workflow -->
+- `docs/stories/STORY-005-ConditionRouterNode-노드-UI.context.xml`
 
 ### Notes
 - v3.0 설계 반영: InputDialogue와 분리된 별도 노드 타입
