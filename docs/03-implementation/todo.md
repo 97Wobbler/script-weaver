@@ -78,9 +78,30 @@
 
 ### G-02 씬/이벤트 시스템 완성
 
-- [ ] onEnter/onExit 계산 및 표시 기능 완성 (Export 시 자동 계산, PropertyPanel 읽기 전용 표시)
+- [x] onEnter/onExit 계산 및 표시 기능 완성 (Export 시 자동 계산, PropertyPanel 읽기 전용 표시) ✅ **완료**
 - [ ] 칩-노드 전환 케이스 확장 (단일 캔버스 기준)
 - [ ] 씬/이벤트 노드 편집 UI 개선
+
+### G-03 플로우 시뮬레이터 (STORY-002)
+
+- [ ] 플레이 모드 진입/종료 UI 구현
+- [ ] dialogue.html iframe 통합
+- [ ] 시뮬레이션 엔진 구현 (노드 탐색, 이벤트 처리)
+- [ ] 이벤트 스낵바/토스트 UI 구현
+- [ ] 현재 노드 하이라이트 기능
+- [ ] onTrySkip 케이스별 처리 로직
+
+### 향후 개선 사항 (TODO)
+
+- [ ] **로컬라이징 키 추출 개선**: 로컬라이징 키 생성 시 템플릿 키 접두어 추가
+  - 현재: `npc_1`, `line_1` 등
+  - 개선: `{template_key}_npc_1`, `{template_key}_{scene_key}_line_1` 형식
+  - 목적: dialogue.html의 localizeContainer 형식과 호환성 향상
+  - 우선순위: 낮음 (STORY-002에서는 변환 없이 진행)
+
+- [ ] **InputDialogue 에디터 UI 구현**: STORY-003에서 구현 예정
+  - 시뮬레이터는 InputDialogue를 지원하지만, 에디터에서 생성/편집 UI가 미구현
+  - 에디터 UI 구현 후 시뮬레이터와 연동 검증 필요
 
 ### 완료된 작업 (간략화)
 
