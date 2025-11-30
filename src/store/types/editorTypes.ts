@@ -459,7 +459,7 @@ export interface INodeDomain {
    *
    * **의존성**: CORE SERVICES (pushToHistory)
    */
-  addNode(node: EditorNodeWrapper): void;
+  addNode(node: import("../../types/dialogue").NodeWrapper): void;
 
   /**
    * 기존 노드를 업데이트합니다.

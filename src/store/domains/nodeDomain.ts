@@ -1,5 +1,5 @@
 import { useLocalizationStore } from "../localizationStore";
-import type { EditorNodeWrapper, NodeWrapper, Dialogue, Scene, TextDialogue, ChoiceDialogue } from "../../types/dialogue";
+import type { EditorNodeWrapper, NodeWrapper, Dialogue, Scene, TextDialogue, ChoiceDialogue, ConditionRouterNodeWrapper, SceneNodeWrapper, EventNodeWrapper } from "../../types/dialogue";
 import type { ICoreServices, INodeDomain, NodeDeletionOptions, DomainGetState, DomainSetState } from "../types/editorTypes";
 import { cleanupUnusedKeysAfterDeletion } from "../../utils/keyCleanup";
 
@@ -123,19 +123,15 @@ export class NodeDomain implements Omit<INodeDomain, "lastDraggedNodeKey" | "las
 
   /**
    * 새 노드를 추가합니다.
+   * v3.0: NodeWrapper를 받아 모든 노드 타입 지원
    */
-  addNode(node: EditorNodeWrapper): void {
-    const dialogueNode: EditorNodeWrapper = {
-      ...node,
-      nodeType: "dialogue",
-    };
-
+  addNode(node: NodeWrapper): void {
     this.setState((state) => ({
       nodes: {
         ...state.nodes,
-        [dialogueNode.nodeKey]: dialogueNode,
+        [node.nodeKey]: node,
       },
-      selectedNodeKey: dialogueNode.nodeKey,
+      selectedNodeKey: node.nodeKey,
     }));
 
     this.coreServices.pushToHistory("노드 추가");
