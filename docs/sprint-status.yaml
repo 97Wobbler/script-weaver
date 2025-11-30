@@ -1,0 +1,62 @@
+# generated: 2025-01-13
+# project: script-weaver
+# project_key: script-weaver
+# tracking_system: file-system
+# story_location: {project-root}/docs/stories
+
+# STATUS DEFINITIONS:
+# ==================
+# Epic Status:
+#   - backlog: Epic exists in epic file but not contexted
+#   - contexted: Epic tech context created (required before drafting stories)
+#
+# Story Status:
+#   - backlog: Story only exists in epic file
+#   - drafted: Story file created in stories folder
+#   - ready-for-dev: Draft approved and story context created
+#   - in-progress: Developer actively working on implementation
+#   - review: Under SM review (via code-review workflow)
+#   - done: Story completed
+#
+# Retrospective Status:
+#   - optional: Can be completed but not required
+#   - completed: Retrospective has been done
+#
+# WORKFLOW NOTES:
+# ===============
+# - Epics should be 'contexted' before stories can be 'drafted'
+# - Stories can be worked in parallel if team capacity allows
+# - SM typically drafts next story after previous one is 'done' to incorporate learnings
+# - Dev moves story to 'review', SM reviews, then Dev moves to 'done'
+#
+# FILE MAPPING:
+# =============
+# - STORY-000 → Epic 1, Story 1.1 (Export JSON 구조 변경)
+# - STORY-001 → Epic 1, Story 1.2 (onEnter/onExit 연결 기능)
+# - STORY-002 → Epic 2, Story 2.1 (플로우 시뮬레이터) - DONE
+# - STORY-003 → Epic 2, Story 2.2 (InputDialogue 노드 UI)
+# - STORY-004 → Epic 3, Story 3.1 (폴리싱 UI/UX 개선)
+
+generated: "2025-01-13"
+project: "script-weaver"
+project_key: "script-weaver"
+tracking_system: "file-system"
+story_location: "{project-root}/docs/stories"
+
+development_status:
+  # Epic 1: G-02 씬/이벤트 시스템 완성
+  epic-1: backlog
+  STORY-000-Export-JSON-구조-변경: done
+  STORY-001-onEnter-onExit-연결-기능: done
+  epic-1-retrospective: optional
+
+  # Epic 2: 사용자 경험 향상
+  epic-2: backlog
+  STORY-002-플로우-시뮬레이터: done
+  STORY-003-InputDialogue-노드-UI: drafted
+  epic-2-retrospective: optional
+
+  # Epic 3: 폴리싱 및 UX 개선
+  epic-3: backlog
+  STORY-004-폴리싱-UI-UX-개선: drafted
+  epic-3-retrospective: optional
