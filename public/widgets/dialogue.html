@@ -1,0 +1,1482 @@
+<!DOCTYPE html>
+<html lang="en">
+	<head>
+		<script>
+			/* create style sheet */
+			const newFontStylePath = document.URL.includes("https://zep.us")
+				? "https://cdn-static.zep.us/static/zep-script/css/typography.css"
+				: "https://cdn-static-stage.zep.us/static/zep-script/css/typography.css";
+
+			document.head.appendChild(
+				Object.assign(document.createElement("link"), {
+					rel: "stylesheet",
+					type: "text/css",
+					href: newFontStylePath,
+				})
+			);
+		</script>
+
+		<style>
+			:root {
+				/* Z-Index 레이어 관리 */
+				--z-index-character: 100;
+				--z-index-modal: 200;
+				--z-index-modal-btn: 210;
+				--z-index-selection: 300;
+				--z-index-selection-arrow: 310;
+
+				/* 선택지 화살표 svg */
+				--arrow-icon: url("data:image/svg+xml;utf8,<svg viewBox='0 0 32 52' fill='none' xmlns='http://www.w3.org/2000/svg'><path d='M26.0376 28.0661C27.1373 26.9082 27.1373 25.0918 26.0376 23.9339L7.67518 4.60171C5.80878 2.63674 2.5 3.95769 2.5 6.66777L2.5 45.3322C2.5 48.0423 5.80878 49.3632 7.67518 47.3983L26.0376 28.0661Z' fill='black' fill-opacity='0.5'/><path d='M27.8506 29.7881C29.8668 27.6654 29.8668 24.3346 27.8506 22.2119L9.48828 2.87987C6.06655 -0.722569 -2.14815e-06 1.69947 -1.93097e-06 6.66796L-2.40907e-07 45.332C-2.3727e-08 50.3005 6.06656 52.7226 9.48828 49.1201L27.8506 29.7881ZM26.0376 23.9339C27.1373 25.0918 27.1373 26.9082 26.0376 28.0661L7.67518 47.3983L7.49609 47.5732C5.66614 49.2244 2.6992 48.0396 2.50977 45.582L2.5 45.3322L2.5 6.66777L2.50976 6.41796C2.6992 3.96039 5.66614 2.77559 7.49609 4.42675L7.67518 4.60171L26.0376 23.9339Z' fill='black' fill-opacity='0.5'/><path d='M25.9603 28.0935C27.0953 26.9286 27.0953 25.0714 25.9603 23.9065L6.14878 3.57188C4.27049 1.644 0.999998 2.97379 0.999998 5.66539L1 46.3346C1 49.0262 4.27048 50.356 6.14877 48.4281L25.9603 28.0935Z' fill='%23FFCD2A'/><path d='M25.9603 28.0935C27.0953 26.9286 27.0953 25.0714 25.9603 23.9065L6.14878 3.57188C4.32922 1.70428 1.20347 2.89384 1.00976 5.41698L0.999998 5.66539L3.5 5.66503C3.50006 5.51693 3.54014 5.43375 3.5791 5.3789C3.62636 5.31255 3.70465 5.24562 3.81152 5.20214C3.91868 5.15857 4.02228 5.15133 4.10254 5.16601C4.16872 5.17817 4.25507 5.21034 4.3584 5.3164L24.1699 25.6514C24.3587 25.8454 24.3587 26.1545 24.1699 26.3486L4.3584 46.6836C4.25507 46.7896 4.16872 46.8218 4.10254 46.834C4.02228 46.8487 3.91868 46.8414 3.81152 46.7978C3.70465 46.7544 3.62636 46.6874 3.5791 46.6211C3.54015 46.5662 3.50006 46.4831 3.5 46.335L1 46.3346L1.00977 46.583C1.19722 49.0247 4.13057 50.2177 5.96875 48.5996L6.14877 48.4281L25.9603 28.0935ZM3.5 5.66503L0.999998 5.66539L1 46.3346L3.5 46.335L3.5 5.66503Z' fill='white'/></svg>");
+			}
+
+			* {
+				padding: 0;
+				margin: 0;
+				box-sizing: border-box;
+				user-select: none !important;
+				font-family: "Pretendard JP", "Pretendard", sans-serif, Arial;
+				color: #38373f;
+			}
+
+			*::selection {
+				background-color: transparent;
+			}
+
+			b,
+			.b-red {
+				font-weight: 700;
+				color: #ff5353 !important;
+			}
+
+			.player-name,
+			.b-green {
+				font-weight: 700;
+				color: #0fbc80 !important;
+			}
+
+			.b-blue {
+				font-weight: 700;
+				color: #30a4ff !important;
+			}
+
+			.b-primary,
+			.b-violet {
+				font-weight: 700;
+				color: #6758ff !important;
+			}
+
+			.hidden {
+				display: none !important;
+			}
+
+			@keyframes bounceScale {
+				0% {
+					transform: scale(1);
+				}
+
+				60% {
+					transform: scale(1.05);
+				}
+
+				100% {
+					transform: scale(1.03);
+				}
+			}
+
+			@keyframes floatingUpDown {
+				0%,
+				100% {
+					transform: translate(-50%, -50%) translateY(0px);
+				}
+
+				50% {
+					transform: translate(-50%, -50%) translateY(-6px);
+				}
+			}
+
+			html {
+				width: 100%;
+				height: 100%;
+				display: flex;
+				align-items: center;
+				justify-content: center;
+			}
+
+			body {
+				margin: 0;
+				display: flex;
+				width: 100vw;
+				height: 100vh;
+				background: linear-gradient(
+					180deg,
+					rgba(28, 27, 31, 0) 0%,
+					rgba(28, 27, 31, 0.1) 63.55%,
+					rgba(28, 27, 31, 0.4) 100%
+				);
+				transition: background-color 1s ease-in-out;
+				overflow: hidden;
+			}
+
+			body.black {
+				background-color: black;
+			}
+
+			#body-upper-half {
+				position: absolute;
+				top: 0;
+				left: 0;
+				width: 100%;
+				height: 50%;
+			}
+
+			.content {
+				display: flex;
+				flex-direction: column-reverse;
+				align-items: center;
+				width: 100%;
+				height: 100%;
+				padding-bottom: 150px;
+			}
+
+			#option-container {
+				position: absolute;
+				display: flex;
+				flex-direction: column;
+				gap: 6px;
+				left: 50%;
+				top: 50%;
+				transform: translate(-50%, -50%);
+				z-index: var(--z-index-selection);
+			}
+
+			.option-item {
+				color: #776f58;
+				font-size: 28px;
+				font-style: normal;
+				font-weight: 700;
+				line-height: 130%;
+				padding: 16px 32px;
+
+				border-radius: 24px;
+				border: 2px solid #f0e6c9;
+				background: #ffffdb;
+				box-shadow: 0px 4px 4px 0px rgba(0, 0, 0, 0.25);
+
+				position: relative;
+				min-width: 300px;
+				cursor: pointer;
+
+				transition: background-color 0.2s ease-in-out;
+				transform: scale(1);
+			}
+
+			.option-item.selected {
+				background: #fff39b;
+				animation: bounceScale 0.2s ease-out forwards;
+			}
+
+			.option-item.selected::before {
+				z-index: var(--z-index-selection-arrow);
+
+				position: absolute;
+				left: 0px;
+				top: 50%;
+				transform: translate(-50%, -50%);
+
+				width: 32px;
+				height: 52px;
+				content: var(--arrow-icon);
+			}
+
+			.dialogue-wrapper {
+				position: relative;
+				width: 60%;
+				max-width: 1000px;
+			}
+
+			#characters {
+				z-index: var(--z-index-character);
+				position: absolute;
+				top: -240px;
+				width: 100%;
+			}
+
+			#characters .character-wrapper.left {
+				position: absolute;
+				left: 0;
+			}
+
+			#characters .character-wrapper.right {
+				position: absolute;
+				right: 0;
+			}
+
+			.character-wrapper {
+				width: 544px;
+				height: 240px;
+				z-index: var(--z-index-character);
+				display: flex;
+				justify-content: center;
+				overflow: hidden;
+			}
+
+			.character-wrapper img {
+				width: 100%;
+				height: 100%;
+				object-fit: cover;
+			}
+
+			.dialogue-controls {
+				cursor: pointer;
+			}
+
+			#dialogue-next {
+				position: absolute;
+				transform: translate(-50%, -50%);
+				top: 100%;
+				left: 50%;
+				z-index: var(--z-index-modal-btn);
+				width: 70px;
+				height: 50px;
+				animation: floatingUpDown 0.8s ease-in-out infinite;
+			}
+
+			.dialogue-next-icon {
+				position: absolute;
+				left: 50%;
+				transform: translateX(-50%);
+			}
+
+			.dialogue-close {
+				position: absolute;
+				right: 16px;
+				top: 16px;
+				z-index: var(--z-index-modal-btn);
+			}
+
+			.dialogue-close-icon {
+				position: absolute;
+				transform: translate(-50%, -50%);
+			}
+
+			.dialogue-close:hover {
+				animation: bounceScale 0.2s ease-out forwards;
+			}
+
+			.dialogue-window {
+				z-index: var(--z-index-modal);
+				padding: 24px 32px;
+				display: flex;
+				flex-direction: column;
+				justify-content: space-between;
+				font-size: 20px;
+
+				width: 100%;
+				height: 100%;
+
+				border-radius: 56px;
+				border: 4px solid #fff;
+				background: rgba(255, 252, 238, 0.94);
+			}
+
+			.dialogue-body {
+				display: flex;
+				flex-direction: column;
+				gap: 8px;
+			}
+
+			.dialogue-speaker {
+				color: #a97a01;
+				font-size: 28px;
+				font-style: normal;
+				font-weight: 700;
+
+				line-height: 52px;
+				height: 52px;
+				width: fit-content;
+
+				border-radius: 999px;
+				background: rgba(169, 122, 1, 0.1);
+				padding: 0px 12px;
+			}
+
+			.dialogue-text {
+				font-size: 30px;
+				font-style: normal;
+				font-weight: 600;
+				line-height: 130%;
+				margin: 0px 12px;
+				height: 117px;
+				overflow: hidden;
+			}
+
+			.dialogue-option {
+				color: white;
+				cursor: pointer;
+				padding: 5px;
+			}
+
+			.dialogue-option.selected {
+				background-color: rgba(255, 255, 255, 0.3);
+				border-radius: 2px;
+			}
+
+			@media screen and (max-width: 1024px) {
+				.dialogue-speaker {
+					font-size: 24px;
+					height: 47px;
+					line-height: 47px;
+				}
+
+				.dialogue-text {
+					font-size: 24px;
+					height: 102px;
+				}
+
+				.dialogue-window {
+					border-radius: 40px;
+					padding: 16px 28px;
+				}
+
+				.content {
+					padding-bottom: 24px;
+				}
+
+				.dialogue-wrapper {
+					width: calc(100% - 48px);
+				}
+			}
+
+			@media screen and (max-width: 768px) {
+				.dialogue-speaker {
+					font-size: 18px;
+					height: 39px;
+					line-height: 39px;
+				}
+
+				.dialogue-text {
+					font-size: 20px;
+					height: 104px;
+				}
+
+				.dialogue-window {
+					border-radius: 32px;
+					padding: 16px;
+				}
+
+				.content {
+					padding-bottom: 50px;
+				}
+
+				.dialogue-wrapper {
+					width: calc(100% - 32px);
+				}
+
+				.dialogue-close {
+					right: 8px;
+					top: 8px;
+				}
+
+				.dialogue-close-icon {
+					width: 40px;
+					height: 40px;
+				}
+
+				.dialogue-next-icon {
+					width: 42px;
+				}
+
+				#characters {
+					top: -160px;
+				}
+
+				.character-wrapper {
+					width: 299px;
+					height: 160px;
+				}
+
+				.option-item {
+					font-size: 20px;
+					padding: 12px 24px;
+					border-radius: 24px;
+				}
+
+				.option-item.selected::before {
+					width: 26px;
+					height: 42px;
+				}
+			}
+
+			/* input 관련 css 레거시 */
+
+			input[type="text"] {
+				border: 2px solid #e6e1c7;
+				border-radius: 16px;
+				font-size: 24px;
+				font-weight: 600;
+				background-color: rgba(255, 255, 255, 0.95);
+				padding: 16px 20px;
+				color: #38373f;
+				width: 100%;
+				margin-top: 16px;
+				box-shadow: 0px 2px 8px rgba(0, 0, 0, 0.1);
+				transition: all 0.2s ease-in-out;
+				font-family: "Pretendard JP", "Pretendard", sans-serif, Arial;
+			}
+
+			input[type="text"]:focus {
+				outline: none;
+				border-color: #a97a01;
+				background-color: rgba(255, 255, 255, 1);
+				box-shadow: 0px 4px 12px rgba(169, 122, 1, 0.2);
+			}
+
+			input[type="text"]::placeholder {
+				color: #a0a0a0;
+				font-weight: 400;
+			}
+
+			input[type="text"]::selection {
+				background-color: rgba(169, 122, 1, 0.3);
+			}
+		</style>
+	</head>
+
+	<body>
+		<div id="body-upper-half" onclick="requestSkip()"></div>
+
+		<div id="option-container"></div>
+
+		<div class="content">
+			<div class="dialogue-wrapper">
+				<div id="characters">
+					<div class="character-wrapper left">
+						<img class="character-image" />
+					</div>
+					<div class="character-wrapper right">
+						<img class="character-image" />
+					</div>
+				</div>
+
+				<div class="dialogue-controls">
+					<div class="dialogue-close" onclick="requestSkip()">
+						<svg
+							class="dialogue-close-icon"
+							width="50"
+							height="50"
+							viewBox="0 0 50 50"
+							fill="none"
+							xmlns="http://www.w3.org/2000/svg"
+						>
+							<circle cx="24" cy="26" r="24" fill="#B69A50" />
+							<circle cx="24" cy="24" r="22.75" fill="#E6E1C7" stroke="white" stroke-width="2.5" />
+							<path
+								d="M31.4357 13.6209C32.2558 12.7925 33.5862 12.7926 34.4064 13.6209C35.2266 14.4493 35.2266 15.7934 34.4064 16.6218L27.0998 24.0007L34.6447 31.6218C35.4649 32.4503 35.4649 33.7934 34.6447 34.6218C33.8245 35.4501 32.4951 35.4501 31.675 34.6218L24.13 27.0007L16.5851 34.6218C15.765 35.4501 14.4355 35.4501 13.6154 34.6218C12.7952 33.7934 12.7952 32.4503 13.6154 31.6218L21.1593 24.0007L13.8537 16.6218C13.0335 15.7934 13.0335 14.4493 13.8537 13.6209C14.6739 12.7926 16.0042 12.7925 16.8244 13.6209L24.13 20.9998L31.4357 13.6209Z"
+								fill="#A79B7C"
+							/>
+						</svg>
+					</div>
+
+					<div id="dialogue-next" class="hidden" onclick="next()">
+						<svg
+							class="dialogue-next-icon"
+							width="52"
+							height="48"
+							viewBox="0 0 52 48"
+							fill="none"
+							xmlns="http://www.w3.org/2000/svg"
+						>
+							<path
+								d="M23.9335 34.0376C25.0914 35.1373 26.9078 35.1373 28.0656 34.0376L47.3979 15.6752C49.3628 13.8088 48.0419 10.5 45.3318 10.5H6.66735C3.95727 10.5 2.63633 13.8088 4.6013 15.6752L23.9335 34.0376Z"
+								fill="black"
+								fill-opacity="0.5"
+							/>
+							<path
+								d="M22.2115 35.8506C24.3342 37.8668 27.665 37.8668 29.7877 35.8506L49.1197 17.4883C52.7221 14.0666 50.3001 8 45.3316 8H6.66755C1.69906 8 -0.722978 14.0666 2.87946 17.4883L22.2115 35.8506ZM28.0656 34.0376C26.9078 35.1373 25.0914 35.1373 23.9335 34.0376L4.6013 15.6752L4.42634 15.4961C2.77518 13.6661 3.95997 10.6992 6.41755 10.5098L6.66735 10.5H45.3318L45.5816 10.5098C48.0392 10.6992 49.224 13.6661 47.5728 15.4961L47.3979 15.6752L28.0656 34.0376Z"
+								fill="black"
+								fill-opacity="0.5"
+							/>
+							<path
+								d="M23.9061 33.9603C25.071 35.0953 26.9282 35.0953 28.0931 33.9603L48.4277 14.1488C50.3556 12.2705 49.0258 9 46.3342 9H5.66497C2.97338 9 1.64359 12.2705 3.57147 14.1488L23.9061 33.9603Z"
+								fill="#FFCD2A"
+							/>
+							<path
+								d="M23.9061 33.9603C25.071 35.0953 26.9282 35.0953 28.0931 33.9603L48.4277 14.1488C50.2953 12.3292 49.1057 9.20348 46.5826 9.00977L46.3342 9L46.3345 11.5C46.4826 11.5001 46.5658 11.5401 46.6207 11.5791C46.687 11.6264 46.754 11.7047 46.7974 11.8115C46.841 11.9187 46.8482 12.0223 46.8336 12.1025C46.8214 12.1687 46.7892 12.2551 46.6832 12.3584L26.3482 32.1699C26.1541 32.3587 25.845 32.3587 25.6509 32.1699L5.31599 12.3584C5.20993 12.2551 5.17776 12.1687 5.1656 12.1025C5.15092 12.0223 5.15816 11.9187 5.20173 11.8115C5.24521 11.7047 5.31213 11.6264 5.37849 11.5791C5.43334 11.5401 5.51651 11.5001 5.66462 11.5L5.66497 9L5.41657 9.00977C2.97487 9.19722 1.78192 12.1306 3.39997 13.9688L3.57147 14.1488L23.9061 33.9603ZM46.3345 11.5L46.3342 9H5.66497L5.66462 11.5H46.3345Z"
+								fill="white"
+							/>
+						</svg>
+					</div>
+				</div>
+
+				<div id="dialogue-text" class="dialogue-window">
+					<div class="dialogue-body" onclick="onDialogueBodyClick()">
+						<div class="dialogue-speaker"></div>
+						<div class="dialogue-text"></div>
+					</div>
+				</div>
+
+				<div id="dialogue-choice" class="dialogue-window hidden">
+					<div class="dialogue-body" onclick="onDialogueBodyClick()">
+						<div class="dialogue-speaker"></div>
+						<div class="dialogue-text"></div>
+					</div>
+				</div>
+
+				<div id="dialogue-input" class="dialogue-window hidden">
+					<div class="dialogue-body">
+						<div class="dialogue-speaker"></div>
+						<div class="dialogue-text"></div>
+						<input
+							type="text"
+							id="user-input"
+							class="dialogue-input-field"
+							maxlength="14"
+							placeholder=""
+						/>
+					</div>
+				</div>
+			</div>
+		</div>
+
+		<script>
+			const isLocal = window.location.protocol === "file:";
+
+			const DialogueType = {
+				Text: "text",
+				Choice: "choice",
+				Input: "input",
+			};
+
+			let _INIT = false;
+
+			let _isMobile = false;
+			let _isTablet = false;
+			let _playerName = "";
+
+			let _type;
+			let _dialogue;
+			let _optionIndex;
+			let _choiceKeys = []; // DOM 순서와 일치하는 키 배열 저장
+			let _hideContent = false;
+
+			let _localizeContainer;
+			let _placeholderMap;
+
+			let _currentTextAnimation = null;
+			let _globalAnimationId = 0;
+
+			let _isWidgetHidden = false;
+			let _resizeTimeout = null; // 브라우저 크기 변경 감지를 위한 debounce 변수
+
+			let _messageThrottleTimeStamps = {};
+			const _MESSAGE_THROTTLE_MS = 300;
+
+			const checkInit = (tryCount = 0) => {
+				if (isLocal) return;
+				if (tryCount >= 10) return;
+
+				setTimeout(() => {
+					if (!_INIT) {
+						initRequest();
+						checkInit(tryCount + 1);
+					}
+				}, 500);
+			};
+
+			// 처음 위젯 로드 시 초기화
+			checkInit();
+
+			// 브라우저 크기 변경 이벤트 리스너 (0.5초 threshold)
+			window.addEventListener("resize", function () {
+				if (_isWidgetHidden) return;
+
+				// 이전 타이머가 있으면 취소
+				if (_resizeTimeout) {
+					clearTimeout(_resizeTimeout);
+				}
+
+				// 0.5초 후에 위젯 크기 재조정
+				_resizeTimeout = setTimeout(() => {
+					revealWidget();
+					_resizeTimeout = null;
+				}, 500);
+			});
+
+			window.addEventListener("message", onMessage);
+
+			function onMessage(e) {
+				const type = e.data.type;
+
+				switch (type) {
+					case "init": {
+						window.focus();
+
+						_isMobile = e.data.isMobile;
+						_isTablet = e.data.isTablet;
+						_playerName = e.data.playerName;
+						_localizeContainer = e.data.localizeContainer;
+						_placeholderMap = e.data.placeholderMap;
+
+						if (e.data.dialogue) {
+							handleDialogue(e.data.dialogue);
+						}
+
+						document.body.classList.remove("hidden");
+
+						revealWidget();
+
+						_INIT = true;
+						break;
+					}
+
+					case "updateLocalizeContainer": {
+						_localizeContainer = e.data.localizeContainer;
+						break;
+					}
+
+					case "update": {
+						window.focus();
+						_placeholderMap = e.data.placeholderMap;
+						if (e.data.dialogue) {
+							handleDialogue(e.data.dialogue);
+						}
+						revealWidget();
+						break;
+					}
+
+					case "playerNameChanged": {
+						_playerName = e.data.playerName;
+
+						break;
+					}
+
+					case "hideWidget":
+						hideWidget();
+						break;
+					case "revealWidget":
+						revealWidget();
+						break;
+					case "fadeOut":
+						fadeOut(e.data.hideContent);
+						break;
+					case "fadeIn":
+						fadeIn();
+						break;
+					case "focus":
+						window.focus();
+						break;
+					case "hideContent": {
+						_hideContent = true;
+						hideContent();
+						break;
+					}
+				}
+			}
+
+			function throttle(fn, delay) {
+				let canCall = true;
+				return (...args) => {
+					if (!canCall) return;
+					fn(...args);
+					canCall = false;
+					setTimeout(() => {
+						canCall = true;
+					}, delay);
+				};
+			}
+
+			document.addEventListener("keydown", throttle(onKeyDown, 200));
+
+			function onKeyDown(event) {
+				// 키 반복 이벤트 무시
+				if (event.repeat) return;
+
+				if (_hideContent) return;
+
+				if (_currentTextAnimation) {
+					skipTextAnimation();
+					return;
+				}
+
+				if (event.key === "Escape") {
+					requestSkip();
+					return;
+				}
+
+				if (_type === DialogueType.Text) {
+					if (
+						event.key === "Enter" ||
+						event.key === " " ||
+						event.key.toLowerCase() === "f" ||
+						event.key === "ArrowDown" ||
+						event.key === "ArrowRight"
+					) {
+						next();
+					}
+				}
+
+				// TODO: 추후 검증 필요
+				if (_type === DialogueType.Choice) {
+					if (event.key === "ArrowDown" || event.key.toLowerCase() === "s") {
+						selectNextOption();
+					}
+					if (event.key === "ArrowUp" || event.key.toLowerCase() === "w") {
+						selectPrevOption();
+					}
+					if (event.key === "Enter" || event.key === " " || event.key.toLowerCase() === "f") {
+						if (_optionIndex == null || _optionIndex >= _choiceKeys.length) return;
+						selectOption(_choiceKeys[_optionIndex]);
+					}
+				}
+
+				// TODO: 추후 검증 필요
+				if (_type === DialogueType.Input) {
+					if (event.key === "Enter") {
+						const userInput = document.getElementById("user-input").value;
+						if (userInput) {
+							submit(userInput);
+						}
+					}
+				}
+			}
+
+			function onDialogueBodyClick() {
+				if (_currentTextAnimation) {
+					skipTextAnimation();
+					return;
+				}
+				if (_type === DialogueType.Text) {
+					next();
+				}
+			}
+
+			function handleDialogue(dialogue) {
+				_dialogue = dialogue;
+				_type = dialogue.type;
+				_optionIndex = null;
+				_choiceKeys = [];
+				_hideContent = false;
+				showContent();
+
+				document.getElementById("dialogue-text").classList.add("hidden");
+				document.getElementById("dialogue-choice").classList.add("hidden");
+				document.getElementById("dialogue-input").classList.add("hidden");
+
+				const optionContainer = document.getElementById("option-container");
+				optionContainer.classList.add("hidden");
+				optionContainer.innerHTML = "";
+
+				document.getElementById("dialogue-next").classList.add("hidden");
+				document.getElementById("characters").classList.add("hidden");
+
+				if (dialogue.characterImages) {
+					document.getElementById("characters").classList.remove("hidden");
+					document
+						.querySelectorAll(".character-image")
+						.forEach((image) => image.classList.add("hidden"));
+
+					if (dialogue.characterImages.left) {
+						document.querySelector("#characters .left .character-image").src =
+							dialogue.characterImages.left.imageUrl;
+						document.querySelector("#characters .left .character-image").classList.remove("hidden");
+					}
+					if (dialogue.characterImages.right) {
+						document.querySelector("#characters .right .character-image").src =
+							dialogue.characterImages.right.imageUrl;
+						document
+							.querySelector("#characters .right .character-image")
+							.classList.remove("hidden");
+					}
+				}
+
+				const shouldHideSkipButton = dialogue?.isSkippable === false; // 명시적으로 false를 가질 때만 스킵 불가한 것으로 처리됨
+				const skipButton = document.querySelector(".dialogue-controls .dialogue-close");
+				skipButton.classList.toggle("hidden", shouldHideSkipButton);
+
+				switch (_type) {
+					case DialogueType.Text: {
+						document.getElementById("dialogue-text").classList.remove("hidden");
+
+						const speaker = processText(_localizeContainer[dialogue.speakerKey])?.trim() || "";
+						document
+							.querySelector("#dialogue-text .dialogue-speaker")
+							.classList.toggle("hidden", speaker == "");
+						document.querySelector("#dialogue-text .dialogue-speaker").innerHTML = speaker;
+
+						const text = processText(_localizeContainer[dialogue.textKey]) || "";
+						animateText(text, "#dialogue-text .dialogue-text");
+						break;
+					}
+
+					case DialogueType.Choice: {
+						const choiceWrapper = document.getElementById("dialogue-choice");
+						const choiceCharacter = choiceWrapper.querySelector(".dialogue-speaker");
+						const choiceText = choiceWrapper.querySelector(".dialogue-text");
+						const optionContainer = document.getElementById("option-container");
+
+						choiceWrapper.classList.remove("hidden");
+						if (dialogue.speakerKey && dialogue.speakerKey != "") {
+							choiceCharacter.classList.remove("hidden");
+							choiceCharacter.innerHTML = processText(_localizeContainer[dialogue.speakerKey]);
+						} else {
+							choiceCharacter.classList.add("hidden");
+						}
+
+						const text = processText(_localizeContainer[dialogue.textKey]) || "";
+
+						const onAnimationEnd = () => {
+							// option-container 초기화
+							optionContainer.innerHTML = "";
+
+							// DOM 순서와 일치하는 키 배열 생성
+							let choiceEntries = Object.entries(dialogue.choices);
+							if (dialogue?.shuffle) {
+								choiceEntries = shuffleArray(choiceEntries);
+							}
+
+							_choiceKeys = choiceEntries.map(([key]) => key);
+
+							choiceEntries.forEach(([choiceKey, choice], index) => {
+								const option = document.createElement("div");
+
+								option.innerHTML = processText(_localizeContainer[choice.textKey]) || "";
+								option.classList.add("option-item");
+
+								option.onclick = () => {
+									_optionIndex = index; // 마우스 클릭 시 인덱스 동기화
+									updateSelectedOption();
+									selectOption(choiceKey);
+								};
+
+								// 모바일이 아닌 경우에는 호버 이벤트 추가
+								if (!_isMobile) {
+									option.onmouseenter = () => {
+										_optionIndex = index;
+										updateSelectedOption();
+									};
+								}
+
+								optionContainer.appendChild(option);
+							});
+
+							// option-container 표시
+							optionContainer.classList.remove("hidden");
+
+							// 모바일인 경우는 호버와 키보드 제어가 없으므로 기본 선택 설정하지 않음
+							if (!_isMobile) {
+								// 첫 번째 옵션을 기본 선택으로 설정
+								if (_choiceKeys.length > 0) {
+									_optionIndex = 0;
+									updateSelectedOption();
+								}
+							}
+						};
+
+						animateText(text, "#dialogue-choice .dialogue-text", 20, onAnimationEnd);
+						break;
+					}
+
+					case DialogueType.Input: {
+						const inputWrapper = document.getElementById("dialogue-input");
+						const inputCharacter = inputWrapper.querySelector(".dialogue-speaker");
+						const inputText = inputWrapper.querySelector(".dialogue-text");
+
+						inputWrapper.classList.remove("hidden");
+						if (dialogue.speakerKey && dialogue.speakerKey != "") {
+							inputCharacter.classList.remove("hidden");
+							inputCharacter.innerHTML = processText(_localizeContainer[dialogue.speakerKey]);
+						} else {
+							inputCharacter.classList.add("hidden");
+						}
+						const text = processText(_localizeContainer[dialogue.textKey]) || "";
+						inputText.innerHTML = text;
+
+						const inputField = document.getElementById("user-input");
+						inputField.value = "";
+						inputField.focus();
+						break;
+					}
+				}
+			}
+
+			function animateText(htmlText, elementSelector, interval = 20, callback) {
+				// 새로운 애니메이션 시작 전 제거
+				stopTextAnimation();
+
+				const root = document.querySelector(elementSelector);
+				if (!root) return;
+
+				// TODO: 작동하지 않는 것으로 보임. 추후 검증 필요 (아마 "\n"가 아니라 "\\n"로 인식하는 것 같음)
+				// \n을 <br> 태그로 변환
+				htmlText = htmlText.replace(/\n/g, "<br>");
+
+				// 프리렌더링: 완성된 텍스트를 먼저 렌더링해서 브라우저가 글리프/레이아웃을 계산하게 하여 플리커링 방지
+				root.innerHTML = htmlText;
+				root.style.opacity = "0"; // 프리렌더링 시 투명도 0으로 설정
+
+				/** 브라우저 렌더링 캐시 생성을 위한 2단계 대기 */
+				// 1단계: 브라우저가 DOM 변경을 감지하고 레이아웃 계산 스케줄링
+				requestAnimationFrame(() => {
+					// 2단계: 실제 렌더링 완료 및 글리프/폰트 정보 캐시 생성 완료 대기
+					requestAnimationFrame(() => {
+						// 캐시 생성 완료 후 애니메이션 시작
+						root.style.opacity = "1"; // 프리렌더링에서 0으로 설정했던 투명도를 1로 설정
+						startTextAnimation();
+					});
+				});
+
+				const onAnimationEnd = () => {
+					if (_dialogue.type === DialogueType.Text) {
+						document.getElementById("dialogue-next").classList.remove("hidden");
+					}
+					callback?.();
+				};
+
+				const startTextAnimation = () => {
+					// 애니메이션을 위한 초기화
+					root.innerHTML = "";
+
+					// HTML 문자열을 태그와 텍스트 토큰으로 분리 (예: "<span style='color: red'>" 와 "오류 메시지" 등)
+					const tokens = htmlText.match(/(<[^>]+>|[^<]+)/g) || [];
+					let tokenIndex = 0,
+						charIndex = 0;
+
+					// DOM 구조를 관리할 스택 (루트부터 시작)
+					const containerStack = [root];
+
+					// 고유 애니메이션 ID 생성 및 _currentTextAnimation 객체 생성
+					_globalAnimationId++;
+					const currentId = _globalAnimationId;
+					_currentTextAnimation = {
+						timer: null,
+						element: root,
+						fullText: htmlText,
+						canceled: false,
+						animationId: currentId,
+						onAnimationEnd: onAnimationEnd,
+					};
+
+					function processNext() {
+						// 현재 애니메이션이 취소되었거나, 다른 애니메이션으로 교체되었으면 중단
+						if (
+							!_currentTextAnimation ||
+							_currentTextAnimation.canceled ||
+							_currentTextAnimation.animationId !== currentId
+						) {
+							return;
+						}
+
+						if (tokenIndex >= tokens.length) {
+							_currentTextAnimation.onAnimationEnd?.();
+							_currentTextAnimation = null;
+							return;
+						}
+
+						const token = tokens[tokenIndex];
+
+						if (token.startsWith("<")) {
+							// 태그 토큰 처리
+							if (/^<\/\w+/.test(token)) {
+								// 닫는 태그: 스택에서 마지막 요소 제거
+								containerStack.pop();
+								tokenIndex++;
+								charIndex = 0;
+								_currentTextAnimation.timer = setTimeout(processNext, interval);
+							} else {
+								// void 요소들 (self-closing 태그) 체크
+								const isVoidElement =
+									/^<(br|img|hr|input|meta|link|area|base|col|embed|source|track|wbr)(\s|\/|>)/i.test(
+										token
+									);
+
+								if (isVoidElement) {
+									// void 요소는 스택에 추가하지 않고 바로 삽입
+									containerStack[containerStack.length - 1].insertAdjacentHTML("beforeend", token);
+								} else {
+									// 여는 태그: DOM 요소로 변환 후 현재 컨테이너에 추가하고 스택에 푸시
+									const temp = document.createElement("div");
+									temp.innerHTML = token;
+									const newElem = temp.firstElementChild;
+									if (newElem) {
+										containerStack[containerStack.length - 1].appendChild(newElem);
+										containerStack.push(newElem);
+									} else {
+										containerStack[containerStack.length - 1].insertAdjacentHTML(
+											"beforeend",
+											token
+										);
+									}
+								}
+								tokenIndex++;
+								charIndex = 0;
+								_currentTextAnimation.timer = setTimeout(processNext, interval);
+							}
+						} else {
+							// 텍스트 토큰 처리: 한 글자씩 현재 컨테이너에 추가
+							if (charIndex < token.length) {
+								const currentContainer = containerStack[containerStack.length - 1];
+								if (
+									currentContainer.lastChild &&
+									currentContainer.lastChild.nodeType === Node.TEXT_NODE
+								) {
+									currentContainer.lastChild.textContent += token.charAt(charIndex);
+								} else {
+									currentContainer.appendChild(document.createTextNode(token.charAt(charIndex)));
+								}
+								charIndex++;
+								_currentTextAnimation.timer = setTimeout(processNext, interval);
+							} else {
+								tokenIndex++;
+								charIndex = 0;
+								_currentTextAnimation.timer = setTimeout(processNext, interval);
+							}
+						}
+					}
+
+					processNext();
+				};
+			}
+
+			// 애니메이션을 중단
+			function stopTextAnimation() {
+				if (_currentTextAnimation) {
+					// 현재 애니메이션 취소 플래그 설정 및 타이머 클리어
+					_currentTextAnimation.canceled = true;
+					clearTimeout(_currentTextAnimation.timer);
+
+					// 애니메이션 객체 초기화
+					_currentTextAnimation = null;
+				}
+			}
+
+			// 애니메이션 완료 단계로 스킵
+			function skipTextAnimation() {
+				if (_currentTextAnimation) {
+					// 현재 애니메이션 취소 플래그 설정 및 타이머 클리어
+					_currentTextAnimation.canceled = true;
+					clearTimeout(_currentTextAnimation.timer);
+
+					// 현재 애니메이션 객체에 저장된 루트 요소에 대해, 최종 HTML(원본 htmlText)을 강제로 적용
+					const root = _currentTextAnimation.element;
+					if (root) {
+						root.innerHTML = _currentTextAnimation.fullText;
+					}
+
+					// 종료 시에 호출되어야 할 함수가 있다면 실행
+					_currentTextAnimation?.onAnimationEnd();
+
+					// 애니메이션 객체 초기화
+					_currentTextAnimation = null;
+				}
+			}
+
+			/**
+			 * 플레이어 이름 치환자를 변환 (각 플레이어마다 동적으로 다른 값)
+			 * @param {string} text - 치환자를 포함한 원본 텍스트
+			 * @returns {string} ((playerName))이 실제 플레이어 이름으로 변환된 텍스트
+			 */
+			function replacePlayerName(text) {
+				if (!text) return text;
+				return text.replace(
+					/\(\(playerName\)\)/g,
+					`<span class="player-name">${_playerName}</span>`
+				);
+			}
+
+			/**
+			 * 텍스트 내의 치환자를 placeholderMap에 정의된 값으로 변환
+			 * @param {string} text - 치환자를 포함한 원본 텍스트
+			 * @returns {string} 치환자가 적절한 HTML로 변환된 텍스트
+			 */
+			function replacePlaceholders(text) {
+				if (!text || !_placeholderMap) return text;
+
+				let result = text;
+
+				// placeholderMap의 모든 치환자를 순회하며 변환
+				for (const [placeholder, config] of Object.entries(_placeholderMap)) {
+					// 치환할 실제 값 결정 (localizeKey 우선, 없으면 text 사용)
+					let value = "";
+					if (config.localizeKey && _localizeContainer[config.localizeKey]) {
+						value = _localizeContainer[config.localizeKey];
+					} else if (config.text) {
+						value = config.text;
+					} else {
+						continue; // 둘 다 없으면 이 치환자는 스킵
+					}
+
+					// 색상이 지정되어 있으면 span 태그로 감싸기
+					if (config.color) {
+						value = `<span style="color: ${config.color}; font-weight: 700;">${value}</span>`;
+					}
+
+					// 정규표현식으로 모든 치환자 교체 (특수문자 이스케이프 처리)
+					const escapedPlaceholder = placeholder.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+					result = result.replace(new RegExp(escapedPlaceholder, "g"), value);
+				}
+
+				return result;
+			}
+
+			/**
+			 * 모든 치환자를 처리하는 통합 함수
+			 * @param {string} text - 치환자를 포함한 원본 텍스트
+			 * @returns {string} 모든 치환자가 처리된 텍스트
+			 */
+			function processText(text) {
+				if (!text) return text;
+				// 1. 먼저 플레이어 이름 치환
+				let result = replacePlayerName(text);
+				// 2. 그 다음 placeholderMap 기반 치환
+				result = replacePlaceholders(result);
+				return result;
+			}
+
+			function shuffleArray(array) {
+				for (let i = array.length - 1; i > 0; i--) {
+					const j = Math.floor(Math.random() * (i + 1));
+					[array[i], array[j]] = [array[j], array[i]];
+				}
+				return array;
+			}
+
+			function updateSelectedOption() {
+				const options = document.querySelectorAll("#option-container .option-item");
+				options.forEach((option, index) => {
+					if (index === _optionIndex) {
+						option.classList.add("selected");
+					} else {
+						option.classList.remove("selected");
+					}
+				});
+			}
+
+			function selectNextOption() {
+				if (_type !== DialogueType.Choice) return;
+				if (_choiceKeys.length === 0) return;
+
+				if (_optionIndex == null) {
+					_optionIndex = 0;
+				} else {
+					_optionIndex = (_optionIndex + 1) % _choiceKeys.length;
+				}
+
+				updateSelectedOption();
+			}
+
+			function selectPrevOption() {
+				if (_type !== DialogueType.Choice) return;
+				if (_choiceKeys.length === 0) return;
+
+				if (_optionIndex == null) {
+					_optionIndex = 0;
+				} else {
+					_optionIndex = (_optionIndex - 1 + _choiceKeys.length) % _choiceKeys.length;
+				}
+
+				updateSelectedOption();
+			}
+
+			// 타입별로 throttle 처리
+			function sendMessageToApp(type, option = {}) {
+				const now = Date.now();
+				const lastSentAt = _messageThrottleTimeStamps[type] ?? 0;
+
+				if (now - lastSentAt < _MESSAGE_THROTTLE_MS) return;
+				_messageThrottleTimeStamps[type] = now;
+
+				const data = { type, ...option };
+
+				if (isLocal) {
+					console.log("\x1b[1m[WIDGET TO APP]\x1b[0m", type);
+					console.table(option);
+				} else {
+					window.parent.postMessage(data, "*");
+				}
+			}
+
+			function initRequest() {
+				sendMessageToApp("requestInit");
+			}
+
+			function next() {
+				sendMessageToApp("next");
+			}
+
+			function submit(content) {
+				sendMessageToApp("submit", { content });
+			}
+
+			function requestSkip() {
+				sendMessageToApp("requestSkip");
+			}
+
+			function hideWidget() {
+				_isWidgetHidden = true;
+
+				// 다시 열릴 때 이전의 캐릭터 이미지가 보이지 않도록 미리 초기화
+				document
+					.querySelectorAll(".character-image")
+					.forEach((image) => image.classList.add("hidden"));
+
+				// 다시 열릴 때 이전의 텍스트가 보이지 않도록 미리 초기화
+				document.querySelectorAll(".dialogue-text").forEach((element) => {
+					element.innerHTML = "";
+				});
+
+				window.parent.postMessage({ type: "WidgetRearrange", width: "0px", height: "0px" }, "*");
+				window.parent.focus();
+
+				if (isLocal) console.log({ type: "WidgetRearrange", width: "0px", height: "0px" });
+			}
+
+			function revealWidget() {
+				_isWidgetHidden = false;
+
+				// showContent();
+
+				if (_isMobile && !_isTablet) {
+					window.parent.postMessage(
+						{
+							type: "WidgetRearrange",
+							anchor: "bottom",
+							width: `100%`,
+							height: `100%`,
+						},
+						"*"
+					);
+				} else {
+					window.parent.postMessage(
+						{
+							type: "WidgetRearrange",
+							anchor: "bottom",
+							width: `100%`,
+							height: `100%`,
+							top: `54px`,
+						},
+						"*"
+					);
+				}
+			}
+
+			function fadeOut(hideContent = false) {
+				document.body.classList.add("black");
+				if (hideContent) {
+					document.querySelector("#option-container").classList.add("hidden");
+					document.querySelector(".content").classList.add("hidden");
+				}
+
+				if (_isMobile && !_isTablet) {
+					window.parent.postMessage(
+						{
+							type: "WidgetRearrange",
+							anchor: "bottom",
+							width: `100%`,
+							height: `100%`,
+						},
+						"*"
+					);
+				} else {
+					window.parent.postMessage(
+						{
+							type: "WidgetRearrange",
+							anchor: "bottom",
+							width: `100%`,
+							height: `100%`,
+							top: `54px`,
+						},
+						"*"
+					);
+				}
+			}
+
+			function fadeIn() {
+				document.body.classList.remove("black");
+			}
+
+			function hideContent() {
+				document.querySelector("#option-container").classList.add("hidden");
+				document.querySelector(".content").classList.add("hidden");
+			}
+
+			function showContent() {
+				document.querySelector("#option-container").classList.remove("hidden");
+				document.querySelector(".content").classList.remove("hidden");
+			}
+
+			function selectOption(optionId) {
+				sendMessageToApp("selectOption", { optionId });
+			}
+		</script>
+
+		<script>
+			let _localKey = "ko";
+
+			const localizeContainerKo = {
+				npc_1: "일반 대화창",
+				npc_2: "선택형 대화창",
+				npc_3: "입력형 대화창",
+				line_1: "((playerName))님, 안녕하세요!",
+				line_2:
+					"오늘 날씨가 좋네요. 이런 <b>맑은 하늘</b>을 보고 있으면 괜히 마음이 차분해지고, 평소엔 하지 않던 생각도 하게 되는 것 같아요. <b>오늘 하루는 뭔가 다를지도 몰라요.</b> 괜히 길을 걷다 마주치는 사람들과도 눈인사를 나누고 싶은 그런 기분이에요.",
+				line_3: "비밀번호를 입력해주세요.",
+				choice1: "조사한다",
+				choice2: "떠난다",
+				choice3: "물건을 찾는다",
+			};
+
+			const localizeContainerEn = {
+				npc_1: "General Dialogue",
+				npc_2: "Choice Dialogue",
+				npc_3: "Input Dialogue",
+				line_1: "Hello, ((playerName))!",
+				line_2:
+					"The weather is nice today. Looking at this <b>clear sky</b> somehow calms my mind and makes me think in ways I usually don’t. <b>Maybe today will be a little different.</b> I even feel like exchanging glances with strangers as I walk down the street.",
+				line_3: "Enter the password.",
+				choice1: "Investigate",
+				choice2: "Leave",
+				choice3: "Look for items",
+			};
+
+			const localizeContainerJa = {
+				npc_1: "一般ダイアログ",
+				npc_2: "選択型ダイアログ",
+				npc_3: "入力型ダイアログ",
+				line_1: "((playerName))さん、こんにちは！",
+				line_2:
+					"今日はいい天気ですね。こんな<b>澄んだ空</b>を見ていると、なんだか心が落ち着いて、普段は考えないようなことまで考えちゃいます。<b>今日は、何かが違う一日になるかもしれません。</b>道ですれ違う人とも、つい目を合わせたくなる、そんな気分です。",
+				line_3: "パスワードを入力してください。",
+				choice1: "調査する",
+				choice2: "出る",
+				choice3: "アイテムを探す",
+			};
+
+			const localizeContainerRu = {
+				npc_1: "Обычный диалог",
+				npc_2: "Выборный диалог",
+				npc_3: "Вводный диалог",
+				line_1: "((playerName)) здравствуйте!",
+				line_2:
+					"Сегодня хорошая погода. Глядя на это <b>чистое небо</b>, на душе становится спокойно, и в голову приходят необычные мысли. <b>Возможно, сегодня будет особенный день.</b> Даже хочется встретиться взглядами с прохожими на улице.",
+				line_3: "Введите пароль.",
+				choice1: "Исследовать",
+				choice2: "Уйти",
+				choice3: "Искать предметы",
+			};
+
+			const localizeContainers = {
+				ko: localizeContainerKo,
+				en: localizeContainerEn,
+				ja: localizeContainerJa,
+				ru: localizeContainerRu,
+			};
+
+			const textTypeData = {
+				type: "init",
+				localizeContainer: localizeContainers.ko,
+				playerName: "홍길동",
+				isMobile: false,
+				isTablet: false,
+				dialogue: {
+					id: "dlg_101",
+					nextNodeKey: "dlg_102",
+					type: "text",
+					speakerKey: "npc_1",
+					textKey: "line_1",
+					speed: "normal",
+					isSkippable: true,
+					characterImages: {
+						right: {
+							imageUrl: "https://cdn-static-script.zep.us/widget/dialogue/k_reaper_start.webp",
+						},
+					},
+				},
+			};
+
+			const choiceTypeData = {
+				type: "init",
+				localizeContainer: localizeContainers.ko,
+				playerName: "홍길동",
+				isMobile: false,
+				isTablet: false,
+				dialogue: {
+					id: "dlg_201",
+					type: "choice",
+					speakerKey: "npc_2",
+					textKey: "line_2",
+					choices: {
+						opt_1: {
+							textKey: "choice1",
+							nextNodeKey: "dlg_203",
+						},
+						opt_2: {
+							textKey: "choice2",
+							nextNodeKey: "dlg_204",
+						},
+						opt_3: {
+							textKey: "choice3",
+							nextNodeKey: "dlg_205",
+						},
+					},
+					shuffle: false,
+					speed: "normal",
+					characterImages: {
+						left: {
+							imageUrl: "https://cdn-static-script.zep.us/widget/dialogue/turtle_end.webp",
+						},
+					},
+				},
+			};
+
+			const inputTypeData = {
+				type: "init",
+				localizeContainer: localizeContainers.ko,
+				playerName: "홍길동",
+				isMobile: false,
+				isTablet: false,
+				dialogue: {
+					id: "dlg_201",
+					type: "input",
+					speakerKey: "npc_3",
+					textKey: "line_3",
+					isSkippable: true,
+					characterImages: {
+						right: {
+							imageUrl: "https://cdn-static-script.zep.us/widget/dialogue/k_reaper_start.webp",
+						},
+					},
+				},
+			};
+
+			function localTest(testCase, localKey = _localKey) {
+				if (!isLocal) return;
+
+				_localKey = localKey;
+
+				switch (testCase) {
+					case 0:
+						onMessage({
+							data: { ...textTypeData, localizeContainer: localizeContainers[_localKey] },
+						});
+						break;
+					case 1:
+						onMessage({
+							data: { ...choiceTypeData, localizeContainer: localizeContainers[_localKey] },
+						});
+						break;
+					case 2:
+						onMessage({
+							data: { ...inputTypeData, localizeContainer: localizeContainers[_localKey] },
+						});
+						break;
+				}
+			}
+
+			if (isLocal) {
+				requestAnimationFrame(() => {
+					onMessage({ data: textTypeData });
+				});
+			}
+		</script>
+	</body>
+</html>

@@ -9,6 +9,7 @@ import { useEditorStore } from "./store/editorStore";
 import { globalAsyncOperationManager, type SystemStatus } from "./store/asyncOperationManager";
 import { downloadFile, uploadFile } from "./utils/importExport";
 import iconUrl from "../public/icon.svg";
+import SimulatorContainer from "./components/Simulator/SimulatorContainer";
 
 // 전역 토스트 상태 타입
 interface ToastState {
@@ -21,6 +22,7 @@ type MainTabType = "editor" | "localization";
 
 function App() {
   const [activeTab, setActiveTab] = useState<MainTabType>("editor");
+  const [isSimulatorOpen, setIsSimulatorOpen] = useState(false);
   
   // 탭 전환 함수 (동기화 로직 포함)
   const handleTabChange = (newTab: MainTabType) => {
@@ -49,6 +51,7 @@ function App() {
     validateAllData,
     setSelectedNode,
     selectedNodeKey,
+    selectedNodeKeys,
     arrangeAllNodes,
     arrangeSelectedNodeChildren,
     arrangeSelectedNodeDescendants,
@@ -276,6 +279,27 @@ function App() {
 
   // Undo/Redo 핸들러들
 
+  // 시뮬레이션 핸들러
+  const handleStartSimulator = () => {
+    if (!selectedNodeKey) {
+      showToast("노드를 선택한 후 시뮬레이션을 시작해주세요.", "warning");
+      return;
+    }
+    
+    // 시뮬레이션 시작 전 로컬라이징 데이터 동기화
+    const { syncFromEditor } = useLocalizationStore.getState();
+    syncFromEditor();
+    
+    setIsSimulatorOpen(true);
+  };
+
+  const handleCloseSimulator = () => {
+    setIsSimulatorOpen(false);
+  };
+
+  // 시뮬레이션 버튼 활성화 조건: 정확히 1개의 노드가 선택된 경우
+  const canStartSimulator = selectedNodeKey && (!selectedNodeKeys || selectedNodeKeys.size === 0 || (selectedNodeKeys.size === 1 && selectedNodeKeys.has(selectedNodeKey)));
+
   return (
     <div className="h-screen bg-gray-50 flex flex-col">
       {/* Header */}
@@ -349,6 +373,22 @@ function App() {
           {activeTab === "editor" ? (
             // 에디터 탭용 도구들
             <div className="space-y-4">
+              <div>
+                <h3 className="text-sm font-medium text-gray-900 mb-2">시뮬레이션</h3>
+                <div className="space-y-2 mb-4">
+                  <button
+                    onClick={handleStartSimulator}
+                    disabled={!canStartSimulator}
+                    className={`w-full px-3 py-2 text-sm border rounded-md transition-colors ${
+                      canStartSimulator
+                        ? "bg-purple-50 text-purple-700 border-purple-200 hover:bg-purple-100"
+                        : "bg-gray-100 text-gray-400 border-gray-200 cursor-not-allowed"
+                    }`}
+                    title={!canStartSimulator ? "노드를 1개 선택한 후 시뮬레이션을 시작할 수 있습니다." : "선택된 노드부터 시뮬레이션 시작"}>
+                    ▶ 시뮬레이션
+                  </button>
+                </div>
+              </div>
               <div>
                 <h3 className="text-sm font-medium text-gray-900 mb-2">노드 추가</h3>
                 <div className="space-y-2">
@@ -582,6 +622,14 @@ function App() {
             </div>
           </div>
         </div>
+      )}
+
+      {/* 시뮬레이터 오버레이 */}
+      {isSimulatorOpen && selectedNodeKey && (
+        <SimulatorContainer
+          startNodeKey={selectedNodeKey}
+          onClose={handleCloseSimulator}
+        />
       )}
     </div>
   );

@@ -1,26 +1,41 @@
-import type { TemplateDialogues, DialogueCSVRow, LocalizationCSVRow, ValidationResult, NodeWrapper, EditorNodeWrapper, SceneNodeWrapper, EventNodeWrapper } from "../types/dialogue";
+import type {
+  TemplateDialogues,
+  DialogueCSVRow,
+  LocalizationCSVRow,
+  ValidationResult,
+  NodeWrapper,
+  EditorNodeWrapper,
+  SceneNodeWrapper,
+  EventNodeWrapper,
+} from "../types/dialogue";
 import type { LocalizationData } from "../store/localizationStore";
-import { TemplateDialoguesSchema, FlexibleTemplateDialoguesSchema } from "../schemas/dialogue";
+import {
+  TemplateDialoguesSchema,
+  FlexibleTemplateDialoguesSchema,
+} from "../schemas/dialogue";
 import { calculateOnEnterKey, calculateOnExitKey } from "./eventCalculations";
 
 // STORY-000: 새로운 Export 형식 타입 정의
 // 게임 엔진에서 사용하는 Dialogue 형식 (로컬라이징 키 사용)
 export interface GameDialogue {
   type: "text" | "choice" | "input";
-  speakerKey?: string;  // Export 시에는 speakerKeyRef → speakerKey
-  textKey?: string;     // Export 시에는 textKeyRef → textKey
+  speakerKey?: string; // Export 시에는 speakerKeyRef → speakerKey
+  textKey?: string; // Export 시에는 textKeyRef → textKey
   characterImages?: {
     left?: { imageUrl: string };
     right?: { imageUrl: string };
   };
   nextNodeKey?: string;
-  choices?: Record<string, {
-    textKey: string;
-    nextNodeKey?: string;
-    onSelectCallbackKey?: string;
-    params?: any[];
-  }>;
-  onSubmitCallbackKey?: string;  // InputDialogue용
+  choices?: Record<
+    string,
+    {
+      textKey: string;
+      nextNodeKey?: string;
+      onSelectCallbackKey?: string;
+      params?: any[];
+    }
+  >;
+  onSubmitCallbackKey?: string; // InputDialogue용
   isSkippable?: boolean;
   onEnterCallbackKey?: string;
   onExitCallbackKey?: string;
@@ -93,16 +108,31 @@ export const exportToJSONV3 = (
 
     return JSON.stringify(exportData, null, 2);
   } catch (error) {
-    throw new Error(`JSON 내보내기 실패: ${error instanceof Error ? error.message : "알 수 없는 오류"}`);
+    throw new Error(
+      `JSON 내보내기 실패: ${
+        error instanceof Error ? error.message : "알 수 없는 오류"
+      }`
+    );
   }
 };
 
 // v2.0 레거시 JSON Export 함수
 /** @deprecated v3.0에서는 exportToJSONV3 사용 권장 */
-export const exportToJSON = (templateData: TemplateDialogues, localizationData?: LocalizationData): string => {
+export const exportToJSON = (
+  templateData: TemplateDialogues,
+  localizationData?: LocalizationData
+): string => {
   try {
     // 노드 수 계산
-    const totalNodes = Object.values(templateData).reduce((sum, template) => sum + Object.values(template).reduce((sceneSum, scene) => sceneSum + Object.keys(scene).length, 0), 0);
+    const totalNodes = Object.values(templateData).reduce(
+      (sum, template) =>
+        sum +
+        Object.values(template).reduce(
+          (sceneSum, scene) => sceneSum + Object.keys(scene).length,
+          0
+        ),
+      0
+    );
 
     const exportData: ScriptWeaverExport = {
       version: "2.0.0", // 컨텐츠-키 분리 아키텍처 버전
@@ -117,7 +147,11 @@ export const exportToJSON = (templateData: TemplateDialogues, localizationData?:
 
     return JSON.stringify(exportData, null, 2);
   } catch (error) {
-    throw new Error(`JSON 내보내기 실패: ${error instanceof Error ? error.message : "알 수 없는 오류"}`);
+    throw new Error(
+      `JSON 내보내기 실패: ${
+        error instanceof Error ? error.message : "알 수 없는 오류"
+      }`
+    );
   }
 };
 
@@ -202,7 +236,7 @@ function buildNodeIdMapping(
   sceneNodes.forEach((sceneNode) => {
     const sceneKey = sceneNode.scene.key;
     const startNodeKey = sceneNode.scene.startNodeKey;
-    
+
     if (!startNodeKey) return;
 
     const sceneDialogueNodes = findSceneDialogueNodes(startNodeKey, nodes);
@@ -240,7 +274,7 @@ function buildScenesObject(
   unassignedNodes: EditorNodeWrapper[]
 ): GameDialogueExport["scenes"] {
   const scenes: GameDialogueExport["scenes"] = {};
-  
+
   sceneNodes.forEach((sceneNode) => {
     const sceneKey = sceneNode.scene.key;
     const startNodeKey = sceneNode.scene.startNodeKey;
@@ -302,17 +336,21 @@ function buildExportNodes(
 
     // 다음 노드 키 변환
     if (dialogue.type === "text" && dialogue.nextNodeKey) {
-      nodeData.nextNodeKey = nodeIdMapping[dialogue.nextNodeKey] || dialogue.nextNodeKey;
+      nodeData.nextNodeKey =
+        nodeIdMapping[dialogue.nextNodeKey] || dialogue.nextNodeKey;
     }
 
     // 선택지 처리
     if (dialogue.type === "choice" && dialogue.choices) {
-      const choices: Record<string, {
-        textKey: string;
-        nextNodeKey?: string;
-        onSelectCallbackKey?: string;
-        params?: any[];
-      }> = {};
+      const choices: Record<
+        string,
+        {
+          textKey: string;
+          nextNodeKey?: string;
+          onSelectCallbackKey?: string;
+          params?: any[];
+        }
+      > = {};
       Object.entries(dialogue.choices).forEach(([choiceKey, choice]) => {
         const choiceObj: {
           textKey: string;
@@ -322,23 +360,24 @@ function buildExportNodes(
         } = {
           textKey: choice.textKeyRef || "", // textKeyRef가 없으면 빈 문자열
         };
-        
+
         if (choice.textKeyRef && localizationData?.[choice.textKeyRef]) {
           choiceObj.textKey = choice.textKeyRef;
         }
-        
+
         if (choice.nextNodeKey) {
-          choiceObj.nextNodeKey = nodeIdMapping[choice.nextNodeKey] || choice.nextNodeKey;
+          choiceObj.nextNodeKey =
+            nodeIdMapping[choice.nextNodeKey] || choice.nextNodeKey;
         }
-        
+
         if (choice.onSelectedCallbackKey) {
           choiceObj.onSelectCallbackKey = choice.onSelectedCallbackKey;
         }
-        
+
         if ((choice as any).params) {
           choiceObj.params = (choice as any).params;
         }
-        
+
         choices[choiceKey] = choiceObj;
       });
       nodeData.choices = choices;
@@ -383,17 +422,29 @@ function buildExportNodes(
     }
 
     // speed는 TextDialogue와 ChoiceDialogue에만 있음
-    if ((dialogue.type === "text" || dialogue.type === "choice") && "speed" in dialogue && dialogue.speed) {
+    if (
+      (dialogue.type === "text" || dialogue.type === "choice") &&
+      "speed" in dialogue &&
+      dialogue.speed
+    ) {
       // DialogueSpeed enum을 문자열로 변환
       const speedValue = dialogue.speed as string;
-      if (speedValue === "SLOW" || speedValue === "NORMAL" || speedValue === "FAST") {
+      if (
+        speedValue === "SLOW" ||
+        speedValue === "NORMAL" ||
+        speedValue === "FAST"
+      ) {
         nodeData.speed = speedValue.toLowerCase() as "slow" | "normal" | "fast";
       } else {
         nodeData.speed = speedValue as "slow" | "normal" | "fast";
       }
     }
 
-    if (dialogue.type === "choice" && "shuffle" in dialogue && dialogue.shuffle !== undefined) {
+    if (
+      dialogue.type === "choice" &&
+      "shuffle" in dialogue &&
+      dialogue.shuffle !== undefined
+    ) {
       nodeData.shuffle = dialogue.shuffle;
     }
 
@@ -410,7 +461,8 @@ export const exportToGameJSON = (
 ): string => {
   try {
     // 1. 노드 타입별 분리
-    const { sceneNodes, dialogueNodes, eventNodes } = separateNodesByType(nodes);
+    const { sceneNodes, dialogueNodes, eventNodes } =
+      separateNodesByType(nodes);
 
     // 2. 씬별 노드 그룹화 및 ID 변환 맵 생성
     const { nodeIdMapping, sceneToNodes, unassignedNodes } = buildNodeIdMapping(
@@ -420,7 +472,11 @@ export const exportToGameJSON = (
     );
 
     // 3. scenes 객체 생성
-    const scenes = buildScenesObject(sceneNodes, nodeIdMapping, unassignedNodes);
+    const scenes = buildScenesObject(
+      sceneNodes,
+      nodeIdMapping,
+      unassignedNodes
+    );
 
     // STORY-001: onEnter/onExit 계산을 위한 이벤트 노드 맵 생성
     const eventNodeMap = new Map<string, EventNodeWrapper>();
@@ -456,15 +512,22 @@ export const exportToGameJSON = (
 
     return JSON.stringify(gameData, null, 2);
   } catch (error) {
-    throw new Error(`게임 JSON 내보내기 실패: ${error instanceof Error ? error.message : "알 수 없는 오류"}`);
+    throw new Error(
+      `게임 JSON 내보내기 실패: ${
+        error instanceof Error ? error.message : "알 수 없는 오류"
+      }`
+    );
   }
 };
 
 // 레거시 호환성을 위한 오버로드 (기존 코드 호환)
-export function exportToGameJSONLegacy(templateData: TemplateDialogues, localizationData?: LocalizationData): string {
+export function exportToGameJSONLegacy(
+  templateData: TemplateDialogues,
+  localizationData?: LocalizationData
+): string {
   // templateData를 nodes 형식으로 변환 (임시 호환성 레이어)
   const nodes: { [nodeKey: string]: NodeWrapper } = {};
-  
+
   Object.values(templateData).forEach((template) => {
     Object.values(template).forEach((scene) => {
       Object.entries(scene).forEach(([nodeKey, nodeWrapper]) => {
@@ -501,7 +564,11 @@ export const importFromJSON = (
     }
 
     // v2.0 형식 확인 (version과 localizationData 존재)
-    if (parsed.version && parsed.templateData && parsed.localizationData !== undefined) {
+    if (
+      parsed.version &&
+      parsed.templateData &&
+      parsed.localizationData !== undefined
+    ) {
       return {
         templateData: parsed.templateData,
         localizationData: parsed.localizationData,
@@ -530,7 +597,11 @@ export const importFromJSON = (
       throw new Error("올바르지 않은 JSON 형식입니다.");
     }
     console.error("JSON Import 상세 오류:", error);
-    throw new Error(`JSON 가져오기 실패: ${error instanceof Error ? error.message : "알 수 없는 오류"}`);
+    throw new Error(
+      `JSON 가져오기 실패: ${
+        error instanceof Error ? error.message : "알 수 없는 오류"
+      }`
+    );
   }
 };
 
@@ -551,15 +622,20 @@ export const exportToCSVV3 = (
 
   // 대화 노드만 필터링하여 CSV 행 생성
   Object.values(nodes)
-    .filter((node): node is import("../types/dialogue").EditorNodeWrapper => node.nodeType === "dialogue")
+    .filter(
+      (node): node is import("../types/dialogue").EditorNodeWrapper =>
+        node.nodeType === "dialogue"
+    )
     .forEach((nodeWrapper) => {
       const { dialogue, nodeKey } = nodeWrapper;
 
       // Dialogue CSV 행 생성
       const dialogueRow: DialogueCSVRow = {
         nodeKey,
-        textKey: (dialogue.contentText && textToKey.get(dialogue.contentText)) || "",
-        speakerKey: (dialogue.speakerText && textToKey.get(dialogue.speakerText)) || "",
+        textKey:
+          (dialogue.contentText && textToKey.get(dialogue.contentText)) || "",
+        speakerKey:
+          (dialogue.speakerText && textToKey.get(dialogue.speakerText)) || "",
         speakerText: dialogue.speakerText || "",
         contentText: dialogue.contentText || "",
         type: dialogue.type,
@@ -571,9 +647,15 @@ export const exportToCSVV3 = (
       // 선택지 정보 추가
       if (dialogue.type === "choice") {
         const choices = dialogue.choices || {};
-        const choiceTexts = Object.values(choices).map((choice) => choice.choiceText || "");
-        const textKeys = Object.values(choices).map((choice) => (choice.choiceText ? textToKey.get(choice.choiceText) || "" : ""));
-        const nextKeys = Object.values(choices).map((choice) => choice.nextNodeKey);
+        const choiceTexts = Object.values(choices).map(
+          (choice) => choice.choiceText || ""
+        );
+        const textKeys = Object.values(choices).map((choice) =>
+          choice.choiceText ? textToKey.get(choice.choiceText) || "" : ""
+        );
+        const nextKeys = Object.values(choices).map(
+          (choice) => choice.nextNodeKey
+        );
 
         dialogueRow.choices_textKeys = textKeys.join(";");
         dialogueRow.choices_texts = choiceTexts.join(";");
@@ -604,7 +686,10 @@ export const exportToCSVV3 = (
     "choices_nextKeys",
   ]);
 
-  const localizationCSV = convertToCSVString(localizationRows as any, ["key", "ko"]);
+  const localizationCSV = convertToCSVString(localizationRows as any, [
+    "key",
+    "ko",
+  ]);
 
   return {
     dialogue: dialogueCSV,
@@ -614,7 +699,10 @@ export const exportToCSVV3 = (
 
 // v2.0 레거시 CSV Export 함수
 /** @deprecated v3.0에서는 exportToCSVV3 사용 권장 */
-export const exportToCSV = (templateData: TemplateDialogues, localizationData: LocalizationData = {}): { dialogue: string; localization: string } => {
+export const exportToCSV = (
+  templateData: TemplateDialogues,
+  localizationData: LocalizationData = {}
+): { dialogue: string; localization: string } => {
   const dialogueRows: DialogueCSVRow[] = [];
   const localizationRows: LocalizationCSVRow[] = [];
 
@@ -633,8 +721,10 @@ export const exportToCSV = (templateData: TemplateDialogues, localizationData: L
         // Dialogue CSV 행 생성 (v3.0: templateKey, sceneKey 제거)
         const dialogueRow: DialogueCSVRow = {
           nodeKey,
-          textKey: (dialogue.contentText && textToKey.get(dialogue.contentText)) || "",
-          speakerKey: (dialogue.speakerText && textToKey.get(dialogue.speakerText)) || "",
+          textKey:
+            (dialogue.contentText && textToKey.get(dialogue.contentText)) || "",
+          speakerKey:
+            (dialogue.speakerText && textToKey.get(dialogue.speakerText)) || "",
           // 실제 텍스트 필드 추가
           speakerText: dialogue.speakerText || "",
           contentText: dialogue.contentText || "",
@@ -647,9 +737,15 @@ export const exportToCSV = (templateData: TemplateDialogues, localizationData: L
         // 선택지 정보 추가 (ChoiceDialogue인 경우)
         if (dialogue.type === "choice") {
           const choices = dialogue.choices || {};
-          const choiceTexts = Object.values(choices).map((choice) => choice.choiceText || "");
-          const textKeys = Object.values(choices).map((choice) => (choice.choiceText ? textToKey.get(choice.choiceText) || "" : ""));
-          const nextKeys = Object.values(choices).map((choice) => choice.nextNodeKey);
+          const choiceTexts = Object.values(choices).map(
+            (choice) => choice.choiceText || ""
+          );
+          const textKeys = Object.values(choices).map((choice) =>
+            choice.choiceText ? textToKey.get(choice.choiceText) || "" : ""
+          );
+          const nextKeys = Object.values(choices).map(
+            (choice) => choice.nextNodeKey
+          );
 
           dialogueRow.choices_textKeys = textKeys.join(";");
           dialogueRow.choices_texts = choiceTexts.join(";");
@@ -684,7 +780,10 @@ export const exportToCSV = (templateData: TemplateDialogues, localizationData: L
     "choices_nextKeys",
   ]);
 
-  const localizationCSV = convertToCSVString(localizationRows as any, ["key", "ko"]);
+  const localizationCSV = convertToCSVString(localizationRows as any, [
+    "key",
+    "ko",
+  ]);
 
   return {
     dialogue: dialogueCSV,
@@ -693,15 +792,23 @@ export const exportToCSV = (templateData: TemplateDialogues, localizationData: L
 };
 
 // CSV 문자열 변환 헬퍼
-const convertToCSVString = <T extends Record<string, unknown>>(data: T[], headers: (keyof T)[]): string => {
+const convertToCSVString = <T extends Record<string, unknown>>(
+  data: T[],
+  headers: (keyof T)[]
+): string => {
   const headerRow = headers.join(",");
   const dataRows = data.map((row) =>
     headers
       .map((header) => {
         const value = row[header];
-        const stringValue = value !== undefined && value !== null ? String(value) : "";
+        const stringValue =
+          value !== undefined && value !== null ? String(value) : "";
         // CSV 이스케이프 처리 (쉼표, 줄바꿈, 인용부호 포함 시 인용부호로 감싸기)
-        if (stringValue.includes(",") || stringValue.includes("\n") || stringValue.includes('"')) {
+        if (
+          stringValue.includes(",") ||
+          stringValue.includes("\n") ||
+          stringValue.includes('"')
+        ) {
           return `"${stringValue.replace(/"/g, '""')}"`;
         }
         return stringValue;
@@ -729,7 +836,9 @@ export const importFromCSV = (
 };
 
 // 검증 함수 - 새로운 데이터 구조 지원
-export const validateTemplateData = (templateData: TemplateDialogues): ValidationResult => {
+export const validateTemplateData = (
+  templateData: TemplateDialogues
+): ValidationResult => {
   const errors: ValidationResult["errors"] = [];
   const warnings: ValidationResult["warnings"] = [];
 
@@ -749,7 +858,9 @@ export const validateTemplateData = (templateData: TemplateDialogues): Validatio
 
         // nextNodeKey 댕글링 참조 검증
         if (dialogue.type === "text" && dialogue.nextNodeKey) {
-          const targetExists = Object.values(templateData).some((template) => Object.values(template).some((s) => s[dialogue.nextNodeKey!]));
+          const targetExists = Object.values(templateData).some((template) =>
+            Object.values(template).some((s) => s[dialogue.nextNodeKey!])
+          );
           if (!targetExists) {
             errors.push({
               nodeKey,
@@ -768,34 +879,39 @@ export const validateTemplateData = (templateData: TemplateDialogues): Validatio
               message: "선택지가 하나도 정의되지 않았습니다.",
             });
           } else {
-            Object.entries(dialogue.choices || {}).forEach(([choiceKey, choice]) => {
-              // 선택지 텍스트 검증
-              if (!choice.choiceText && !choice.textKeyRef) {
-                errors.push({
-                  nodeKey,
-                  field: `choices.${choiceKey}.choiceText`,
-                  message: "선택지 텍스트 또는 키 참조가 필요합니다.",
-                });
-              }
-
-              // 선택지 nextNodeKey 검증
-              if (!choice.nextNodeKey) {
-                warnings.push({
-                  nodeKey,
-                  field: `choices.${choiceKey}.nextNodeKey`,
-                  message: "선택지의 다음 노드가 설정되지 않았습니다.",
-                });
-              } else {
-                const targetExists = Object.values(templateData).some((template) => Object.values(template).some((s) => s[choice.nextNodeKey]));
-                if (!targetExists) {
+            Object.entries(dialogue.choices || {}).forEach(
+              ([choiceKey, choice]) => {
+                // 선택지 텍스트 검증
+                if (!choice.choiceText && !choice.textKeyRef) {
                   errors.push({
                     nodeKey,
-                    field: `choices.${choiceKey}.nextNodeKey`,
-                    message: `참조하는 노드 '${choice.nextNodeKey}'를 찾을 수 없습니다.`,
+                    field: `choices.${choiceKey}.choiceText`,
+                    message: "선택지 텍스트 또는 키 참조가 필요합니다.",
                   });
                 }
+
+                // 선택지 nextNodeKey 검증
+                if (!choice.nextNodeKey) {
+                  warnings.push({
+                    nodeKey,
+                    field: `choices.${choiceKey}.nextNodeKey`,
+                    message: "선택지의 다음 노드가 설정되지 않았습니다.",
+                  });
+                } else {
+                  const targetExists = Object.values(templateData).some(
+                    (template) =>
+                      Object.values(template).some((s) => s[choice.nextNodeKey])
+                  );
+                  if (!targetExists) {
+                    errors.push({
+                      nodeKey,
+                      field: `choices.${choiceKey}.nextNodeKey`,
+                      message: `참조하는 노드 '${choice.nextNodeKey}'를 찾을 수 없습니다.`,
+                    });
+                  }
+                }
               }
-            });
+            );
           }
         }
       });
@@ -810,7 +926,11 @@ export const validateTemplateData = (templateData: TemplateDialogues): Validatio
 };
 
 // 파일 다운로드 헬퍼
-export const downloadFile = (content: string, filename: string, mimeType: string = "text/plain") => {
+export const downloadFile = (
+  content: string,
+  filename: string,
+  mimeType: string = "text/plain"
+) => {
   const blob = new Blob([content], { type: mimeType });
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");

@@ -1,0 +1,645 @@
+/**
+ * STORY-002: 플로우 시뮬레이터 컨테이너
+ * 
+ * 플레이 모드를 관리하고 dialogue.html iframe을 통합합니다.
+ */
+
+import React, { useState, useCallback, useEffect, useRef } from "react";
+import { useEditorStore } from "../../store/editorStore";
+import { useLocalizationStore } from "../../store/localizationStore";
+import DialogueIframe from "./DialogueIframe";
+import EventSnackbar from "./EventSnackbar";
+import SimulatorToolbar from "./SimulatorToolbar";
+import { calculateOnEnterForUI, calculateOnExitForUI } from "../../utils/eventCalculations";
+import type { EditorNodeWrapper, EventNodeWrapper, NodeWrapper } from "../../types/dialogue";
+
+interface SimulatorContainerProps {
+  startNodeKey: string;
+  onClose: () => void;
+}
+
+interface PendingEvent {
+  type: "onEnter" | "onExit" | "onTrySkip";
+  eventKey: string;
+  onConfirm: () => void;
+}
+
+export default function SimulatorContainer({ startNodeKey, onClose }: SimulatorContainerProps) {
+  const { nodes } = useEditorStore();
+  const localizationStore = useLocalizationStore();
+  
+  const [currentNodeKey, setCurrentNodeKey] = useState<string | null>(startNodeKey);
+  const [pendingEvent, setPendingEvent] = useState<PendingEvent | null>(null);
+  const [showToast, setShowToast] = useState<{ message: string; visible: boolean }>({ message: "", visible: false });
+  const [isHidden, setIsHidden] = useState(true); // 대화창 초기 상태: 숨김 (첫 대화 로드 후 표시)
+  const iframeRef = useRef<HTMLIFrameElement>(null);
+  const isInitializedRef = useRef(false); // 초기 로드 완료 여부
+  const showDialogueRef = useRef<(nodeKey: string, skipOnEnter?: boolean) => void>(() => {}); // showDialogue 참조
+
+  // 콘솔 로그 출력
+  const logHistory = useCallback((message: string) => {
+    console.log(`[시뮬레이션] ${message}`);
+  }, []);
+
+  // 노드에서 대화 데이터 추출 및 변환
+  const getDialogueData = useCallback((nodeKey: string) => {
+    const node = nodes[nodeKey];
+    if (!node || node.nodeType !== "dialogue") {
+      console.warn(`[시뮬레이션] 노드가 없거나 대화 노드가 아닙니다: ${nodeKey}`);
+      return null;
+    }
+
+    const dialogueNode = node as EditorNodeWrapper;
+    const dialogue = dialogueNode.dialogue;
+    const localizationData = localizationStore.localizationData;
+
+    // dialogue.html 형식으로 변환
+    const dialogueData: any = {
+      type: dialogue.type,
+    };
+
+    // speakerKey, textKey 설정 (키가 있으면 설정, 없으면 빈 문자열)
+    if (dialogue.speakerKeyRef) {
+      dialogueData.speakerKey = dialogue.speakerKeyRef;
+      if (!localizationData[dialogue.speakerKeyRef]) {
+        console.warn(`[시뮬레이션] speakerKey에 대한 로컬라이징 데이터가 없습니다: ${dialogue.speakerKeyRef}`);
+      }
+    }
+
+    if (dialogue.textKeyRef) {
+      dialogueData.textKey = dialogue.textKeyRef;
+      if (!localizationData[dialogue.textKeyRef]) {
+        console.warn(`[시뮬레이션] textKey에 대한 로컬라이징 데이터가 없습니다: ${dialogue.textKeyRef}`);
+      }
+    } else {
+      console.warn(`[시뮬레이션] textKeyRef가 없습니다: ${nodeKey}`);
+    }
+
+    // TextDialogue
+    if (dialogue.type === "text") {
+      if (dialogue.nextNodeKey) {
+        dialogueData.nextNodeKey = dialogue.nextNodeKey;
+      }
+      if (dialogue.isSkippable !== undefined) {
+        dialogueData.isSkippable = dialogue.isSkippable;
+      }
+      if ("speed" in dialogue && dialogue.speed) {
+        dialogueData.speed = dialogue.speed;
+      }
+    }
+
+    // ChoiceDialogue
+    if (dialogue.type === "choice" && dialogue.choices) {
+      const choices: Record<string, any> = {};
+      Object.entries(dialogue.choices).forEach(([choiceKey, choice]) => {
+        choices[choiceKey] = {
+          textKey: choice.textKeyRef || "",
+          nextNodeKey: choice.nextNodeKey,
+          onSelectCallbackKey: choice.onSelectedCallbackKey,
+          params: (choice as any).params,
+        };
+      });
+      dialogueData.choices = choices;
+      if ("shuffle" in dialogue && dialogue.shuffle !== undefined) {
+        dialogueData.shuffle = dialogue.shuffle;
+      }
+      if ("speed" in dialogue && dialogue.speed) {
+        dialogueData.speed = dialogue.speed;
+      }
+    }
+
+    // InputDialogue
+    if (dialogue.type === "input") {
+      if ((dialogue as any).onSuccessCallbackKey) {
+        dialogueData.onSubmitCallbackKey = (dialogue as any).onSuccessCallbackKey;
+      }
+      if (dialogue.isSkippable !== undefined) {
+        dialogueData.isSkippable = dialogue.isSkippable;
+      }
+    }
+
+    // characterImages
+    if ("characterImages" in dialogue && dialogue.characterImages) {
+      dialogueData.characterImages = dialogue.characterImages;
+    }
+
+    return dialogueData;
+  }, [nodes, localizationStore.localizationData]);
+
+  // onEnter 이벤트 처리
+  // onEnter는 대화 표시 전에 발생하므로, 대화창은 아직 표시되지 않은 상태에서 스낵바 표시
+  const handleOnEnter = useCallback((dialogueNode: EditorNodeWrapper, onContinue: () => void) => {
+    const onEnterInfo = calculateOnEnterForUI(dialogueNode, nodes);
+    if (onEnterInfo && onEnterInfo.eventKey && onEnterInfo.eventKey !== "(이벤트 키 없음)") {
+      // 대화창은 아직 표시되지 않은 상태이므로 fadeOut 불필요
+      setPendingEvent({
+        type: "onEnter",
+        eventKey: onEnterInfo.eventKey,
+        onConfirm: () => {
+          // 스낵바 확인 → fadeIn → 대화 표시
+          setIsHidden(false);
+          onContinue();
+        },
+      });
+      logHistory(`onEnter 이벤트: ${onEnterInfo.eventKey}`);
+    } else {
+      onContinue();
+    }
+  }, [nodes, logHistory]);
+
+  // onExit 이벤트 처리
+  // onExit는 대화 종료 후 발생하므로, 대화창 fadeOut → 스낵바 → 확인 → 종료
+  const handleOnExit = useCallback((dialogueNode: EditorNodeWrapper, onContinue: () => void) => {
+    const onExitInfo = calculateOnExitForUI(dialogueNode, nodes);
+    if (onExitInfo && onExitInfo.eventKey && onExitInfo.eventKey !== "(이벤트 키 없음)") {
+      // 대화창 fadeOut
+      setIsHidden(true);
+      // fadeOut 후 스낵바 표시
+      setTimeout(() => {
+        setPendingEvent({
+          type: "onExit",
+          eventKey: onExitInfo.eventKey,
+          onConfirm: () => {
+            onClose();
+          },
+        });
+      }, 300); // fadeOut 애니메이션 시간 (0.3초)
+      logHistory(`onExit 이벤트: ${onExitInfo.eventKey}`);
+    } else {
+      onContinue();
+    }
+  }, [nodes, logHistory, onClose]);
+
+  // onShow 이벤트 처리 (토스트)
+  const handleOnShow = useCallback((dialogueNode: EditorNodeWrapper) => {
+    if (dialogueNode.dialogue.onShow?.eventKey) {
+      setShowToast({ message: `onShow 이벤트: ${dialogueNode.dialogue.onShow.eventKey}`, visible: true });
+      setTimeout(() => {
+        setShowToast((prev) => ({ ...prev, visible: false }));
+      }, 3000);
+      logHistory(`onShow 이벤트: ${dialogueNode.dialogue.onShow.eventKey}`);
+    }
+  }, [logHistory]);
+
+  // onTrySkip 케이스 판별 및 처리
+  // onTrySkip는 스킵 시도 시 발생하므로, 대화창 fadeOut → 스낵바 → 확인 → 다음 동작
+  const handleOnTrySkip = useCallback((dialogueNode: EditorNodeWrapper, onContinue: () => void) => {
+    if (!dialogueNode.dialogue.onTrySkipTarget) {
+      // onTrySkip 연결이 없으면 시뮬레이션 종료
+      onClose();
+      return;
+    }
+
+    const { targetType, targetKey } = dialogueNode.dialogue.onTrySkipTarget;
+    const targetNode = nodes[targetKey];
+
+    // 대화창 숨김 (즉시)
+    setIsHidden(true);
+
+    if (targetType === "event") {
+      const eventNode = targetNode as EventNodeWrapper;
+      const eventKey = eventNode.event?.eventKey || "(이벤트 키 없음)";
+
+      if (!eventNode.childNodeKey) {
+        // 케이스 1: 이벤트만 연결
+        setPendingEvent({
+          type: "onTrySkip",
+          eventKey,
+          onConfirm: () => {
+            onClose();
+          },
+        });
+        logHistory(`onTrySkip 이벤트 (이벤트만): ${eventKey}`);
+      } else {
+        // 케이스 2: 이벤트 + 대사 연결
+        const currentKey = currentNodeKey; // 클로저 문제 방지
+        setPendingEvent({
+          type: "onTrySkip",
+          eventKey,
+          onConfirm: () => {
+            setPendingEvent(null); // 스낵바 클리어
+            const nextNodeKey = eventNode.childNodeKey;
+            if (nextNodeKey) {
+              setCurrentNodeKey(nextNodeKey);
+              showDialogueRef.current(nextNodeKey, true); // 새 대화 로드 (내부에서 setIsHidden(false) 호출)
+              logHistory(`노드 이동: ${currentKey} → ${nextNodeKey} (onTrySkip)`);
+            }
+          },
+        });
+        logHistory(`onTrySkip 이벤트 (이벤트+대사): ${eventKey}`);
+      }
+    } else if (targetType === "dialogue") {
+      // 케이스 3: 대사만 연결 (스낵바 없이 바로 다음 대사로)
+      const currentKey = currentNodeKey; // 클로저 문제 방지
+      const nextNodeKey = targetKey;
+      setCurrentNodeKey(nextNodeKey);
+      showDialogueRef.current(nextNodeKey, true); // 새 대화 로드 (내부에서 setIsHidden(false) 호출)
+      logHistory(`노드 이동: ${currentKey} → ${nextNodeKey} (onTrySkip - 대사만)`);
+      onContinue();
+    }
+  }, [nodes, currentNodeKey, logHistory, onClose]);
+
+  // 대화 노드 표시
+  const showDialogue = useCallback((nodeKey: string, skipOnEnter = false) => {
+    const node = nodes[nodeKey];
+    if (!node || node.nodeType !== "dialogue") {
+      console.warn(`[시뮬레이션] 노드가 없거나 대화 노드가 아닙니다: ${nodeKey}`);
+      return;
+    }
+
+    const dialogueNode = node as EditorNodeWrapper;
+    const dialogueData = getDialogueData(nodeKey);
+    if (!dialogueData) {
+      console.warn(`[시뮬레이션] 대화 데이터를 생성할 수 없습니다: ${nodeKey}`);
+      return;
+    }
+
+    console.log(`[시뮬레이션] 대화 표시: ${nodeKey}`, dialogueData);
+    console.log(`[시뮬레이션] 로컬라이징 데이터:`, localizationStore.localizationData);
+
+    // onEnter 처리 (skipOnEnter가 true이면 스킵 - 이미 처리된 경우)
+    const proceedWithDialogue = () => {
+      // iframe이 로드될 때까지 대기
+      const sendMessage = () => {
+        if (iframeRef.current?.contentWindow) {
+          try {
+            const message = {
+              type: "init",
+              localizeContainer: localizationStore.localizationData,
+              playerName: "테스트 플레이어",
+              isMobile: false,
+              isTablet: false,
+              dialogue: dialogueData,
+            };
+            console.log(`[시뮬레이션] postMessage 전송:`, message);
+            iframeRef.current.contentWindow.postMessage(message, "*");
+            // setIsHidden(false)는 WidgetRearrange 메시지를 받으면 호출됨
+          } catch (error) {
+            console.error(`[시뮬레이션] postMessage 전송 실패:`, error);
+            // 재시도
+            setTimeout(sendMessage, 200);
+          }
+        } else {
+          console.warn(`[시뮬레이션] iframe contentWindow가 없습니다. 재시도...`);
+          setTimeout(sendMessage, 200);
+        }
+      };
+
+      // iframe 로드 대기 (최대 5초)
+      let retryCount = 0;
+      const maxRetries = 25; // 5초 (200ms * 25)
+      
+      const checkAndSend = () => {
+        if (iframeRef.current?.contentWindow) {
+          // contentWindow가 있고, document.readyState가 'complete'인지 확인
+          try {
+            const iframeDoc = iframeRef.current.contentWindow.document;
+            if (iframeDoc.readyState === 'complete') {
+              sendMessage();
+            } else {
+              iframeRef.current.contentWindow.addEventListener('load', sendMessage, { once: true });
+            }
+          } catch (e) {
+            // cross-origin 에러 무시하고 그냥 전송 시도
+            sendMessage();
+          }
+        } else {
+          retryCount++;
+          if (retryCount < maxRetries) {
+            setTimeout(checkAndSend, 200);
+          } else {
+            console.error(`[시뮬레이션] iframe 로드 타임아웃`);
+          }
+        }
+      };
+
+      // 바로 체크 시작 (지연 없음)
+      checkAndSend();
+
+      // onShow 처리 (대화 시작 시)
+      handleOnShow(dialogueNode);
+    };
+
+    if (skipOnEnter) {
+      // onEnter가 이미 처리된 경우 바로 대화 표시
+      proceedWithDialogue();
+    } else {
+      // onEnter 처리
+      handleOnEnter(dialogueNode, proceedWithDialogue);
+    }
+  }, [nodes, getDialogueData, handleOnEnter, handleOnShow, localizationStore.localizationData]);
+
+  // showDialogueRef 업데이트 (handleOnTrySkip에서 순환 참조 문제 방지)
+  showDialogueRef.current = showDialogue;
+
+  // 다음 노드로 이동
+  const handleNext = useCallback(() => {
+    if (!currentNodeKey) return;
+
+    const node = nodes[currentNodeKey];
+    if (!node || node.nodeType !== "dialogue") return;
+
+    const dialogueNode = node as EditorNodeWrapper;
+    const dialogue = dialogueNode.dialogue;
+    const currentKey = currentNodeKey; // 클로저 문제 방지를 위해 현재 값 저장
+
+    if (dialogue.type === "text" && dialogue.nextNodeKey) {
+      const nextNodeKey = dialogue.nextNodeKey;
+      const nextNode = nodes[nextNodeKey];
+      
+      // 현재 대화의 onExit 이벤트 확인 (마지막 대화가 아닌 경우에도 onExit가 있을 수 있음)
+      const onExitInfo = calculateOnExitForUI(dialogueNode, nodes);
+      const hasOnExit = onExitInfo && onExitInfo.eventKey && onExitInfo.eventKey !== "(이벤트 키 없음)";
+
+      // 대화창 숨김 (즉시)
+      setIsHidden(true);
+
+      // 다음 노드 처리 함수
+      const processNextNode = (targetNextNodeKey: string, targetNextNode: NodeWrapper | undefined) => {
+        if (targetNextNode?.nodeType === "event") {
+          const eventNode = targetNextNode as EventNodeWrapper;
+          if (eventNode.childNodeKey) {
+            // 이벤트 노드를 거쳐 다음 대사로: 스낵바 표시 → 확인 → 다음 대화
+            const eventKey = eventNode.event?.eventKey || "(이벤트 키 없음)";
+            setPendingEvent({
+              type: "onEnter", // 두 대화 사이 이벤트는 다음 대화의 onEnter로 취급
+              eventKey,
+              onConfirm: () => {
+                setPendingEvent(null); // 스낵바 클리어
+                const targetNodeKey = eventNode.childNodeKey;
+                if (targetNodeKey) {
+                  setCurrentNodeKey(targetNodeKey);
+                  showDialogue(targetNodeKey, true); // 새 대화 로드 (내부에서 setIsHidden(false) 호출)
+                  logHistory(`노드 이동: ${currentKey} → ${targetNodeKey} (이벤트 경유)`);
+                }
+              },
+            });
+            logHistory(`두 대화 사이 이벤트: ${eventKey}`);
+          } else {
+            // 이벤트만 있고 종료
+            onClose();
+          }
+        } else if (targetNextNode?.nodeType === "dialogue") {
+          // 다음 대화 노드로: onEnter 이벤트 확인 → 스낵바 또는 바로 다음 대화
+          const nextDialogueNode = targetNextNode as EditorNodeWrapper;
+          const onEnterInfo = calculateOnEnterForUI(nextDialogueNode, nodes);
+          
+          if (onEnterInfo && onEnterInfo.eventKey && onEnterInfo.eventKey !== "(이벤트 키 없음)") {
+            // 다음 대화에 onEnter 이벤트가 있는 경우: 스낵바 표시 → 확인 → 다음 대화
+            setPendingEvent({
+              type: "onEnter",
+              eventKey: onEnterInfo.eventKey,
+              onConfirm: () => {
+                setPendingEvent(null); // 스낵바 클리어
+                setCurrentNodeKey(targetNextNodeKey);
+                showDialogue(targetNextNodeKey, true); // 새 대화 로드 (내부에서 setIsHidden(false) 호출)
+                logHistory(`노드 이동: ${currentKey} → ${targetNextNodeKey}`);
+              },
+            });
+          } else {
+            // 다음 대화에 onEnter 이벤트가 없는 경우: 바로 다음 대화
+            setPendingEvent(null); // 스낵바 클리어
+            setCurrentNodeKey(targetNextNodeKey);
+            showDialogue(targetNextNodeKey, true); // 새 대화 로드 (내부에서 setIsHidden(false) 호출)
+            logHistory(`노드 이동: ${currentKey} → ${targetNextNodeKey}`);
+          }
+        }
+      };
+
+      // 현재 대화에 onExit 이벤트가 있는 경우: 스낵바 표시 → 확인 → 다음 처리
+      if (hasOnExit) {
+        setPendingEvent({
+          type: "onExit",
+          eventKey: onExitInfo.eventKey,
+          onConfirm: () => {
+            // onExit 확인 후 다음 노드 처리
+            processNextNode(nextNodeKey, nextNode);
+          },
+        });
+        logHistory(`onExit 이벤트: ${onExitInfo.eventKey}`);
+      } else {
+        // onExit 이벤트가 없으면 바로 다음 노드 처리
+        processNextNode(nextNodeKey, nextNode);
+      }
+    } else if (dialogue.type === "text" && !dialogue.nextNodeKey) {
+      // 다음 노드가 없으면 종료: fadeOut → onExit 스낵바 → 확인 → 종료
+      setIsHidden(true);
+      handleOnExit(dialogueNode, () => {
+        onClose();
+      });
+    }
+  }, [currentNodeKey, nodes, handleOnExit, logHistory, onClose, showDialogue]);
+
+  // 선택지 선택
+  const handleSelectOption = useCallback((optionId: string) => {
+    if (!currentNodeKey) return;
+
+    const node = nodes[currentNodeKey];
+    if (!node || node.nodeType !== "dialogue") return;
+
+    const dialogueNode = node as EditorNodeWrapper;
+    const dialogue = dialogueNode.dialogue;
+    const currentKey = currentNodeKey; // 클로저 문제 방지를 위해 현재 값 저장
+
+    if (dialogue.type === "choice" && dialogue.choices) {
+      const choice = dialogue.choices[optionId];
+      if (choice?.nextNodeKey) {
+        // onSelectedCallbackKey 토스트 (선택적)
+        if (choice.onSelectedCallbackKey) {
+          setShowToast({ message: `onSelectedCallbackKey: ${choice.onSelectedCallbackKey}`, visible: true });
+          setTimeout(() => {
+            setShowToast((prev) => ({ ...prev, visible: false }));
+          }, 2000);
+          logHistory(`onSelectedCallbackKey: ${choice.onSelectedCallbackKey}`);
+        }
+
+        // 현재 대화의 onExit 이벤트 확인
+        const onExitInfo = calculateOnExitForUI(dialogueNode, nodes);
+        const hasOnExit = onExitInfo && onExitInfo.eventKey && onExitInfo.eventKey !== "(이벤트 키 없음)";
+
+        // 대화창 숨김 (즉시)
+        setIsHidden(true);
+
+        const nextNodeKey = choice.nextNodeKey;
+        const nextNode = nodes[nextNodeKey];
+        
+        // 다음 노드 처리 함수
+        const processNextNodeAfterChoice = (targetNextNodeKey: string, targetNextNode: NodeWrapper | undefined) => {
+          if (targetNextNode?.nodeType === "event") {
+            const eventNode = targetNextNode as EventNodeWrapper;
+            if (eventNode.childNodeKey) {
+              // 이벤트 노드를 거쳐 다음 대사로: 스낵바 표시 → 확인 → 다음 대화
+              const eventKey = eventNode.event?.eventKey || "(이벤트 키 없음)";
+              setPendingEvent({
+                type: "onEnter",
+                eventKey,
+                onConfirm: () => {
+                  setPendingEvent(null); // 스낵바 클리어
+                  const targetNodeKey = eventNode.childNodeKey;
+                  if (targetNodeKey) {
+                    setCurrentNodeKey(targetNodeKey);
+                    showDialogue(targetNodeKey, true); // 새 대화 로드 (내부에서 setIsHidden(false) 호출)
+                    logHistory(`노드 이동: ${currentKey} → ${targetNodeKey} (선택지 → 이벤트 → 대사)`);
+                  }
+                },
+              });
+              logHistory(`두 대화 사이 이벤트: ${eventKey}`);
+            } else {
+              onClose();
+            }
+          } else if (targetNextNode?.nodeType === "dialogue") {
+            // 다음 대화 노드로: onEnter 이벤트 확인 → 스낵바 또는 바로 다음 대화
+            const nextDialogueNode = targetNextNode as EditorNodeWrapper;
+            const onEnterInfo = calculateOnEnterForUI(nextDialogueNode, nodes);
+            
+            if (onEnterInfo && onEnterInfo.eventKey && onEnterInfo.eventKey !== "(이벤트 키 없음)") {
+              setPendingEvent({
+                type: "onEnter",
+                eventKey: onEnterInfo.eventKey,
+                onConfirm: () => {
+                  setPendingEvent(null); // 스낵바 클리어
+                  setCurrentNodeKey(targetNextNodeKey);
+                  showDialogue(targetNextNodeKey, true); // 새 대화 로드 (내부에서 setIsHidden(false) 호출)
+                  logHistory(`노드 이동: ${currentKey} → ${targetNextNodeKey} (선택지)`);
+                },
+              });
+            } else {
+              setPendingEvent(null); // 스낵바 클리어
+              setCurrentNodeKey(targetNextNodeKey);
+              showDialogue(targetNextNodeKey, true); // 새 대화 로드 (내부에서 setIsHidden(false) 호출)
+              logHistory(`노드 이동: ${currentKey} → ${targetNextNodeKey} (선택지)`);
+            }
+          }
+        };
+
+        // onExit 이벤트가 있는 경우: 스낵바 표시 → 확인 → 다음 처리
+        if (hasOnExit) {
+          setPendingEvent({
+            type: "onExit",
+            eventKey: onExitInfo.eventKey,
+            onConfirm: () => {
+              processNextNodeAfterChoice(nextNodeKey, nextNode);
+            },
+          });
+          logHistory(`onExit 이벤트: ${onExitInfo.eventKey}`);
+        } else {
+          // onExit 이벤트가 없으면 바로 다음 노드 처리
+          processNextNodeAfterChoice(nextNodeKey, nextNode);
+        }
+      }
+    }
+  }, [currentNodeKey, nodes, logHistory, onClose, showDialogue]);
+
+  // 스킵 요청 처리
+  const handleRequestSkip = useCallback(() => {
+    if (!currentNodeKey) return;
+
+    const node = nodes[currentNodeKey];
+    if (!node || node.nodeType !== "dialogue") return;
+
+    const dialogueNode = node as EditorNodeWrapper;
+    const dialogue = dialogueNode.dialogue;
+
+    // isSkippable 체크
+    if (dialogue.isSkippable === false) {
+      // 스킵 불가
+      return;
+    }
+
+    // onTrySkip 처리
+    handleOnTrySkip(dialogueNode, () => {
+      // 케이스 3 (대사만)의 경우 이미 handleOnTrySkip에서 처리됨
+    });
+  }, [currentNodeKey, nodes, handleOnTrySkip]);
+
+  // iframe 메시지 핸들러
+  useEffect(() => {
+    const handleMessage = (event: MessageEvent) => {
+      // 보안: 같은 origin에서만 메시지 수신 (개발 환경에서는 "*" 허용)
+      // dialogue.html에서 오는 메시지만 처리 (origin 체크는 개발 환경에서는 생략)
+      if (event.data?.type) {
+        console.log(`[시뮬레이션] 메시지 수신:`, event.data.type, event.data);
+        switch (event.data.type) {
+          case "next":
+            handleNext();
+            break;
+          case "selectOption":
+            if (event.data.optionId) {
+              handleSelectOption(event.data.optionId);
+            }
+            break;
+          case "submit":
+            // InputDialogue 처리 (현재는 미구현)
+            logHistory(`InputDialogue 제출: ${event.data.content}`);
+            break;
+          case "requestSkip":
+            handleRequestSkip();
+            break;
+          case "requestInit":
+            // dialogue.html이 초기화를 요청하는 경우 (로컬 테스트 모드)
+            console.log(`[시뮬레이션] dialogue.html이 초기화를 요청했습니다.`);
+            if (currentNodeKey) {
+              showDialogue(currentNodeKey);
+            }
+            break;
+          case "WidgetRearrange":
+            // dialogue.html이 UI를 표시할 준비가 됨
+            console.log(`[시뮬레이션] WidgetRearrange 수신 - 대화창 표시`);
+            setIsHidden(false);
+            break;
+        }
+      }
+    };
+
+    window.addEventListener("message", handleMessage);
+    return () => {
+      window.removeEventListener("message", handleMessage);
+    };
+  }, [handleNext, handleSelectOption, handleRequestSkip, logHistory, currentNodeKey, showDialogue]);
+
+  // 시작 노드 표시 (초기 로드 시에만 실행)
+  useEffect(() => {
+    if (!isInitializedRef.current && currentNodeKey) {
+      isInitializedRef.current = true;
+      showDialogue(currentNodeKey, false); // 초기 로드 시 onEnter 처리
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []); // 빈 의존성 배열로 초기 로드 시에만 실행
+
+  // 스낵바 확인 핸들러
+  const handleSnackbarConfirm = useCallback(() => {
+    if (pendingEvent) {
+      pendingEvent.onConfirm();
+      // setPendingEvent(null)은 onConfirm 내부에서 처리됨
+    }
+  }, [pendingEvent]);
+
+  return (
+    <div className="fixed inset-0 z-50 bg-black bg-opacity-50 flex flex-col">
+      {/* 툴바 */}
+      <SimulatorToolbar currentNodeKey={currentNodeKey} onClose={onClose} />
+
+      {/* iframe 컨테이너 */}
+      <div className={`flex-1 relative ${isHidden ? "hidden" : ""}`}>
+        <DialogueIframe ref={iframeRef} />
+      </div>
+
+      {/* 스낵바 */}
+      {pendingEvent && (
+        <EventSnackbar
+          eventType={pendingEvent.type}
+          eventKey={pendingEvent.eventKey}
+          onConfirm={handleSnackbarConfirm}
+        />
+      )}
+
+      {/* 토스트 메시지 */}
+      {showToast.visible && (
+        <div className="fixed top-20 right-4 bg-blue-500 text-white px-4 py-2 rounded-md shadow-lg z-50">
+          {showToast.message}
+        </div>
+      )}
+    </div>
+  );
+}
+
