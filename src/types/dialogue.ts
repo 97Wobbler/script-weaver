@@ -7,6 +7,13 @@ export const DialogueSpeed = {
 
 export type DialogueSpeed = (typeof DialogueSpeed)[keyof typeof DialogueSpeed];
 
+// v3.0: 통합 타겟 타입 (모든 노드의 "다음으로 가는 곳"을 통일)
+export interface DialogueTarget {
+  targetType: "event" | "dialogue" | "condition-router";
+  targetKey: string;
+  description?: string; // 기획자용 메모
+}
+
 // 액션 타입 (분기 후 동작 정의)
 export interface DialogueAction {
   nextNodeKey?: string;
@@ -29,18 +36,19 @@ export interface BaseDialogue {
   onEnterCallbackKey?: string;
   onExitCallbackKey?: string;
   isSkippable?: boolean;
-  // onTrySkip 연결 대상 (이벤트 노드 또는 대화 노드)
-  // onTrySkip 연결 대상 (이벤트 노드 또는 대화 노드). 렌더/Export 시 활용
-  onTrySkipTarget?: { targetType: "event" | "dialogue"; targetKey: string };
+  // v3.0: onTrySkip 연결 대상 (DialogueTarget 타입 사용)
+  onTrySkipTarget?: DialogueTarget;
   // onShow 이벤트 칩 (텍스트/선택지 공통)
   onShow?: { chipId: string; eventKey: string };
+  // v3.0: 글자 출력 속도 (모든 노드에서 사용 가능)
+  speed?: DialogueSpeed;
 }
 
 // 텍스트 노드 (단순 텍스트 표시 후 자동 진행)
 export interface TextDialogue extends BaseDialogue {
   type: "text";
   nextNodeKey?: string;
-  speed?: DialogueSpeed;
+  // speed는 BaseDialogue로 이동 (v3.0)
 }
 
 // 선택지 노드 (여러 선택지 제시 및 분기) - 선택지에도 실제 텍스트 추가
@@ -56,19 +64,19 @@ export interface ChoiceDialogue extends BaseDialogue {
       onSelectedCallbackKey?: string;
     };
   };
-  speed?: DialogueSpeed;
+  // speed는 BaseDialogue로 이동 (v3.0)
   shuffle?: boolean;
 }
 
-// 입력 노드 (사용자 입력 처리)
+// 입력 노드 (사용자 입력 처리) - v3.0 재설계
 export interface InputDialogue extends BaseDialogue {
   type: "input";
-  onSuccessCallbackKey?: string;
-  onFailedCallbackKey?: string;
-  inputResultActions?: {
-    onSuccess: DialogueAction;
-    onFailed: DialogueAction;
-  };
+  // 입력 필드 속성
+  placeholder?: string;        // 입력 필드 placeholder
+  maxLength?: number;          // 최대 입력 길이
+  pattern?: string;            // 정규식 패턴
+  // v3.0: 통합 타겟 패턴 (조건 판별 노드로 연결)
+  nextTarget?: DialogueTarget;
 }
 
 // 합집합 타입 (Discriminated Union)

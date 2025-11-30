@@ -7,7 +7,7 @@
 import React from "react";
 
 interface EventSnackbarProps {
-  eventType: "onEnter" | "onExit" | "onTrySkip";
+  eventType: "onEnter" | "onExit" | "onTrySkip" | "onSubmit";
   eventKey: string;
   onConfirm: () => void;
 }
@@ -21,6 +21,8 @@ export default function EventSnackbar({ eventType, eventKey, onConfirm }: EventS
         return "onExit 이벤트";
       case "onTrySkip":
         return "onTrySkip 이벤트";
+      case "onSubmit":
+        return "onSubmit 이벤트";
     }
   };
 
@@ -31,6 +33,8 @@ export default function EventSnackbar({ eventType, eventKey, onConfirm }: EventS
       case "onExit":
         return "종료";
       case "onTrySkip":
+        return "확인";
+      case "onSubmit":
         return "확인";
     }
   };

@@ -383,12 +383,40 @@ function buildExportNodes(
       nodeData.choices = choices;
     }
 
-    // InputDialogue 처리
+    // InputDialogue 처리 (v3.0)
     if (dialogue.type === "input") {
-      if (dialogue.onSuccessCallbackKey) {
-        // InputDialogue는 onSubmitCallbackKey를 사용하지만, 현재 타입에는 onSuccessCallbackKey가 있음
-        // 실제 게임 엔진 예시를 보면 onSubmitCallbackKey를 사용하므로 확인 필요
-        (nodeData as any).onSubmitCallbackKey = dialogue.onSuccessCallbackKey;
+      // 입력 필드 속성
+      if (dialogue.placeholder) {
+        (nodeData as any).placeholder = dialogue.placeholder;
+      }
+      if (dialogue.maxLength) {
+        (nodeData as any).maxLength = dialogue.maxLength;
+      }
+      if (dialogue.pattern) {
+        (nodeData as any).pattern = dialogue.pattern;
+      }
+
+      // v3.0: nextTarget → Export JSON 변환
+      if (dialogue.nextTarget) {
+        const target = dialogue.nextTarget;
+        if (target.targetType === "dialogue") {
+          // 대화 노드로 연결 → nextNodeKey로 변환
+          nodeData.nextNodeKey = nodeIdMapping[target.targetKey] || target.targetKey;
+        } else if (target.targetType === "event") {
+          // 이벤트 노드로 연결 → 이벤트의 childNodeKey 확인
+          const eventNode = eventNodeMap.get(target.targetKey);
+          if (eventNode?.childNodeKey) {
+            // 이벤트 뒤에 대화가 있으면 → 그 대화의 onEnterCallbackKey로 설정
+            // (이미 onEnterKey 계산에서 처리됨)
+          } else {
+            // 이벤트만 있으면 → onSubmitCallbackKey로 설정 (게임 엔진에서 처리)
+            (nodeData as any).onSubmitCallbackKey = target.targetKey;
+          }
+        } else if (target.targetType === "condition-router") {
+          // 조건 라우터 → 게임 엔진에서 처리하므로 nextNodeKey로 설정 (임시)
+          // TODO: ConditionRouterNode가 구현되면 별도 처리 필요
+          nodeData.nextNodeKey = nodeIdMapping[target.targetKey] || target.targetKey;
+        }
       }
     }
 
@@ -421,12 +449,8 @@ function buildExportNodes(
       nodeData.onExitCallbackKey = onExitKey;
     }
 
-    // speed는 TextDialogue와 ChoiceDialogue에만 있음
-    if (
-      (dialogue.type === "text" || dialogue.type === "choice") &&
-      "speed" in dialogue &&
-      dialogue.speed
-    ) {
+    // speed는 모든 노드에서 사용 가능 (v3.0: BaseDialogue로 이동)
+    if ("speed" in dialogue && dialogue.speed) {
       // DialogueSpeed enum을 문자열로 변환
       const speedValue = dialogue.speed as string;
       if (

@@ -3,6 +3,7 @@ import { ReactFlow, Background, Controls, MiniMap, useNodesState, useEdgesState,
 import "reactflow/dist/style.css";
 import TextNode from "./nodes/TextNode";
 import ChoiceNode from "./nodes/ChoiceNode";
+import InputNode from "./nodes/InputNode";
 import SceneNode from "./nodes/SceneNode";
 import EventNode from "./nodes/EventNode";
 import { useEditorStore } from "../store/editorStore";
@@ -14,13 +15,23 @@ import { convertEventChipToNode } from "../utils/dragDrop";
 const nodeTypes = {
   textNode: TextNode,
   choiceNode: ChoiceNode,
+  inputNode: InputNode,
   sceneNode: SceneNode,
   eventNode: EventNode,
 };
 
 // EditorNodeWrapper를 React Flow Node로 변환
 const convertToReactFlowNode = (wrapper: EditorNodeWrapper, selectedKey?: string): Node => {
-  const nodeType = wrapper.dialogue.type === "text" ? "textNode" : "choiceNode";
+  let nodeType: string;
+  if (wrapper.dialogue.type === "text") {
+    nodeType = "textNode";
+  } else if (wrapper.dialogue.type === "choice") {
+    nodeType = "choiceNode";
+  } else if (wrapper.dialogue.type === "input") {
+    nodeType = "inputNode";
+  } else {
+    nodeType = "textNode"; // fallback
+  }
 
   return {
     id: wrapper.nodeKey,
@@ -107,6 +118,17 @@ const generateEdges = (nodeWrappers: EditorNodeWrapper[]): Edge[] => {
             style: { stroke: "#22c55e", strokeWidth: 2 },
           });
         }
+      });
+    }
+
+    // v3.0: InputDialogue의 nextTarget 연결
+    if (dialogue.type === "input" && dialogue.nextTarget) {
+      edges.push({
+        id: `${nodeKey}-to-${dialogue.nextTarget.targetKey}`,
+        source: nodeKey,
+        target: dialogue.nextTarget.targetKey,
+        sourceHandle: "input-output",
+        style: { stroke: "#a855f7", strokeWidth: 2 }, // purple color for input nodes
       });
     }
   });
@@ -373,7 +395,6 @@ export default function Canvas() {
         if (!targetNode) return;
 
         const isTargetEvent = targetNode.nodeType === "event";
-        const isTargetDialogue = targetNode.nodeType === "dialogue";
 
         // 단일 연결만 허용하므로 기존 연결은 덮어쓴다
         const updated = {

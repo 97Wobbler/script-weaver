@@ -3,6 +3,13 @@ import { z } from "zod";
 // 열거형 스키마
 export const DialogueSpeedSchema = z.enum(["SLOW", "NORMAL", "FAST"]);
 
+// v3.0: 통합 타겟 타입 스키마
+export const DialogueTargetSchema = z.object({
+  targetType: z.enum(["event", "dialogue", "condition-router"]),
+  targetKey: z.string(),
+  description: z.string().optional(),
+});
+
 // 액션 스키마
 export const DialogueActionSchema = z.object({
   nextNodeKey: z.string().optional(),
@@ -21,14 +28,9 @@ export const BaseDialogueSchema = z.object({
   // 콜백 키
   onEnterCallbackKey: z.string().optional(),
   onExitCallbackKey: z.string().optional(),
-  // 스킵 가능 여부 및 onTrySkip 연결 정보
+  // 스킵 가능 여부 및 onTrySkip 연결 정보 (v3.0: DialogueTarget 타입 사용)
   isSkippable: z.boolean().optional(),
-  onTrySkipTarget: z
-    .object({
-      targetType: z.enum(["event", "dialogue"]),
-      targetKey: z.string(),
-    })
-    .optional(),
+  onTrySkipTarget: DialogueTargetSchema.optional(),
   // onShow 이벤트 칩 (텍스트/선택지 공통)
   onShow: z
     .object({
@@ -36,13 +38,15 @@ export const BaseDialogueSchema = z.object({
       eventKey: z.string(),
     })
     .optional(),
+  // v3.0: 글자 출력 속도 (모든 노드에서 사용 가능)
+  speed: DialogueSpeedSchema.optional(),
 });
 
 // 텍스트 노드 스키마
 export const TextDialogueSchema = BaseDialogueSchema.extend({
   type: z.literal("text"),
   nextNodeKey: z.string().optional(),
-  speed: DialogueSpeedSchema.optional(),
+  // speed는 BaseDialogueSchema로 이동 (v3.0)
 });
 
 // 선택지 노드 스키마
@@ -60,21 +64,19 @@ export const ChoiceDialogueSchema = BaseDialogueSchema.extend({
     )
     .optional()
     .default({}),
-  speed: DialogueSpeedSchema.optional(),
+  // speed는 BaseDialogueSchema로 이동 (v3.0)
   shuffle: z.boolean().optional(),
 });
 
-// 입력 노드 스키마
+// 입력 노드 스키마 (v3.0 재설계)
 export const InputDialogueSchema = BaseDialogueSchema.extend({
   type: z.literal("input"),
-  onSuccessCallbackKey: z.string().optional(),
-  onFailedCallbackKey: z.string().optional(),
-  inputResultActions: z
-    .object({
-      onSuccess: DialogueActionSchema,
-      onFailed: DialogueActionSchema,
-    })
-    .optional(),
+  // 입력 필드 속성
+  placeholder: z.string().optional(),
+  maxLength: z.number().optional(),
+  pattern: z.string().optional(),
+  // v3.0: 통합 타겟 패턴
+  nextTarget: DialogueTargetSchema.optional(),
 });
 
 // 합집합 스키마 (Discriminated Union)

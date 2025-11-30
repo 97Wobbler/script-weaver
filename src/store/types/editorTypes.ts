@@ -706,6 +706,17 @@ export interface INodeOperationsDomain {
    */
   createChoiceNode(contentText?: string, speakerText?: string): string;
 
+  /**
+   * 새 입력 노드를 생성합니다 (v3.0).
+   *
+   * @param contentText - 내용 텍스트 (선택적)
+   * @param speakerText - 화자 텍스트 (선택적)
+   * @returns 생성된 노드 키
+   *
+   * **의존성**: CORE SERVICES (validateNodeCountLimit, generateNodeKey), NODE CORE (getNextNodePosition, addNode)
+   */
+  createInputNode(contentText?: string, speakerText?: string): string;
+
   // ===== 자동 생성/연결 =====
 
   /**

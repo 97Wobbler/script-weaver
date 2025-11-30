@@ -369,7 +369,7 @@ export default function PropertyPanel() {
 
   // TypeScript 타입 좁히기: 이 시점부터 selectedNode는 EditorNodeWrapper
   const dialogueNode = selectedNode as import('../types/dialogue').EditorNodeWrapper;
-  const currentSpeed = dialogueNode.dialogue.type === "text" || dialogueNode.dialogue.type === "choice" ? dialogueNode.dialogue.speed || "NORMAL" : "NORMAL";
+  const currentSpeed = dialogueNode.dialogue.speed || "NORMAL";
 
   // STORY-001: onEnter/onExit 계산 (공통 유틸리티 사용)
   const onEnterInfo = calculateOnEnterForUI(dialogueNode, nodes);
@@ -400,9 +400,10 @@ export default function PropertyPanel() {
           </div>
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">노드 타입</label>
-            <select value={dialogueNode.dialogue.type} onChange={(e) => convertNodeType(selectedNode.nodeKey, e.target.value as "text" | "choice")} className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+            <select value={dialogueNode.dialogue.type} onChange={(e) => convertNodeType(selectedNode.nodeKey, e.target.value as "text" | "choice" | "input")} className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent">
               <option value="text">텍스트 노드</option>
               <option value="choice">선택지 노드</option>
+              <option value="input">입력 노드</option>
             </select>
             <p className="mt-1 text-xs text-gray-500">노드 타입을 변경하면 일부 정보가 손실될 수 있습니다</p>
           </div>
@@ -412,8 +413,8 @@ export default function PropertyPanel() {
               <input type="text" value={localTextState.speakerText} onChange={(e) => handleLocalSpeakerChange(e.target.value)} onBlur={commitSpeakerText} onKeyDown={handleSpeakerKeyDown} onCompositionStart={handleSpeakerCompositionStart} onCompositionEnd={handleSpeakerCompositionEnd} placeholder="화자명을 입력하세요" className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent" />
             </div>
             <div>
-              <label className="block text sm font-medium text-gray-700 mb-1">{dialogueNode.dialogue.type === "choice" ? "선택지 질문" : "대화 내용"}</label>
-              <textarea value={localTextState.contentText} onChange={(e) => handleLocalContentTextChange(e.target.value)} onBlur={commitContentText} onKeyDown={handleContentKeyDown} onCompositionStart={handleContentCompositionStart} onCompositionEnd={handleContentCompositionEnd} placeholder={dialogueNode.dialogue.type === "choice" ? "선택지 질문을 입력하세요" : "대화 내용을 입력하세요"} rows={3} className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none" />
+              <label className="block text sm font-medium text-gray-700 mb-1">{dialogueNode.dialogue.type === "choice" ? "선택지 질문" : dialogueNode.dialogue.type === "input" ? "입력 안내 문구" : "대화 내용"}</label>
+              <textarea value={localTextState.contentText} onChange={(e) => handleLocalContentTextChange(e.target.value)} onBlur={commitContentText} onKeyDown={handleContentKeyDown} onCompositionStart={handleContentCompositionStart} onCompositionEnd={handleContentCompositionEnd} placeholder={dialogueNode.dialogue.type === "choice" ? "선택지 질문을 입력하세요" : dialogueNode.dialogue.type === "input" ? "입력 안내 문구를 입력하세요" : "대화 내용을 입력하세요"} rows={3} className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none" />
             </div>
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">출력 속도</label>
@@ -531,6 +532,175 @@ export default function PropertyPanel() {
                     <div className="mt-2 text-xs text-gray-500">다음 노드: {(choice as any).nextNodeKey || "미연결"}</div>
                   </div>
                 ))}
+              </div>
+            </div>
+          )}
+          {dialogueNode.dialogue.type === "input" && (
+            <div className="space-y-4 pt-4 border-t border-gray-200">
+              <h4 className="text-md font-medium text-gray-900">입력 필드 속성</h4>
+              
+              {/* Placeholder */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Placeholder</label>
+                <input
+                  type="text"
+                  value={dialogueNode.dialogue.placeholder || ""}
+                  onChange={(e) => {
+                    updateDialogue(selectedNode.nodeKey, {
+                      placeholder: e.target.value || undefined,
+                    } as any);
+                  }}
+                  placeholder="입력 필드 placeholder 텍스트"
+                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                />
+              </div>
+
+              {/* MaxLength */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">최대 입력 길이 (MaxLength)</label>
+                <input
+                  type="number"
+                  min="1"
+                  value={dialogueNode.dialogue.maxLength || ""}
+                  onChange={(e) => {
+                    const value = e.target.value ? parseInt(e.target.value, 10) : undefined;
+                    updateDialogue(selectedNode.nodeKey, {
+                      maxLength: value && value > 0 ? value : undefined,
+                    } as any);
+                  }}
+                  placeholder="최대 입력 길이"
+                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                />
+              </div>
+
+              {/* Pattern (정규식) */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">정규식 패턴 (Pattern)</label>
+                <input
+                  type="text"
+                  value={dialogueNode.dialogue.pattern || ""}
+                  onChange={(e) => {
+                    const pattern = e.target.value || undefined;
+                    // 정규식 패턴 실시간 검증
+                    if (pattern) {
+                      try {
+                        new RegExp(pattern);
+                      } catch {
+                        // 유효하지 않은 정규식이지만 사용자가 입력 중일 수 있으므로 경고만 표시
+                        console.warn("유효하지 않은 정규식 패턴:", pattern);
+                      }
+                    }
+                    updateDialogue(selectedNode.nodeKey, {
+                      pattern,
+                    } as any);
+                  }}
+                  placeholder="예: ^[A-Za-z]+$"
+                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent font-mono text-sm"
+                />
+                {dialogueNode.dialogue.pattern && (() => {
+                  try {
+                    new RegExp(dialogueNode.dialogue.pattern!);
+                    return <p className="mt-1 text-xs text-green-600">✓ 유효한 정규식 패턴입니다</p>;
+                  } catch {
+                    return <p className="mt-1 text-xs text-red-600">✗ 유효하지 않은 정규식 패턴입니다</p>;
+                  }
+                })()}
+                <p className="mt-1 text-xs text-gray-500">정규식 패턴을 입력하세요. 예: ^[0-9]+$ (숫자만 허용)</p>
+              </div>
+
+              {/* nextTarget 연결 UI */}
+              <div className="pt-4 border-t border-gray-200">
+                <h4 className="text-md font-medium text-gray-900 mb-2">연결 대상 (nextTarget)</h4>
+                {dialogueNode.dialogue.nextTarget ? (
+                  <div className="p-3 border border-gray-200 rounded-md bg-gray-50">
+                    <div className="space-y-2">
+                      <div>
+                        <label className="block text-xs text-gray-600 mb-1">타입</label>
+                        <select
+                          value={dialogueNode.dialogue.nextTarget.targetType}
+                          onChange={(e) => {
+                            updateDialogue(selectedNode.nodeKey, {
+                              nextTarget: {
+                                ...dialogueNode.dialogue.nextTarget!,
+                                targetType: e.target.value as "event" | "dialogue" | "condition-router",
+                              },
+                            } as any);
+                          }}
+                          className="w-full px-2 py-1 text-sm border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-purple-500"
+                        >
+                          <option value="event">이벤트</option>
+                          <option value="dialogue">대화</option>
+                          <option value="condition-router">조건 라우터</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block text-xs text-gray-600 mb-1">대상 키</label>
+                        <input
+                          type="text"
+                          value={dialogueNode.dialogue.nextTarget.targetKey}
+                          onChange={(e) => {
+                            updateDialogue(selectedNode.nodeKey, {
+                              nextTarget: {
+                                ...dialogueNode.dialogue.nextTarget!,
+                                targetKey: e.target.value,
+                              },
+                            } as any);
+                          }}
+                          placeholder="대상 노드 키"
+                          className="w-full px-2 py-1 text-sm border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-purple-500"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs text-gray-600 mb-1">설명 (선택적)</label>
+                        <input
+                          type="text"
+                          value={dialogueNode.dialogue.nextTarget.description || ""}
+                          onChange={(e) => {
+                            updateDialogue(selectedNode.nodeKey, {
+                              nextTarget: {
+                                ...dialogueNode.dialogue.nextTarget!,
+                                description: e.target.value || undefined,
+                              },
+                            } as any);
+                          }}
+                          placeholder="기획자용 메모"
+                          className="w-full px-2 py-1 text-sm border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-purple-500"
+                        />
+                      </div>
+                      <button
+                        onClick={() => {
+                          updateDialogue(selectedNode.nodeKey, {
+                            nextTarget: undefined,
+                          } as any);
+                        }}
+                        className="w-full px-2 py-1 text-xs bg-red-50 text-red-600 border border-red-200 rounded hover:bg-red-100"
+                      >
+                        연결 제거
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="p-3 border border-gray-200 rounded-md bg-gray-50">
+                    <p className="text-sm text-gray-600 mb-2">연결 대상이 설정되지 않았습니다.</p>
+                    <button
+                      onClick={() => {
+                        updateDialogue(selectedNode.nodeKey, {
+                          nextTarget: {
+                            targetType: "condition-router",
+                            targetKey: "",
+                            description: "",
+                          },
+                        } as any);
+                      }}
+                      className="w-full px-3 py-2 text-sm bg-purple-50 text-purple-700 border border-purple-200 rounded-md hover:bg-purple-100 transition-colors"
+                    >
+                      + nextTarget 연결 추가
+                    </button>
+                    <p className="mt-2 text-xs text-gray-500">
+                      일반적으로 ConditionRouterNode로 연결됩니다. 캔버스에서 핸들을 드래그하여 연결할 수도 있습니다.
+                    </p>
+                  </div>
+                )}
               </div>
             </div>
           )}

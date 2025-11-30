@@ -1,4 +1,4 @@
-import type { EditorNodeWrapper, Dialogue, Scene, TemplateDialogues, TextDialogue, ChoiceDialogue } from "../../types/dialogue";
+import type { EditorNodeWrapper, Dialogue, Scene, TemplateDialogues, TextDialogue, ChoiceDialogue, InputDialogue } from "../../types/dialogue";
 import type { ICoreServices, ExtendedClipboardData, ConnectionInfo, DomainGetState, DomainSetState, INodeDomain, ILayoutDomain, IHistoryDomain } from "../types/editorTypes";
 import { useLocalizationStore } from "../localizationStore";
 import { cleanupUnusedKeysAfterDeletion } from "../../utils/keyCleanup";
@@ -134,6 +134,55 @@ export class NodeOperationsDomain {
       speakerKeyRef,
       textKeyRef,
       choices: defaultChoices,
+    };
+
+    const node: EditorNodeWrapper = {
+      nodeKey,
+      nodeType: "dialogue",
+      dialogue,
+      position,
+      hidden: false,
+    };
+
+    this.nodeDomain.addNode(node);
+    return nodeKey;
+  }
+
+  /**
+   * 입력 노드 생성 (v3.0)
+   */
+  createInputNode(contentText: string = "", speakerText: string = ""): string {
+    const validationResult = this.coreServices.validateNodeCountLimit();
+    if (!validationResult.isValid) {
+      return "";
+    }
+
+    const nodeKey = this.coreServices.generateNodeKey();
+    const position = this.layoutDomain.getNextNodePosition();
+
+    // 로컬라이제이션 키 생성
+    const localizationStore = useLocalizationStore.getState();
+    let textKeyRef: string | undefined;
+    let speakerKeyRef: string | undefined;
+
+    if (contentText) {
+      const result = localizationStore.generateTextKey(contentText);
+      localizationStore.setText(result.key, contentText);
+      textKeyRef = result.key;
+    }
+
+    if (speakerText) {
+      const result = localizationStore.generateSpeakerKey(speakerText);
+      localizationStore.setText(result.key, speakerText);
+      speakerKeyRef = result.key;
+    }
+
+    const dialogue: InputDialogue = {
+      type: "input",
+      speakerText,
+      contentText,
+      speakerKeyRef,
+      textKeyRef,
     };
 
     const node: EditorNodeWrapper = {

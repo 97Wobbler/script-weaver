@@ -42,6 +42,7 @@ function App() {
   const {
     createTextNode,
     createChoiceNode,
+    createInputNode,
     createSceneNode,
     createEventNode,
     nodes,
@@ -146,6 +147,15 @@ function App() {
   const handleCreateChoiceNode = () => {
     try {
       const nodeKey = createChoiceNode("", "");
+      setSelectedNode(nodeKey);
+    } catch (error) {
+      alert(error instanceof Error ? error.message : "노드 생성에 실패했습니다.");
+    }
+  };
+
+  const handleCreateInputNode = () => {
+    try {
+      const nodeKey = createInputNode("", "");
       setSelectedNode(nodeKey);
     } catch (error) {
       alert(error instanceof Error ? error.message : "노드 생성에 실패했습니다.");
@@ -418,6 +428,15 @@ function App() {
                     }`}
                     title={!canCreateNode ? `노드 개수 제한 (${nodeCount}/${maxNodes})` : "새 선택지 노드 추가"}>
                     + 선택지 노드
+                  </button>
+                  <button
+                    onClick={handleCreateInputNode}
+                    disabled={!canCreateNode}
+                    className={`w-full px-3 py-2 text-sm border rounded-md transition-colors ${
+                      canCreateNode ? "bg-purple-50 text-purple-700 border-purple-200 hover:bg-purple-100" : "bg-gray-100 text-gray-400 border-gray-200 cursor-not-allowed"
+                    }`}
+                    title={!canCreateNode ? `노드 개수 제한 (${nodeCount}/${maxNodes})` : "새 입력 노드 추가"}>
+                    + 입력 노드
                   </button>
                   <button
                     onClick={handleCreateEventNode}

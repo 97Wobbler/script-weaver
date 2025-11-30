@@ -19,7 +19,7 @@ interface SimulatorContainerProps {
 }
 
 interface PendingEvent {
-  type: "onEnter" | "onExit" | "onTrySkip";
+  type: "onEnter" | "onExit" | "onTrySkip" | "onSubmit";
   eventKey: string;
   onConfirm: () => void;
 }
@@ -108,13 +108,24 @@ export default function SimulatorContainer({ startNodeKey, onClose }: SimulatorC
       }
     }
 
-    // InputDialogue
+    // InputDialogue (v3.0)
     if (dialogue.type === "input") {
-      if ((dialogue as any).onSuccessCallbackKey) {
-        dialogueData.onSubmitCallbackKey = (dialogue as any).onSuccessCallbackKey;
+      // 입력 필드 속성
+      if (dialogue.placeholder) {
+        dialogueData.placeholder = dialogue.placeholder;
       }
+      if (dialogue.maxLength) {
+        dialogueData.maxLength = dialogue.maxLength;
+      }
+      if (dialogue.pattern) {
+        dialogueData.pattern = dialogue.pattern;
+      }
+      // nextTarget은 시뮬레이터에서 직접 처리 (submit 메시지에서)
       if (dialogue.isSkippable !== undefined) {
         dialogueData.isSkippable = dialogue.isSkippable;
+      }
+      if ("speed" in dialogue && dialogue.speed) {
+        dialogueData.speed = dialogue.speed;
       }
     }
 
@@ -568,10 +579,80 @@ export default function SimulatorContainer({ startNodeKey, onClose }: SimulatorC
               handleSelectOption(event.data.optionId);
             }
             break;
-          case "submit":
-            // InputDialogue 처리 (현재는 미구현)
-            logHistory(`InputDialogue 제출: ${event.data.content}`);
+          case "submit": {
+            // InputDialogue 처리 (v3.0)
+            if (!currentNodeKey) break;
+            const inputNode = nodes[currentNodeKey];
+            if (!inputNode || inputNode.nodeType !== "dialogue") break;
+            const inputDialogueNode = inputNode as EditorNodeWrapper;
+            const inputDialogue = inputDialogueNode.dialogue;
+            if (inputDialogue.type !== "input") break;
+
+            const inputContent = event.data.content || "";
+            logHistory(`InputDialogue 제출: "${inputContent}"`);
+
+            // nextTarget 처리
+            if (inputDialogue.nextTarget) {
+              const target = inputDialogue.nextTarget;
+              const currentKey = currentNodeKey;
+
+              if (target.targetType === "dialogue") {
+                // 대화 노드로 이동
+                const targetNode = nodes[target.targetKey];
+                if (targetNode && targetNode.nodeType === "dialogue") {
+                  setCurrentNodeKey(target.targetKey);
+                  showDialogue(target.targetKey, true);
+                  logHistory(`노드 이동: ${currentKey} → ${target.targetKey} (InputDialogue → Dialogue)`);
+                } else {
+                  logHistory(`경고: 대상 노드를 찾을 수 없습니다: ${target.targetKey}`);
+                }
+              } else if (target.targetType === "event") {
+                // 이벤트 노드 처리
+                const eventNode = nodes[target.targetKey];
+                if (eventNode && eventNode.nodeType === "event") {
+                  const eventWrapper = eventNode as EventNodeWrapper;
+                  const eventKey = eventWrapper.event?.eventKey || "(이벤트 키 없음)";
+
+                  if (!eventWrapper.childNodeKey) {
+                    // 이벤트만 있고 종료
+                    setPendingEvent({
+                      type: "onSubmit",
+                      eventKey,
+                      onConfirm: () => {
+                        onClose();
+                      },
+                    });
+                    logHistory(`InputDialogue → 이벤트 (이벤트만): ${eventKey}`);
+                  } else {
+                    // 이벤트 + 대사 연결
+                    setPendingEvent({
+                      type: "onSubmit",
+                      eventKey,
+                      onConfirm: () => {
+                        setPendingEvent(null);
+                        const nextNodeKey = eventWrapper.childNodeKey;
+                        if (nextNodeKey) {
+                          setCurrentNodeKey(nextNodeKey);
+                          showDialogue(nextNodeKey, true);
+                          logHistory(`노드 이동: ${currentKey} → ${nextNodeKey} (InputDialogue → 이벤트 → 대사)`);
+                        }
+                      },
+                    });
+                    logHistory(`InputDialogue → 이벤트 (이벤트+대사): ${eventKey}`);
+                  }
+                } else {
+                  logHistory(`경고: 대상 이벤트 노드를 찾을 수 없습니다: ${target.targetKey}`);
+                }
+              } else if (target.targetType === "condition-router") {
+                // ConditionRouterNode 처리 (아직 구현되지 않음)
+                logHistory(`경고: ConditionRouterNode는 아직 구현되지 않았습니다: ${target.targetKey}`);
+                // TODO: ConditionRouterNode 구현 후 처리 로직 추가
+              }
+            } else {
+              logHistory(`InputDialogue에 nextTarget이 설정되지 않았습니다.`);
+            }
             break;
+          }
           case "requestSkip":
             handleRequestSkip();
             break;

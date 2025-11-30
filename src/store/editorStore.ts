@@ -199,6 +199,10 @@ export const useEditorStore = create<IEditorStore>()(
           return nodeOperationsDomain.createChoiceNode(contentText, speakerText);
         },
 
+        createInputNode: (contentText = "", speakerText = "") => {
+          return nodeOperationsDomain.createInputNode(contentText, speakerText);
+        },
+
         // 선택지 관리 (실제 텍스트 기반)
         addChoice: (nodeKey: string, choiceKey: string, choiceText: string, nextNodeKey: string = "") => {
           nodeOperationsDomain.addChoice(nodeKey, choiceKey, choiceText, nextNodeKey);
