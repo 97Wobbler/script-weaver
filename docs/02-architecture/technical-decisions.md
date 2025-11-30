@@ -454,6 +454,155 @@ class HistoryManager {
 
 ---
 
+## 데이터 모델 및 타입 설계
+
+### TD-018: 통합 타겟 패턴 도입 (DialogueTarget)
+
+**날짜**: 2025-01-13
+
+**결정**: 모든 노드의 "다음으로 가는 곳"을 `DialogueTarget` 타입으로 통일
+
+**이유**:
+1. **일관성**: TextDialogue, ChoiceDialogue, InputDialogue 모두 동일한 패턴 사용
+2. **확장성**: ConditionRouterNode 추가 시 기존 패턴 재사용
+3. **단순화**: nextNodeKey/callbackKey 분리 불필요, 하나의 타겟으로 통합
+4. **유지보수성**: Export 시 처리 로직 통일
+
+**대안 검토**:
+- 기존 방식 유지 (nextNodeKey + callbackKey 분리): 각 노드 타입마다 다른 패턴, 일관성 부족
+- DialogueAction 유지: 레거시 타입, 확장성 제한
+
+**구현**:
+```typescript
+interface DialogueTarget {
+  targetType: "event" | "dialogue" | "condition-router";
+  targetKey: string;
+  description?: string; // 기획자용 메모
+}
+```
+
+**Export 시 처리 규칙**:
+- `targetType === "event"` + 이벤트의 `childNodeKey` 있음 → 그 대화의 `onEnterCallbackKey`로 설정
+- `targetType === "event"` + 이벤트의 `childNodeKey` 없음 → `callbackKey`로만 설정
+- `targetType === "dialogue"` → `nextNodeKey`로 설정
+- `targetType === "condition-router"` → 조건 판별 로직 실행 후 분기
+
+**트레이드오프**:
+- ✅ 일관성, 확장성, 단순화
+- ❌ 기존 코드 마이그레이션 필요 (하위 호환성 무시 결정)
+
+**상태**: ✅ 확정
+
+---
+
+### TD-019: ConditionRouterNode 분리
+
+**날짜**: 2025-01-13
+
+**결정**: InputDialogue와 조건 판별 로직을 별도 노드로 분리
+
+**이유**:
+1. **단일 책임 원칙**: InputDialogue는 입력만, ConditionRouterNode는 조건 판별만
+2. **재사용성**: 일반 대화 시작 전에도 플레이어 상태 기반 분기 가능
+3. **기획자 친화**: 기획자는 메모만 작성, 개발자가 로직 구현
+4. **원래 목표 유지**: 기획자는 흐름만 작성, 로직은 개발자 담당
+
+**대안 검토**:
+- InputDialogue에 조건 판별 내장: 책임 과다, 재사용성 낮음
+- 조건식 에디터에서 작성: 원래 목표(기획자 친화)와 거리감
+
+**구현**:
+```typescript
+interface ConditionRouterNode {
+  type: "condition-router";
+  conditions: {
+    [conditionKey: string]: {
+      description: string; // 기획자용 메모
+      nextTarget: DialogueTarget;
+    };
+  };
+  defaultNextTarget?: DialogueTarget;
+}
+```
+
+**UX 개선**:
+- InputDialogue 생성 시 자동으로 ConditionRouterNode 연결 제안
+- 기본 조건(success/fail) 자동 생성
+
+**트레이드오프**:
+- ✅ 단일 책임, 재사용성, 기획자 친화
+- ❌ 노드 2개 필요 (입력 + 조건 판별)
+
+**상태**: ✅ 확정
+
+---
+
+### TD-020: InputDialogue 단순화
+
+**날짜**: 2025-01-13
+
+**결정**: InputDialogue는 입력만 담당, 조건 판별은 ConditionRouterNode로 분리
+
+**이유**:
+1. **단순화**: InputDialogue의 책임 최소화
+2. **일관성**: 다른 노드들과 동일한 패턴 (nextTarget 사용)
+3. **확장성**: 복잡한 조건 판별은 ConditionRouterNode에서 처리
+
+**변경 사항**:
+- 제거: `onSuccessCallbackKey`, `onFailedCallbackKey`, `inputResultActions`, `variableName`
+- 추가: `placeholder`, `maxLength`, `pattern`, `validationMessage`, `nextTarget`
+- 입력값은 단일 파라미터 "input"으로 전달
+
+**트레이드오프**:
+- ✅ 단순화, 일관성
+- ❌ 기존 InputDialogue 사용 코드 마이그레이션 필요
+
+**상태**: ✅ 확정
+
+---
+
+### TD-021: speed를 BaseDialogue로 이동
+
+**날짜**: 2025-01-13
+
+**결정**: `speed` 필드를 TextDialogue, ChoiceDialogue에서 BaseDialogue로 이동
+
+**이유**:
+1. **일관성**: 모든 대화 노드에서 출력 속도 제어 가능
+2. **확장성**: InputDialogue에서도 속도 제어 가능
+3. **단순화**: 중복 필드 제거
+
+**트레이드오프**:
+- ✅ 일관성, 확장성
+- ❌ 기존 코드 마이그레이션 필요 (하위 호환성 무시 결정)
+
+**상태**: ✅ 확정
+
+---
+
+### TD-022: 노드 연결 규칙 명시
+
+**날짜**: 2025-01-13
+
+**결정**: 노드 간 연결 허용 여부를 명시적으로 정의
+
+**이유**:
+1. **명확성**: 개발자가 연결 규칙을 명확히 이해
+2. **검증**: 에디터에서 잘못된 연결 방지
+3. **문서화**: 아키텍처 문서에 명시
+
+**연결 규칙**:
+- ✅ 허용: 대화 → 대화, 대화 → 이벤트, 대화 → 라우터, 이벤트 → 대화, 이벤트 → 라우터, 라우터 → 대화, 라우터 → 이벤트
+- ❌ 금지: 이벤트 → 이벤트, 라우터 → 라우터
+
+**트레이드오프**:
+- ✅ 명확성, 검증 가능
+- ❌ 구현 복잡도 증가 (연결 검증 로직 필요)
+
+**상태**: ✅ 확정
+
+---
+
 ## 보류/검토 중
 
 ### TD-016: IndexedDB 마이그레이션

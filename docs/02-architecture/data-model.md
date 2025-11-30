@@ -1,7 +1,7 @@
 # 대화 시스템 타입 정의 문서 (TypeScript)
 
-> **최종 업데이트**: 2025-11-07
-> **버전**: 2.0 (SceneNode/EventNode 시스템 추가)
+> **최종 업데이트**: 2025-01-13
+> **버전**: 3.0 (통합 타겟 패턴 + ConditionRouterNode 추가)
 
 ## 1. 열거형 `DialogueSpeed`
 
@@ -11,11 +11,39 @@
 | `NORMAL` | 기본 속도         |
 | `FAST`   | 빠른 속도         |
 
-> 출력 속도를 선택지·텍스트·입력 노드에서 **선택적**으로 지정할 수 있습니다.
+> 출력 속도를 모든 대화 노드에서 **선택적**으로 지정할 수 있습니다.
 
 ---
 
-## 2. 공통 구조 `BaseDialogue`
+## 2. 통합 타겟 타입 `DialogueTarget` (v3.0)
+
+```ts
+export interface DialogueTarget {
+  targetType: "event" | "dialogue" | "condition-router";
+  targetKey: string;
+  description?: string; // 기획자용 메모
+}
+```
+
+* **용도**: 모든 노드의 "다음으로 가는 곳"을 통일된 패턴으로 표현
+* **주요 필드**
+  * `targetType` – 대상 노드 타입
+    * `"event"` – 이벤트 노드
+    * `"dialogue"` – 대화 노드
+    * `"condition-router"` – 조건 판별 노드
+  * `targetKey` – 대상 노드의 키
+  * `description` – 기획자용 메모 (선택적)
+
+* **Export 시 처리 규칙**:
+  * `targetType === "event"`:
+    * 이벤트의 `childNodeKey`가 있으면 → 그 대화의 `onEnterCallbackKey`로 설정
+    * 이벤트의 `childNodeKey`가 없으면 → `callbackKey`로만 설정
+  * `targetType === "dialogue"` → `nextNodeKey`로 설정
+  * `targetType === "condition-router"` → 조건 판별 로직 실행 후 분기
+
+---
+
+## 3. 공통 구조 `BaseDialogue`
 
 | 필드                   | 타입                              | 필수 | 설명                              |
 | -------------------- | ------------------------------- | -- | ------------------------------- |
@@ -25,38 +53,41 @@
 | `onEnterCallbackKey` | `string`                        | –  | 노드 진입 시 호출할 콜백 식별자 (Export 시 자동 계산) |
 | `onExitCallbackKey`  | `string`                        | –  | 노드 종료 시 호출할 콜백 식별자 (Export 시 자동 계산) |
 | `isSkippable`        | `boolean`                       | –  | 플레이어가 스킵(자동 진행) 가능 여부           |
-| `onShowEventKey`     | `string`                        | –  | (v2.0) 대화 표시와 동시에 실행할 이벤트 키     |
-| `onTrySkipEventKey`  | `string`                        | –  | (v2.0) 스킵 시도 시 실행할 이벤트 키         |
+| `onTrySkipTarget`    | `DialogueTarget`                | –  | (v2.0) 스킵 시도 시 연결 대상 (이벤트 또는 대화) |
+| `onShow`             | `{ chipId: string; eventKey: string }` | –  | (v2.0) 대화 표시와 동시에 실행할 이벤트 칩 |
+| `speed`              | `DialogueSpeed`                 | –  | (v3.0) 글자 출력 속도 (모든 노드에서 사용 가능) |
 
 > **모든** 대화 노드는 `BaseDialogue` 속성을 공유합니다.
 >
 > **v2.0 추가 필드**:
-> - `onShowEventKey`: 대화가 화면에 표시될 때 동시에 실행되는 이벤트 (예: 효과음 재생)
-> - `onTrySkipEventKey`: 플레이어가 대화를 스킵하려고 할 때 실행되는 이벤트 (예: 스킵 불가 알림)
+> - `onShow`: 대화가 화면에 표시될 때 동시에 실행되는 이벤트 (예: 효과음 재생)
+> - `onTrySkipTarget`: 플레이어가 대화를 스킵하려고 할 때 연결 대상
+>
+> **v3.0 변경사항**:
+> - `speed`: TextDialogue, ChoiceDialogue에서만 사용 → BaseDialogue로 이동 (모든 노드에서 사용 가능)
 
 ---
 
-## 3. 노드별 세부 타입
+## 4. 노드별 세부 타입
 
-### 3-1. `TextDialogue`
+### 4-1. `TextDialogue`
 
 ```ts
 export interface TextDialogue extends BaseDialogue {
   type: "text";
-  nextNodeKey?: string;
-  speed?: DialogueSpeed;
+  nextTarget?: DialogueTarget; // v3.0: 통합 타겟 패턴
 }
 ```
 
 * **용도**: 텍스트 한 줄(또는 여러 줄)을 보여준 뒤 자동으로 다음 노드로 넘어감.
 * **주요 필드**
 
-  * `nextNodeKey` – 이어질 노드의 키. 없으면 대화 종료 또는 외부에서 제어.
-  * `speed` – 글자 출력 속도(선택).
+  * `nextTarget` – (v3.0) 이어질 노드의 타겟 정보. 없으면 대화 종료 또는 외부에서 제어.
+  * `speed` – (v3.0) BaseDialogue로 이동, 모든 노드에서 사용 가능.
 
 ---
 
-### 3-2. `ChoiceDialogue`
+### 4-2. `ChoiceDialogue`
 
 ```ts
 export interface ChoiceDialogue extends BaseDialogue {
@@ -64,11 +95,9 @@ export interface ChoiceDialogue extends BaseDialogue {
   choices: {
     [choiceKey: string]: {
       textKey: string;
-      nextNodeKey: string;
-      onSelectedCallbackKey?: string;
+      nextTarget: DialogueTarget; // v3.0: 통합 타겟 패턴
     };
   };
-  speed?: DialogueSpeed;
   shuffle?: boolean;
 }
 ```
@@ -79,42 +108,93 @@ export interface ChoiceDialogue extends BaseDialogue {
   * `choices` – 선택지 집합.
 
     * `textKey` - 선택지에 표시될 문장.
-    * `nextNodeKey` - 해당 선택 시 이동할 노드.
-    * `onSelectedCallbackKey` - 선택 직후 실행할 콜백.
+    * `nextTarget` - (v3.0) 해당 선택 시 이동할 타겟 정보 (이벤트 또는 대화).
+      * `targetType === "event"` + 이벤트의 `childNodeKey` 있음 → 그 대화의 `onEnterCallbackKey`로 설정
+      * `targetType === "event"` + 이벤트의 `childNodeKey` 없음 → `onSelectedCallbackKey`로만 설정
+      * `targetType === "dialogue"` → `nextNodeKey`로 설정
   * `shuffle` – `true`일 경우 선택지 순서를 무작위로 섞어 표시.
-  * `speed` – (선택) 본문 텍스트 출력 속도.
+  * `speed` – (v3.0) BaseDialogue로 이동, 모든 노드에서 사용 가능.
 
 ---
 
-### 3-3. `InputDialogue`
+### 4-3. `InputDialogue` (v3.0 재설계)
 
 ```ts
 export interface InputDialogue extends BaseDialogue {
   type: "input";
-  onSuccessCallbackKey?: string;
-  onFailedCallbackKey?: string;
-  inputResultActions?: {
-    onSuccess: DialogueAction;
-    onFailed: DialogueAction;
-  };
+  placeholder?: string;        // 입력 필드 placeholder
+  maxLength?: number;          // 최대 입력 길이
+  pattern?: string;            // 정규식 패턴
+  validationMessage?: string; // 검증 실패 시 메시지
+  nextTarget?: DialogueTarget; // v3.0: 통합 타겟 패턴 (조건 판별 노드로 연결)
 }
 ```
 
-* **용도**: 플레이어 텍스트 입력, 퍼즐 답안 입력 등 **정답/오답**을 판별해야 할 때 사용.
+* **용도**: 플레이어 텍스트 입력을 받는 노드. 입력값은 단일 파라미터 "input"으로 전달됨.
 * **주요 필드**
 
-  * `onSuccessCallbackKey`, `onFailedCallbackKey`
-    입력 결과에 따라 호출할 콜백.
-  * `inputResultActions`
+  * `placeholder` – 입력 필드에 표시할 placeholder 텍스트 (선택적)
+  * `maxLength` – 최대 입력 길이 제한 (선택적)
+  * `pattern` – 정규식 패턴 (선택적)
+  * `validationMessage` – 검증 실패 시 표시할 메시지 (선택적)
+  * `nextTarget` – (v3.0) 입력 후 연결할 타겟 (일반적으로 ConditionRouterNode)
+  * `speed` – (v3.0) BaseDialogue로 이동, 모든 노드에서 사용 가능
 
-    * `onSuccess` – 성공 시 다음 노드·추가 콜백.
-    * `onFailed`  – 실패 시 다음 노드·추가 콜백.
+* **설계 원칙**:
+  * InputDialogue는 **입력만 담당** (단순화)
+  * 조건 판별은 **ConditionRouterNode**에서 처리
+  * 입력값은 단일 파라미터 "input"으로 전달 (variableName 불필요)
 
-> **참고**: InputDialogue는 타입 정의만 존재하며, 에디터에서 노드 생성 UI는 아직 미구현 상태입니다 (G-04 예정).
+> **참고**: InputDialogue는 v3.0에서 재설계되었으며, 에디터에서 노드 생성 UI는 STORY-003에서 구현 예정입니다.
 
 ---
 
-### 3-4. `SceneNode` (v2.0 추가)
+### 4-4. `ConditionRouterNode` (v3.0 추가)
+
+```ts
+export interface ConditionRouterNode {
+  type: "condition-router";
+  conditions: {
+    [conditionKey: string]: {
+      description: string;        // 기획자용 메모: "입력값이 '정답'과 일치하면", "player.level > 10이면" 등
+      nextTarget: DialogueTarget; // 조건 만족 시 이동할 타겟
+    };
+  };
+  defaultNextTarget?: DialogueTarget; // 모든 조건 불일치 시 이동할 타겟
+  position: { x: number; y: number }; // 캔버스 좌표
+}
+```
+
+* **용도**: 입력값 또는 플레이어 상태를 기반으로 1~n개의 조건 중 하나로 분기하는 라우터 노드.
+* **주요 필드**
+
+  * `conditions` – 조건 집합
+    * `description` – 기획자용 메모 (조건 판별 로직 설명)
+    * `nextTarget` – 조건 만족 시 이동할 타겟
+  * `defaultNextTarget` – 모든 조건이 불일치할 때 이동할 타겟 (선택적)
+
+* **사용 시나리오**:
+  1. **InputDialogue → ConditionRouterNode**: 입력값을 기반으로 분기
+     * 예: "입력값이 '정답'과 일치하면" → 성공 분기
+     * 예: "입력값이 '정답'과 일치하지 않으면" → 실패 분기
+  2. **일반 대화 시작 전**: 플레이어 상태를 기반으로 분기
+     * 예: "player.level >= 10이면" → 고레벨 분기
+     * 예: "player.level < 10이면" → 저레벨 분기
+
+* **설계 원칙**:
+  * 기획자는 각 조건에 **메모만 작성** (description)
+  * 실제 조건 판별 로직은 **개발자가 구현** (callbackKey)
+  * 파라미터 구조는 개발자가 결정 (에디터에서 명시 불필요)
+
+* **연결 제약사항** ⚠️:
+  * **라우터 → 라우터**: 금지 (무한 루프 방지)
+  * **라우터 → 이벤트**: 허용
+  * **라우터 → 대화**: 허용
+  * **이벤트 → 라우터**: 허용
+
+---
+
+### 4-5. `SceneNode` (v2.0 추가)
 
 ```ts
 export interface SceneNode {
@@ -139,7 +219,7 @@ export interface SceneNode {
 
 ---
 
-### 3-5. `EventNode` (v2.0 추가)
+### 4-6. `EventNode` (v2.0 추가)
 
 ```ts
 export interface EventNode {
@@ -162,6 +242,7 @@ export interface EventNode {
   * **이벤트 노드끼리는 연결 불가**: 이벤트 노드는 대화 노드에만 연결 가능
   * **단일 자식만 허용**: 하나의 이벤트 노드는 최대 하나의 자식 대화 노드만 가질 수 있음 (`childNodeKey`)
   * **다중 부모 허용**: 여러 대화 노드에서 같은 이벤트 노드를 참조 가능 (재사용)
+  * **이벤트 → ConditionRouter**: 허용 (v3.0)
 
 * **onEnter/onExit 계산 규칙**:
   * **onEnter**: 대화 노드 앞에 이벤트 노드가 직접 연결되어 있으면, 그 이벤트가 해당 대화의 onEnter
@@ -176,7 +257,31 @@ export interface EventNode {
 
 ---
 
-## 4. 액션 타입 `DialogueAction`
+## 5. 노드 연결 규칙 (v3.0)
+
+다음 표는 노드 간 연결 허용 여부를 명시합니다:
+
+| From | To | 허용 여부 | 비고 |
+|------|-----|----------|------|
+| Dialogue | Dialogue | ✅ | 일반적인 대화 흐름 |
+| Dialogue | Event | ✅ | onExit, onSelected 등 |
+| Dialogue | ConditionRouter | ✅ | InputDialogue → ConditionRouter |
+| Event | Dialogue | ✅ | onEnter |
+| Event | Event | ❌ | 금지 (이벤트 체인 방지) |
+| Event | ConditionRouter | ✅ | 허용 |
+| ConditionRouter | Dialogue | ✅ | 조건 분기 결과 |
+| ConditionRouter | Event | ✅ | 조건 분기 결과 |
+| ConditionRouter | ConditionRouter | ❌ | 금지 (무한 루프 방지) |
+
+**연결 규칙 요약**:
+- ✅ **허용**: 대화 → 대화, 대화 → 이벤트, 대화 → 라우터, 이벤트 → 대화, 이벤트 → 라우터, 라우터 → 대화, 라우터 → 이벤트
+- ❌ **금지**: 이벤트 → 이벤트, 라우터 → 라우터
+
+---
+
+## 6. 액션 타입 `DialogueAction` (레거시)
+
+> **v3.0 참고**: `DialogueAction`은 레거시 타입입니다. 새로운 코드에서는 `DialogueTarget`을 사용하세요.
 
 ```ts
 export interface DialogueAction {
@@ -190,7 +295,7 @@ export interface DialogueAction {
 
 ---
 
-## 5. 상위 집합 타입들
+## 7. 상위 집합 타입들
 
 ```ts
 export type Dialogue = TextDialogue | ChoiceDialogue | InputDialogue;
@@ -199,13 +304,14 @@ export type Dialogue = TextDialogue | ChoiceDialogue | InputDialogue;
 * **Dialogue** – 3가지 대화 노드 타입으로만 구성되는 합집합(Discriminated Union).
 
 ```ts
-export type EditorNode = Dialogue | SceneNode | EventNode;
+export type EditorNode = Dialogue | SceneNode | EventNode | ConditionRouterNode;
 ```
 
-* **EditorNode** (v2.0) – 에디터에서 다룰 수 있는 모든 노드 타입의 합집합.
+* **EditorNode** (v3.0) – 에디터에서 다룰 수 있는 모든 노드 타입의 합집합.
   * 대화 노드: TextDialogue, ChoiceDialogue, InputDialogue
   * 씬 노드: SceneNode
   * 이벤트 노드: EventNode
+  * 조건 라우터 노드: ConditionRouterNode (v3.0)
 
 ```ts
 type Scene = {
@@ -232,9 +338,9 @@ type TemplateDialogues = {
 
 ---
 
-## 6. 사용 예시 스케치
+## 8. 사용 예시 스케치
 
-### 기본 대화 시나리오
+### 기본 대화 시나리오 (v3.0)
 
 ```ts
 const introScene: Scene = {
@@ -242,17 +348,41 @@ const introScene: Scene = {
     type: "text",
     speakerKey: "hero",
     textKey: "intro.line1",
-    nextNodeKey: "askName",
+    nextTarget: {
+      targetType: "dialogue",
+      targetKey: "askName"
+    },
     speed: DialogueSpeed.NORMAL,
   },
   askName: {
     type: "input",
     speakerKey: "hero",
     textKey: "intro.askName",
-    inputResultActions: {
-      onSuccess: { nextNodeKey: "greet" },
-      onFailed:  { nextNodeKey: "nameRetry" },
-    },
+    placeholder: "이름을 입력하세요",
+    maxLength: 20,
+    nextTarget: {
+      targetType: "condition-router",
+      targetKey: "nameCheckRouter"
+    }
+  },
+  nameCheckRouter: {
+    type: "condition-router",
+    conditions: {
+      success: {
+        description: "입력값이 유효한 이름이면",
+        nextTarget: {
+          targetType: "dialogue",
+          targetKey: "greet"
+        }
+      },
+      fail: {
+        description: "입력값이 유효하지 않으면",
+        nextTarget: {
+          targetType: "dialogue",
+          targetKey: "nameRetry"
+        }
+      }
+    }
   },
   // ...
 };
@@ -295,8 +425,13 @@ const shopDialogue: Scene = {
       },
       leave: {
         textKey: "shop.choice.leave",
-        nextNodeKey: "farewell",
-        onSelectedCallbackKey: "close_shop_ui",  // 선택 시 UI 닫기
+        nextTarget: {
+          targetType: "event",
+          targetKey: "close_shop_ui_event",
+          description: "선택 시 UI 닫기"
+        }
+        // close_shop_ui_event의 childNodeKey가 "farewell"이면
+        // Export 시: onSelectedCallbackKey = "close_shop_ui_event", nextNodeKey = "farewell"
       }
     }
   }
@@ -312,7 +447,7 @@ const bellSoundEvent: EventNode = {
 
 ---
 
-## 7. 요약
+## 9. 요약
 
 * **Discriminated Union** + **로컬라이징 키** 조합으로
   타입 안정성과 다국어 지원을 모두 확보.
@@ -328,3 +463,11 @@ const bellSoundEvent: EventNode = {
 * **유연한 생명주기**: onEnter/onShow/onTrySkip/onExit으로 세밀한 제어
 * **단일 캔버스**: 여러 씬을 한 화면에서 시각화하여 전체 흐름 파악 용이
 * **다중 연결**: EventNode의 다중 부모 지원으로 재사용성 향상
+
+### v3.0 시스템의 이점
+
+* **통합 타겟 패턴**: 모든 노드의 "다음으로 가는 곳"을 `DialogueTarget`으로 통일
+* **일관성**: TextDialogue, ChoiceDialogue, InputDialogue 모두 동일한 패턴 사용
+* **확장성**: ConditionRouterNode로 복잡한 조건 분기 지원
+* **단순화**: InputDialogue는 입력만 담당, 조건 판별은 별도 노드로 분리
+* **기획자 친화**: 기획자는 메모만 작성, 개발자가 로직 구현
