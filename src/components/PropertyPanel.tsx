@@ -214,7 +214,11 @@ export default function PropertyPanel() {
   if (sceneNode) {
     if (!selectedNodeKey) return <></>;
     return (
-      <aside ref={panelRef} className="bg-white border-l border-gray-200 flex flex-col relative" style={{ width: `${panelWidth}px` }}>
+      <aside
+        ref={panelRef}
+        className="flex flex-col relative"
+        style={{ width: `${panelWidth}px`, backgroundColor: "var(--sw-color-panel)", borderLeft: "1px solid var(--sw-color-border-subtle)" }}
+      >
         <div className="absolute left-0 top-0 bottom-0 w-1 cursor-ew-resize hover:bg-blue-200 transition-colors z-10" onMouseDown={handleResizeStart} />
         <div className="flex-1 p-4 space-y-4">
           <div>
@@ -238,7 +242,11 @@ export default function PropertyPanel() {
 
   if (!selectedNode) {
     return (
-      <aside ref={panelRef} className="bg-white border-l border-gray-200 flex flex-col relative" style={{ width: `${panelWidth}px` }}>
+      <aside
+        ref={panelRef}
+        className="flex flex-col relative"
+        style={{ width: `${panelWidth}px`, backgroundColor: "var(--sw-color-panel)", borderLeft: "1px solid var(--sw-color-border-subtle)" }}
+      >
         <div className="absolute left-0 top-0 bottom-0 w-1 cursor-ew-resize hover:bg-blue-200 transition-colors z-10" onMouseDown={handleResizeStart} />
         <div className="flex-1 flex items-center justify-center p-4">
           <div className="text-center text-gray-500">
@@ -256,7 +264,11 @@ export default function PropertyPanel() {
   if (selectedNode.nodeType === 'scene' && 'scene' in selectedNode) {
     const sceneNode = selectedNode as import('../types/dialogue').SceneNodeWrapper;
     return (
-      <aside ref={panelRef} className="bg-white border-l border-gray-200 flex flex-col relative" style={{ width: `${panelWidth}px` }}>
+      <aside
+        ref={panelRef}
+        className="flex flex-col relative"
+        style={{ width: `${panelWidth}px`, backgroundColor: "var(--sw-color-panel)", borderLeft: "1px solid var(--sw-color-border-subtle)" }}
+      >
         <div className="absolute left-0 top-0 bottom-0 w-1 cursor-ew-resize hover:bg-blue-200 transition-colors z-10" onMouseDown={handleResizeStart} />
         <div className="flex-1 overflow-y-auto p-4 min-h-0">
           <div className="space-y-6">
@@ -296,7 +308,11 @@ export default function PropertyPanel() {
   if (selectedNode.nodeType === 'event' && 'event' in selectedNode) {
     const eventNode = selectedNode as import('../types/dialogue').EventNodeWrapper;
     return (
-      <aside ref={panelRef} className="bg-white border-l border-gray-200 flex flex-col relative" style={{ width: `${panelWidth}px` }}>
+      <aside
+        ref={panelRef}
+        className="flex flex-col relative"
+        style={{ width: `${panelWidth}px`, backgroundColor: "var(--sw-color-panel)", borderLeft: "1px solid var(--sw-color-border-subtle)" }}
+      >
         <div className="absolute left-0 top-0 bottom-0 w-1 cursor-ew-resize hover:bg-blue-200 transition-colors z-10" onMouseDown={handleResizeStart} />
         <div className="flex-1 overflow-y-auto p-4 min-h-0">
           <div className="space-y-6">
@@ -603,7 +619,11 @@ export default function PropertyPanel() {
   };
 
   return (
-    <aside ref={panelRef} className="bg-white border-l border-gray-200 flex flex-col relative" style={{ width: `${panelWidth}px` }}>
+    <aside
+      ref={panelRef}
+      className="flex flex-col relative"
+      style={{ width: `${panelWidth}px`, backgroundColor: "var(--sw-color-panel)", borderLeft: "1px solid var(--sw-color-border-subtle)" }}
+    >
       <div className="absolute left-0 top-0 bottom-0 w-1 cursor-ew-resize hover:bg-blue-200 transition-colors z-10" onMouseDown={handleResizeStart} />
       <div className="flex-1 overflow-y-auto p-4 min-h-0">
         <div className="space-y-6">

@@ -322,7 +322,7 @@ function App() {
   const canStartSimulator = selectedNodeKey && (!selectedNodeKeys || selectedNodeKeys.size === 0 || (selectedNodeKeys.size === 1 && selectedNodeKeys.has(selectedNodeKey)));
 
   return (
-    <div className="h-screen bg-gray-50 flex flex-col">
+    <div className="h-screen flex flex-col" style={{ backgroundColor: "var(--sw-color-bg)", color: "var(--sw-color-text)" }}>
       {/* Header */}
       <header className="bg-white shadow-sm border-b border-gray-200 px-6 py-4">
         <div className="flex items-center justify-between">
@@ -340,7 +340,7 @@ function App() {
                 onClick={() => handleTabChange("editor")}
                 className={`py-2 px-1 border-b-2 font-medium text-sm ${
                   activeTab === "editor"
-                    ? "border-blue-500 text-blue-600"
+                    ? "border-[var(--sw-color-primary)] text-[var(--sw-color-primary)]"
                     : "border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300"
                 }`}>
                 에디터
@@ -349,7 +349,7 @@ function App() {
                 onClick={() => handleTabChange("localization")}
                 className={`py-2 px-1 border-b-2 font-medium text-sm ${
                   activeTab === "localization"
-                    ? "border-blue-500 text-blue-600"
+                    ? "border-[var(--sw-color-primary)] text-[var(--sw-color-primary)]"
                     : "border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300"
                 }`}>
                 로컬라이징

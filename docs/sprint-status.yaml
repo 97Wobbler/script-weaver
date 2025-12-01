@@ -65,5 +65,5 @@ development_status:
 
   # Epic 4: 에디터 디자인 시스템 & 비주얼 폴리싱
   epic-4: backlog
-  STORY-006-에디터-디자인-폴리싱: ready-for-dev
+  STORY-006-에디터-디자인-폴리싱: in-progress
   epic-4-retrospective: optional

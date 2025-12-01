@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "pretendard/dist/web/static/pretendard.css";
 
 /* Base styles for the app */
 @layer base {
@@ -7,7 +8,9 @@
   }
   
   body {
-    @apply font-sans antialiased;
+    font-family: "Pretendard", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
+      sans-serif;
+    @apply antialiased;
   }
 }
 

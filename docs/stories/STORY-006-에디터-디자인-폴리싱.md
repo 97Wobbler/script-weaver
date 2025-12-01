@@ -1,6 +1,6 @@
 # STORY-006: 에디터 디자인 폴리싱
 
-**상태**: drafted
+**상태**: in-progress
 
 ## 📋 개요
 
@@ -87,9 +87,9 @@
 
 ## 📋 Tasks
 
-- [ ] 1. 타이포그래피 정리 (Pretendard 적용)
-  - [ ] Pretendard 폰트 의존성 추가 (또는 CDN/호스팅 방식 결정)
-  - [ ] 전역 스타일에 기본 폰트 스택 적용
+- [x] 1. 타이포그래피 정리 (Pretendard 적용)
+  - [x] Pretendard 폰트 의존성 추가 (또는 CDN/호스팅 방식 결정)
+  - [x] 전역 스타일에 기본 폰트 스택 적용
   - [ ] 주요 레이아웃/컴포넌트에서 폰트 상속 확인
 - [ ] 2. 컬러 시스템 정의 및 토큰화
   - [ ] Primary/Secondary/Neutral 컬러 팔레트 정의
@@ -120,10 +120,15 @@
 - Pretendard 적용 시, 번들 사이즈/로딩 전략도 고려 필요 (CDN vs 자체 호스팅)
 
 ### Debug Log
-- (개발 진행 중에 주요 결정과 이슈를 여기에 기록)
+- 2025-01-15: STORY-006 dev-story 시작. 1번 타이포그래피(폰트 적용)부터 순차적으로 진행 예정.
+- 2025-01-15: npm으로 Pretendard 설치 후, src/index.css에 Pretendard import 및 전역 font-family 적용.
+- 2025-01-15: App.css에 컬러 디자인 토큰(:root --sw-color-*) 정의, App/PropertyPanel에 배경/보더 색을 토큰 기반으로 적용.
 
 ### File List
-- (이 스토리에서 변경/추가/삭제한 파일 목록을 여기에 관리)
+- src/index.css (Pretendard import, 전역 font-family 적용)
+- src/App.css (컬러 디자인 토큰 정의)
+- src/App.tsx (앱 루트 배경, 탭 하이라이트에 키컬러 적용)
+- src/components/PropertyPanel.tsx (패널 배경/보더를 토큰 기반으로 정리)
 
 ### Change Log
 - (주요 변경 이력을 날짜와 함께 기록)

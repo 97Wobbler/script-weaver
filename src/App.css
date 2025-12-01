@@ -1,5 +1,29 @@
 /* 글로벌 레이아웃은 Tailwind로 제어하므로 기본 Vite 템플릿 스타일은 제거 */
 
+/* Design tokens for ScriptWeaver editor */
+:root {
+  /* Primary brand color (키 컬러) */
+  --sw-color-primary: #ff7733;
+  --sw-color-primary-soft: #ffe1cc;
+  --sw-color-primary-strong: #e25f1f;
+
+  /* Neutral palette - 밝은 무채색 기반 */
+  --sw-color-bg: #f9fafb;
+  --sw-color-panel: #ffffff;
+  --sw-color-surface-subtle: #f3f4f6;
+  --sw-color-border-subtle: #e5e7eb;
+  --sw-color-border-strong: #d1d5db;
+
+  --sw-color-text: #111827;
+  --sw-color-text-muted: #6b7280;
+  --sw-color-text-soft: #9ca3af;
+
+  /* Semantic (optional, 기본값만 정의) */
+  --sw-color-success: #16a34a;
+  --sw-color-warning: #facc15;
+  --sw-color-danger: #ef4444;
+}
+
 /* 
  * 노드 생성 시 페이드 인 애니메이션
  * React Flow는 노드 위치를 transform: translate(x, y)로 관리하므로
