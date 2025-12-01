@@ -2,6 +2,7 @@ import React from "react";
 import { Handle, Position } from "reactflow";
 import type { NodeProps } from "reactflow";
 import { useEditorStore } from "../../store/editorStore";
+import { BoltIcon } from "@heroicons/react/24/outline";
 
 interface EventNodeData {
   nodeKey: string;
@@ -102,13 +103,16 @@ export default function EventNode({ data, selected }: NodeProps<EventNodeData>) 
   return (
     <div
       className={`
-        bg-white border-2 rounded-lg shadow-sm min-w-[200px] max-w-[300px]
-        ${selected ? "border-gray-500 shadow-md" : "border-gray-300 hover:border-gray-400"}
+        sw-node-card min-w-[200px] max-w-[300px]
+        ${selected ? "sw-node-card--selected" : ""}
       `}>
       {/* Header */}
-      <div className={`px-3 py-2 border-b border-gray-200 rounded-t-lg bg-gray-50 text-gray-700`}>
+      <div className="sw-node-card__header sw-node-card__header--event">
         <div className="flex items-center justify-between">
-          <span className="text-xs font-medium uppercase tracking-wide">event</span>
+          <div className="flex items-center gap-1.5">
+            <BoltIcon className="w-3.5 h-3.5" />
+            <span className="text-xs font-medium">이벤트</span>
+          </div>
         </div>
       </div>
 
@@ -116,7 +120,7 @@ export default function EventNode({ data, selected }: NodeProps<EventNodeData>) 
       <div className="p-3 space-y-2">
         <div>
           <span className="text-xs text-gray-500 uppercase tracking-wide">이벤트 키</span>
-          <p className="text-sm font-medium text-gray-900">{eventKey || "(없음)"}</p>
+          <p className="text-sm font-medium text-gray-900 sw-select-text">{eventKey || "(없음)"}</p>
         </div>
       </div>
 
@@ -128,7 +132,7 @@ export default function EventNode({ data, selected }: NodeProps<EventNodeData>) 
         id="event-output"
         className={`
           !w-4 !h-4 !border-2 !border-white !cursor-pointer
-          ${hasChild ? (isHovering ? "!bg-red-500" : "!bg-blue-500") : isHovering ? "!bg-blue-500" : "!bg-gray-300"}
+          ${hasChild ? (isHovering ? "!bg-red-500" : "!bg-gray-600") : isHovering ? "!bg-gray-600" : "!bg-gray-400"}
         `}
         style={{ right: "-20px" }}
         onClick={hasChild ? handleDisconnect : handleCreateChild}

@@ -12,6 +12,17 @@
       sans-serif;
     @apply antialiased;
   }
+
+  /* 기본적으로 UI 요소는 텍스트 선택을 막고,
+     입력/내용 영역만 선택 가능하게 허용 */
+  * {
+    user-select: none;
+  }
+
+  input,
+  textarea {
+    user-select: text;
+  }
 }
 
 /* Custom component styles */
@@ -30,6 +41,12 @@
   
   .toolbar {
     @apply bg-gray-50 border-b border-gray-300 p-2 flex items-center gap-2;
+  }
+}
+
+@layer utilities {
+  .sw-select-text {
+    user-select: text;
   }
 }
 

@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { Handle, Position } from "reactflow";
 import type { NodeProps } from "reactflow";
 import { useEditorStore } from "../../store/editorStore";
+import { FilmIcon } from "@heroicons/react/24/outline";
 
 interface SceneNodeData {
   sceneKey: string;
@@ -54,13 +55,16 @@ export default function SceneNode({ data, selected }: NodeProps<SceneNodeData>) 
   return (
     <div
       className={`
-      bg-white border-2 rounded-lg shadow-sm min-w-[200px] max-w-[300px]
-      ${selected ? "border-orange-500 shadow-md" : "border-gray-300 hover:border-gray-400"}
+      sw-node-card min-w-[200px] max-w-[300px]
+      ${selected ? "sw-node-card--selected" : ""}
     `}>
       {/* Header */}
-      <div className="bg-orange-50 px-3 py-2 border-b border-gray-200 rounded-t-lg">
+      <div className="sw-node-card__header sw-node-card__header--scene">
         <div className="flex items-center justify-between">
-          <span className="text-xs font-medium text-orange-700">씬 노드</span>
+          <div className="flex items-center gap-1.5">
+            <FilmIcon className="w-3.5 h-3.5" />
+            <span className="text-xs font-medium">씬</span>
+          </div>
         </div>
       </div>
 
@@ -69,13 +73,13 @@ export default function SceneNode({ data, selected }: NodeProps<SceneNodeData>) 
         {/* Scene Key */}
         <div>
           <span className="text-xs text-gray-500 uppercase tracking-wide">씬 키</span>
-          <p className="text-sm font-medium text-gray-900">{sceneKey || "(없음)"}</p>
+          <p className="text-sm font-medium text-gray-900 sw-select-text">{sceneKey || "(없음)"}</p>
         </div>
 
         {/* Description */}
         <div>
           <span className="text-xs text-gray-500 uppercase tracking-wide">설명</span>
-          <p className="text-sm text-gray-700 leading-relaxed line-clamp-3 whitespace-pre-wrap">{description || "(설명 없음)"}</p>
+          <p className="text-sm text-gray-700 leading-relaxed line-clamp-3 whitespace-pre-wrap sw-select-text">{description || "(설명 없음)"}</p>
         </div>
       </div>
 
@@ -89,7 +93,7 @@ export default function SceneNode({ data, selected }: NodeProps<SceneNodeData>) 
         id="scene-output"
         className={`
           !w-4 !h-4 !border-2 !border-white !cursor-pointer
-          ${startNodeKey ? (isHovering ? "!bg-red-500" : "!bg-orange-500") : isHovering ? "!bg-orange-500" : "!bg-gray-300"}
+          ${startNodeKey ? (isHovering ? "!bg-red-500" : "!bg-gray-600") : isHovering ? "!bg-gray-600" : "!bg-gray-400"}
         `}
         style={{ right: "-20px" }}
         onClick={startNodeKey ? handleDisconnect : handleCreateTextNode}

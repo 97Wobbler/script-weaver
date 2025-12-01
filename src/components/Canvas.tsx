@@ -11,6 +11,13 @@ import { useEditorStore } from "../store/editorStore";
 import type { EditorNodeWrapper, SceneNodeWrapper, EventNodeWrapper, ConditionRouterNodeWrapper } from "../types/dialogue";
 import { collectNodes } from "../utils/layoutEngine";
 import { convertEventChipToNode } from "../utils/dragDrop";
+import {
+  DocumentDuplicateIcon,
+  TrashIcon,
+  ArrowPathIcon,
+  ClipboardIcon,
+  Squares2X2Icon,
+} from "@heroicons/react/24/outline";
 
 // React Flow nodeTypes는 컴포넌트 외부에서 정의하여 재생성 방지
 const nodeTypes = {
@@ -111,7 +118,7 @@ const generateConditionRouterEdges = (conditionRouterWrappers: ConditionRouterNo
           source: nodeKey,
           target: condition.nextTarget.targetKey,
           sourceHandle: `condition-${conditionKey}`,
-          style: { stroke: "#f97316", strokeWidth: 2 },
+          style: { stroke: "#6b7280", strokeWidth: 2 },
         });
       }
     });
@@ -123,7 +130,7 @@ const generateConditionRouterEdges = (conditionRouterWrappers: ConditionRouterNo
         source: nodeKey,
         target: router.defaultNextTarget.targetKey,
         sourceHandle: "default-next-target",
-        style: { stroke: "#fb923c", strokeWidth: 2, strokeDasharray: "4 2" },
+        style: { stroke: "#9ca3af", strokeWidth: 2, strokeDasharray: "4 2" },
       });
     }
   });
@@ -157,7 +164,7 @@ const generateEdges = (nodeWrappers: EditorNodeWrapper[]): Edge[] => {
         source: nodeKey,
         target: t.targetKey,
         sourceHandle: "onTrySkip",
-        style: { stroke: "#f59e0b", strokeDasharray: "4 2", strokeWidth: 2 },
+        style: { stroke: "#9ca3af", strokeDasharray: "4 2", strokeWidth: 2 },
       });
     }
 
@@ -170,7 +177,7 @@ const generateEdges = (nodeWrappers: EditorNodeWrapper[]): Edge[] => {
             source: nodeKey,
             target: choice.nextNodeKey,
             sourceHandle: `choice-${choiceKey}`, // ChoiceNode에서 정의한 핸들 ID와 일치
-            style: { stroke: "#22c55e", strokeWidth: 2 },
+            style: { stroke: "#6b7280", strokeWidth: 2 },
           });
         }
       });
@@ -183,7 +190,7 @@ const generateEdges = (nodeWrappers: EditorNodeWrapper[]): Edge[] => {
         source: nodeKey,
         target: dialogue.nextTarget.targetKey,
         sourceHandle: "input-output",
-        style: { stroke: "#a855f7", strokeWidth: 2 }, // purple color for input nodes
+        style: { stroke: "#6b7280", strokeWidth: 2 },
       });
     }
   });
@@ -204,7 +211,7 @@ const generateSceneEdges = (sceneWrappers: SceneNodeWrapper[]): Edge[] => {
         source: nodeKey,
         target: scene.startNodeKey,
         sourceHandle: "scene-output",
-        style: { stroke: "#f97316", strokeWidth: 2 }, // 주황색
+        style: { stroke: "#6b7280", strokeWidth: 2 },
       });
     }
   });
@@ -1052,30 +1059,34 @@ export default function Canvas() {
       {/* 노드 컨텍스트 메뉴 */}
       {contextMenu.visible && contextMenu.targetNodeId && (
         <div
-          className="fixed z-50 bg-white border border-gray-200 rounded shadow-md text-sm py-1"
+          className="fixed z-50 bg-white border border-gray-200 rounded-lg shadow-lg text-sm py-1 min-w-[160px]"
           style={{ top: contextMenu.y, left: contextMenu.x }}
           onClick={(e) => e.stopPropagation()}
         >
           <button
             type="button"
-            className="block w-full px-3 py-1 text-left hover:bg-gray-100"
+            className="flex items-center gap-2 w-full px-3 py-1.5 text-left hover:bg-gray-100"
             onClick={handleContextMenuCopy}
           >
+            <DocumentDuplicateIcon className="w-4 h-4 text-gray-500" />
             복사
           </button>
           <button
             type="button"
-            className="block w-full px-3 py-1 text-left hover:bg-gray-100"
+            className="flex items-center gap-2 w-full px-3 py-1.5 text-left hover:bg-gray-100 text-red-600"
             onClick={handleContextMenuDelete}
           >
+            <TrashIcon className="w-4 h-4" />
             삭제
           </button>
+          <div className="border-t border-gray-100 my-1" />
           <button
             type="button"
-            className="block w-full px-3 py-1 text-left hover:bg-gray-100"
+            className="flex items-center gap-2 w-full px-3 py-1.5 text-left hover:bg-gray-100"
             onClick={handleContextMenuConvertType}
           >
-            타입 변환 (Text ↔ Choice ↔ Input)
+            <ArrowPathIcon className="w-4 h-4 text-gray-500" />
+            타입 변환
           </button>
         </div>
       )}
@@ -1083,22 +1094,24 @@ export default function Canvas() {
       {/* 배경 컨텍스트 메뉴 */}
       {contextMenu.visible && !contextMenu.targetNodeId && (
         <div
-          className="fixed z-50 bg-white border border-gray-200 rounded shadow-md text-sm py-1"
+          className="fixed z-50 bg-white border border-gray-200 rounded-lg shadow-lg text-sm py-1 min-w-[140px]"
           style={{ top: contextMenu.y, left: contextMenu.x }}
           onClick={(e) => e.stopPropagation()}
         >
           <button
             type="button"
-            className="block w-full px-3 py-1 text-left hover:bg-gray-100"
+            className="flex items-center gap-2 w-full px-3 py-1.5 text-left hover:bg-gray-100"
             onClick={handlePaneContextMenuPaste}
           >
+            <ClipboardIcon className="w-4 h-4 text-gray-500" />
             붙여넣기
           </button>
           <button
             type="button"
-            className="block w-full px-3 py-1 text-left hover:bg-gray-100"
+            className="flex items-center gap-2 w-full px-3 py-1.5 text-left hover:bg-gray-100"
             onClick={handlePaneContextMenuSelectAll}
           >
+            <Squares2X2Icon className="w-4 h-4 text-gray-500" />
             전체 선택
           </button>
         </div>

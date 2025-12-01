@@ -6,6 +6,7 @@ import { useEditorStore } from "../../store/editorStore";
 import OnShowChipSection from "../common/OnShowChipSection";
 import OnTrySkipHandle from "../common/OnTrySkipHandle";
 import { useSkippable } from "../../hooks/useSkippable";
+import { PencilSquareIcon } from "@heroicons/react/24/outline";
 
 interface InputNodeData {
 	dialogue: InputDialogue;
@@ -78,17 +79,17 @@ export default function InputNode({ data, selected }: NodeProps<InputNodeData>) 
 		<div
 			data-node-key={nodeKey}
 			className={`
-      bg-white border-2 rounded-lg shadow-sm min-w-[200px] max-w-[300px]
-      ${selected ? "border-purple-500 shadow-md" : "border-gray-300 hover:border-gray-400"}
+      sw-node-card min-w-[200px] max-w-[300px]
+      ${selected ? "sw-node-card--selected" : ""}
     `}
 			ref={containerRef}
 		>
 			{/* Header */}
-			<div className="bg-purple-50 px-3 py-2 border-b border-gray-200 rounded-t-lg">
+			<div className="sw-node-card__header sw-node-card__header--input">
 				<div className="flex items-center justify-between">
-					<div className="flex items-center gap-2">
-						<span className="text-xs font-medium text-purple-700">입력 노드</span>
-						<span className="text-xs text-purple-500">⌨️</span>
+					<div className="flex items-center gap-1.5">
+						<PencilSquareIcon className="w-3.5 h-3.5" />
+						<span className="text-xs font-medium">입력</span>
 					</div>
 				</div>
 			</div>
@@ -99,14 +100,14 @@ export default function InputNode({ data, selected }: NodeProps<InputNodeData>) 
 				{dialogue.speakerText && (
 					<div>
 						<span className="text-xs text-gray-500 uppercase tracking-wide">화자</span>
-						<p className="text-sm font-medium text-gray-900">{dialogue.speakerText}</p>
+						<p className="text-sm font-medium text-gray-900 sw-select-text">{dialogue.speakerText}</p>
 					</div>
 				)}
 
 				{/* Content Text - 실제 텍스트 */}
 				<div>
 					<span className="text-xs text-gray-500 uppercase tracking-wide">내용</span>
-					<p className="text-sm text-gray-700 leading-relaxed line-clamp-3 whitespace-pre-wrap">{dialogue.contentText || "(내용 없음)"}</p>
+					<p className="text-sm text-gray-700 leading-relaxed line-clamp-3 whitespace-pre-wrap sw-select-text">{dialogue.contentText || "(내용 없음)"}</p>
 				</div>
 
 				{/* Input Field Properties */}
@@ -162,7 +163,7 @@ export default function InputNode({ data, selected }: NodeProps<InputNodeData>) 
 					<div className="flex items-center justify-between">
 						<span className="text-xs text-gray-500 uppercase tracking-wide">skippable</span>
 						<button
-							className={`relative inline-flex h-5 w-10 items-center rounded-full transition-colors ${dialogue.isSkippable ? "bg-purple-500" : "bg-gray-300"}`}
+							className={`relative inline-flex h-5 w-10 items-center rounded-full transition-colors ${dialogue.isSkippable ? "bg-[var(--sw-color-primary)]" : "bg-gray-300"}`}
 							onClick={(e) => {
 								e.stopPropagation();
 								toggleSkippable(nodeKey, dialogue);
@@ -193,7 +194,7 @@ export default function InputNode({ data, selected }: NodeProps<InputNodeData>) 
 				id="input-output"
 				className={`
           !w-4 !h-4 !border-2 !border-white !cursor-pointer
-          ${dialogue.nextTarget ? (isHovering ? "!bg-red-500" : "!bg-purple-500") : isHovering ? "!bg-purple-500" : "!bg-gray-300"}
+          ${dialogue.nextTarget ? (isHovering ? "!bg-red-500" : "!bg-gray-600") : isHovering ? "!bg-gray-600" : "!bg-gray-400"}
         `}
 				style={{ right: "-20px" }}
 				onClick={dialogue.nextTarget ? handleDisconnect : handleCreateNode}

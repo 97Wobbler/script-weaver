@@ -1,6 +1,6 @@
 # STORY-006: 에디터 디자인 폴리싱
 
-**상태**: in-progress
+**상태**: review
 
 ## 📋 개요
 
@@ -63,11 +63,11 @@
 
 ## ✅ Acceptance Criteria
 
-- [ ] 에디터 UI 전체에 Pretendard가 기본 폰트로 적용된다.
-- [ ] 키 컬러/뉴트럴 컬러가 명시된 디자인 토큰(또는 CSS 변수) 형태로 정리되고, 주요 UI 요소가 이를 사용한다.
-- [ ] 노드 추가 버튼 및 주요 액션 버튼에서 이모지가 제거되고, 통일된 스타일의 아이콘으로 교체된다.
-- [ ] 노드 카드들의 색상/여백/라운드/그림자 스타일이 정리되어, 타입은 구분되지만 전반적으로 통일감 있는 느낌을 준다.
-- [ ] 불필요한 텍스트 드래그/선택이 발생하지 않으며, 필요한 영역(대사/로그 등)은 여전히 텍스트 선택이 가능하다.
+- [x] 에디터 UI 전체에 Pretendard가 기본 폰트로 적용된다.
+- [x] 키 컬러/뉴트럴 컬러가 명시된 디자인 토큰(또는 CSS 변수) 형태로 정리되고, 주요 UI 요소가 이를 사용한다.
+- [x] 노드 추가 버튼 및 주요 액션 버튼에서 이모지가 제거되고, 통일된 스타일의 아이콘으로 교체된다.
+- [x] 노드 카드들의 색상/여백/라운드/그림자 스타일이 정리되어, 타입은 구분되지만 전반적으로 통일감 있는 느낌을 준다.
+- [x] 불필요한 텍스트 드래그/선택이 발생하지 않으며, 필요한 영역(대사/로그 등)은 여전히 텍스트 선택이 가능하다.
 
 ## 🔗 관련 문서
 
@@ -88,25 +88,25 @@
 ## 📋 Tasks
 
 - [x] 1. 타이포그래피 정리 (Pretendard 적용)
-  - [x] Pretendard 폰트 의존성 추가 (또는 CDN/호스팅 방식 결정)
+  - [x] Pretendard 폰트 의존성 추가 (npm 설치)
   - [x] 전역 스타일에 기본 폰트 스택 적용
-  - [ ] 주요 레이아웃/컴포넌트에서 폰트 상속 확인
-- [ ] 2. 컬러 시스템 정의 및 토큰화
-  - [ ] Primary/Secondary/Neutral 컬러 팔레트 정의
-  - [ ] CSS 변수 또는 디자인 토큰 형태로 정리
-  - [ ] 주요 버튼/노드/배경/보더에 토큰 적용
-- [ ] 3. 아이콘 시스템 도입 및 적용
-  - [ ] 사용할 아이콘 세트 선정 및 의존성 추가
-  - [ ] 노드 추가 버튼의 이모지를 아이콘 + 텍스트 조합으로 교체
-  - [ ] 주요 액션 버튼(삭제/복사/실행/설정 등) 아이콘 통일
-- [ ] 4. 노드 비주얼 정리
-  - [ ] 노드 공통 카드 스타일 정의 (padding, radius, shadow 등)
-  - [ ] 타입별 색상/강조 요소를 계열감 있게 재정의
-  - [ ] 불필요하게 튀는 색/스타일 정리
-- [ ] 5. 텍스트 선택 정책 정리
-  - [ ] 전역/컴포넌트별 `user-select` 정책 정의
-  - [ ] select-none / select-text 클래스(또는 유틸리티) 패턴 도입
-  - [ ] 대사/로그 등 필요한 영역의 텍스트 선택 가능 여부 검증
+  - [x] 주요 레이아웃/컴포넌트에서 폰트 상속 확인
+- [x] 2. 컬러 시스템 정의 및 토큰화
+  - [x] Primary(#ff7733)/Neutral 컬러 팔레트 정의
+  - [x] CSS 변수(--sw-color-*) 형태로 정리
+  - [x] 주요 버튼/노드/배경/보더에 토큰 적용
+- [x] 3. 아이콘 시스템 도입 및 적용
+  - [x] 사용할 아이콘 세트 선정 및 의존성 추가 (Heroicons)
+  - [x] 노드 추가 버튼의 이모지를 아이콘 + 텍스트 조합으로 교체
+  - [x] 주요 액션 버튼(삭제/복사/실행/설정 등) 아이콘 통일
+- [x] 4. 노드 비주얼 정리
+  - [x] 노드 공통 카드 스타일 정의 (sw-node-card*, padding, radius, shadow)
+  - [x] 타입별 색상/강조 요소를 무채색 기반 계열감 있게 재정의
+  - [x] 불필요하게 튀는 색/스타일 정리 (핸들/엣지 회색 통일)
+- [x] 5. 텍스트 선택 정책 정리
+  - [x] 전역 `user-select: none` 정책 정의
+  - [x] sw-select-text 유틸리티 클래스 도입
+  - [x] 대사/로그 등 필요한 영역에 텍스트 선택 가능 적용
 
 ---
 
@@ -123,12 +123,28 @@
 - 2025-01-15: STORY-006 dev-story 시작. 1번 타이포그래피(폰트 적용)부터 순차적으로 진행 예정.
 - 2025-01-15: npm으로 Pretendard 설치 후, src/index.css에 Pretendard import 및 전역 font-family 적용.
 - 2025-01-15: App.css에 컬러 디자인 토큰(:root --sw-color-*) 정의, App/PropertyPanel에 배경/보더 색을 토큰 기반으로 적용.
+- 2025-01-15: index.css에 전역 user-select 정책 적용(*: none, input/textarea/text 콘텐츠는 예외), TextNode 콘텐츠에 sw-select-text 적용.
+- 2025-01-15: TextNode에 공통 노드 카드 스타일(sw-node-card*) 적용, 알록달록한 색 대신 무채색 + 키 컬러 포인트로 정리 시작.
+- 2025-01-15: ChoiceNode, InputNode, SceneNode, EventNode, ConditionRouterNode에 공통 카드 스타일 적용 완료.
+- 2025-01-15: App.tsx 툴바 버튼들 sw-btn 공통 스타일 적용, 알록달록한 색 제거.
+- 2025-01-15: 모든 노드의 핸들(Handle) 색상을 회색 계열(gray-400/600)로 통일.
+- 2025-01-15: Canvas.tsx의 모든 엣지(Edge) 색상을 회색 계열(#6b7280, #9ca3af)로 통일.
+- 2025-01-15: App.tsx에 Heroicons 도입, 툴바/헤더 버튼에 아이콘 적용 (Play, Plus, DocumentArrowDown 등).
+- 2025-01-15: Canvas.tsx 컨텍스트 메뉴에 아이콘 적용 (DocumentDuplicate, Trash, ArrowPath, Clipboard).
+- 2025-01-15: 모든 AC 충족, STORY-006 구현 완료.
 
 ### File List
-- src/index.css (Pretendard import, 전역 font-family 적용)
-- src/App.css (컬러 디자인 토큰 정의)
-- src/App.tsx (앱 루트 배경, 탭 하이라이트에 키컬러 적용)
+- src/index.css (Pretendard import, 전역 font-family, user-select 정책, sw-select-text 유틸 추가)
+- src/App.css (컬러 디자인 토큰 정의, 공통 노드 카드 스타일, sw-btn 버튼 스타일 추가)
+- src/App.tsx (앱 루트 배경, 탭 하이라이트에 키컬러 적용, 툴바 버튼 sw-btn 적용)
 - src/components/PropertyPanel.tsx (패널 배경/보더를 토큰 기반으로 정리)
+- src/components/Canvas.tsx (엣지 색상 회색 계열로 통일)
+- src/components/nodes/TextNode.tsx (공통 카드 스타일, 텍스트 선택 허용, 핸들 색상 통일)
+- src/components/nodes/ChoiceNode.tsx (공통 카드 스타일, 텍스트 선택 허용, 핸들 색상 통일)
+- src/components/nodes/InputNode.tsx (공통 카드 스타일, 텍스트 선택 허용, 핸들 색상 통일)
+- src/components/nodes/SceneNode.tsx (공통 카드 스타일, 텍스트 선택 허용, 핸들 색상 통일)
+- src/components/nodes/EventNode.tsx (공통 카드 스타일, 텍스트 선택 허용, 핸들 색상 통일)
+- src/components/nodes/ConditionRouterNode.tsx (공통 카드 스타일, 핸들 색상 통일)
 
 ### Change Log
 - (주요 변경 이력을 날짜와 함께 기록)

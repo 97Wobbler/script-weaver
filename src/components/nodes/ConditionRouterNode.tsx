@@ -3,6 +3,7 @@ import { Handle, Position } from "reactflow";
 import type { NodeProps } from "reactflow";
 import type { ConditionRouterNodeWrapper, ConditionRouterNode } from "../../types/dialogue";
 import { useEditorStore } from "../../store/editorStore";
+import { ArrowsRightLeftIcon } from "@heroicons/react/24/outline";
 
 interface ConditionRouterNodeData {
 	router: ConditionRouterNode;
@@ -63,16 +64,16 @@ export default function ConditionRouterNodeComponent({ data, selected }: NodePro
 		<div
 			data-node-key={nodeKey}
 			className={`
-      bg-white border-2 rounded-lg shadow-sm min-w-[200px] max-w-[300px]
-      ${selected ? "border-orange-500 shadow-md" : "border-orange-300 hover:border-orange-400"}
+      sw-node-card min-w-[200px] max-w-[300px]
+      ${selected ? "sw-node-card--selected" : ""}
     `}
 		>
 			{/* Header */}
-			<div className="bg-orange-50 px-3 py-2 border-b border-gray-200 rounded-t-lg">
+			<div className="sw-node-card__header sw-node-card__header--router">
 				<div className="flex items-center justify-between">
-					<div className="flex items-center gap-2">
-						<span className="text-xs font-medium text-orange-700">조건 라우터</span>
-						<span className="text-xs text-orange-500">🔀</span>
+					<div className="flex items-center gap-1.5">
+						<ArrowsRightLeftIcon className="w-3.5 h-3.5" />
+						<span className="text-xs font-medium">조건 라우터</span>
 					</div>
 				</div>
 			</div>
@@ -112,10 +113,10 @@ export default function ConditionRouterNodeComponent({ data, selected }: NodePro
                       ${condition.nextTarget && condition.nextTarget.targetKey
 												? isHovering[conditionKey]
 													? "!bg-red-500"
-													: "!bg-orange-500"
+													: "!bg-gray-600"
 												: isHovering[conditionKey]
-												? "!bg-orange-500"
-												: "!bg-gray-300"}
+												? "!bg-gray-600"
+												: "!bg-gray-400"}
                     `}
 										style={{
 											right: "-20px",
@@ -163,10 +164,10 @@ export default function ConditionRouterNodeComponent({ data, selected }: NodePro
               ${router.defaultNextTarget && router.defaultNextTarget.targetKey
 								? isHovering["default"]
 									? "!bg-red-500"
-									: "!bg-orange-400"
+									: "!bg-gray-600"
 								: isHovering["default"]
-								? "!bg-orange-400"
-								: "!bg-gray-300"}
+								? "!bg-gray-600"
+								: "!bg-gray-400"}
             `}
 						style={{
 							right: "-20px",
