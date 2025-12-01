@@ -1024,7 +1024,13 @@ export default function Canvas() {
           const width = rect?.width ?? 0;
           const height = rect?.height ?? 0;
           const { setViewport } = useEditorStore.getState();
-          setViewport?.({ x: viewport.x, y: viewport.y, zoom: viewport.zoom, width, height });
+          setViewport?.({
+            x: viewport.x,
+            y: viewport.y,
+            zoom: viewport.zoom,
+            width,
+            height,
+          });
         }}
         onInit={(instance) => {
           const rect = canvasRef.current?.getBoundingClientRect();
@@ -1040,7 +1046,7 @@ export default function Canvas() {
         className="bg-gray-50"
         defaultViewport={{ x: 0, y: 0, zoom: 1 }}
       >
-        <Background variant={BackgroundVariant.Dots} gap={20} size={1} />
+        <Background variant={BackgroundVariant.Dots} gap={20} size={1} color="#d1d5db"/>
         <Controls />
         <MiniMap
           nodeColor={(node) => {

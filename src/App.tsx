@@ -13,7 +13,6 @@ import iconUrl from "../public/icon.svg";
 import SimulatorContainer from "./components/Simulator/SimulatorContainer";
 import {
   PlayIcon,
-  PlusIcon,
   DocumentArrowDownIcon,
   FolderOpenIcon,
   Squares2X2Icon,
@@ -70,8 +69,6 @@ function App() {
     selectedNodeKey,
     selectedNodeKeys,
     arrangeAllNodes,
-    arrangeSelectedNodeChildren,
-    arrangeSelectedNodeDescendants,
     canCreateNewNode,
   } = useEditorStore();
   
@@ -247,24 +244,6 @@ function App() {
     await arrangeAllNodes();
   };
 
-  const handleNewLayoutChildren = async () => {
-    if (!selectedNodeKey) {
-      showToast("노드를 선택한 후 자식 정렬을 실행해주세요.", "warning");
-      return;
-    }
-
-    await arrangeSelectedNodeChildren(selectedNodeKey);
-  };
-
-  const handleNewLayoutDescendants = async () => {
-    if (!selectedNodeKey) {
-      showToast("노드를 선택한 후 후손 정렬을 실행해주세요.", "warning");
-      return;
-    }
-
-    await arrangeSelectedNodeDescendants(selectedNodeKey);
-  };
-
   // Export 핸들러들 (검증 포함)
   const handleExportJSON = () => {
     // 빈 프로젝트 체크
@@ -419,7 +398,7 @@ function App() {
       {/* Main Content */}
       <div className="flex-1 flex overflow-hidden">
         {/* Toolbar */}
-        <aside className="w-64 bg-white border-r border-gray-200 p-4 flex flex-col overflow-y-auto">
+        <aside className="w-50 bg-white border-r border-gray-200 p-3 flex flex-col overflow-y-auto">
           {activeTab === "editor" ? (
             // 에디터 탭용 도구들
             <div className="space-y-4">

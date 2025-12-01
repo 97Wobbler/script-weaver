@@ -28,14 +28,15 @@
 .sw-node-card {
   background-color: var(--sw-color-panel);
   border-radius: 0.75rem;
-  border: 1px solid var(--sw-color-border-subtle);
-  box-shadow: 0 4px 10px rgba(15, 23, 42, 0.05);
+  box-shadow: 0 4px 10px rgba(15, 23, 42, 0.15);
   overflow: visible;
 }
 
 .sw-node-card--selected {
-  border-color: #374151; /* gray-700 */
+  outline: 2px solid #374151; /* gray-700 */
   box-shadow: 0 0 0 1px rgba(55, 65, 81, 0.3), 0 8px 18px rgba(15, 23, 42, 0.08);
+  transform: scale(1.03);
+  transition: transform 0.1s ease-in-out;
 }
 
 .sw-node-card__header {
