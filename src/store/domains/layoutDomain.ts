@@ -127,28 +127,33 @@ export class LayoutDomain implements ILayoutDomain {
    */
   async arrangeAllNodes(internal: boolean = false): Promise<void> {
     const state = this.getState();
-    // v3.0: nodes 맵에서 dialogue 노드만 추출
-    const dialogueNodes = Object.values(state.nodes)
-      .filter(n => n.nodeType === "dialogue")
-      .reduce((acc, n) => ({ ...acc, [n.nodeKey]: n as EditorNodeWrapper }), {} as Record<string, EditorNodeWrapper>);
-
-    if (Object.keys(dialogueNodes).length === 0) {
-      return;
-    }
-
-    const allNodeKeys = Object.keys(dialogueNodes);
+    
+    // v3.0: 모든 노드 타입 포함 (dialogue, scene, event, condition-router)
+    const allNodes = state.nodes;
+    const allNodeKeys = Object.keys(allNodes);
+    
     if (allNodeKeys.length === 0) {
       return;
     }
 
-    // 현재 위치 스냅샷
+    // 현재 위치 스냅샷 (모든 노드 타입)
     const beforePositions = this._captureNodePositions(allNodeKeys);
 
-    // 루트 노드 찾기 (하위 호환성을 위해 유지)
-    const rootNodeKey = this._findRootNodeForLayout(dialogueNodes, allNodeKeys);
+    // 루트 노드 찾기 - 씬 노드 우선, 없으면 dialogue 노드
+    const sceneNodes = Object.values(allNodes).filter(n => n.nodeType === "scene");
+    const dialogueNodes = Object.values(allNodes)
+      .filter(n => n.nodeType === "dialogue")
+      .reduce((acc, n) => ({ ...acc, [n.nodeKey]: n as EditorNodeWrapper }), {} as Record<string, EditorNodeWrapper>);
+    
+    let rootNodeKey: string;
+    if (sceneNodes.length > 0) {
+      rootNodeKey = sceneNodes[0].nodeKey;
+    } else {
+      rootNodeKey = this._findRootNodeForLayout(dialogueNodes, Object.keys(dialogueNodes));
+    }
 
-    // 글로벌 레이아웃 시스템 실행 (다중 그래프 지원)
-    await this._runGlobalLayoutSystem(dialogueNodes, rootNodeKey);
+    // 글로벌 레이아웃 시스템 실행 (모든 노드 타입 전달)
+    await this.coreServices.runLayoutSystem(allNodes, rootNodeKey, "global");
 
     // 결과 처리
     this._handleLayoutResult(beforePositions, allNodeKeys);
@@ -598,9 +603,9 @@ export class LayoutDomain implements ILayoutDomain {
 
     for (const nodeKey of nodeKeys) {
       const beforePos = beforePositions.get(nodeKey);
-      // v3.0: nodes 맵에서 직접 조회
+      // v3.0: nodes 맵에서 직접 조회 - 모든 노드 타입이 position 속성을 가짐
       const nodeWrapper = state.nodes[nodeKey];
-      const currentPos = nodeWrapper?.nodeType === "dialogue" ? (nodeWrapper as EditorNodeWrapper).position : undefined;
+      const currentPos = nodeWrapper?.position;
 
       if (
         beforePos &&
@@ -634,12 +639,11 @@ export class LayoutDomain implements ILayoutDomain {
     const state = this.getState();
     const positions = new Map<string, NodePosition>();
 
-    // v3.0: nodes 맵에서 직접 조회
+    // v3.0: nodes 맵에서 직접 조회 - 모든 노드 타입이 position 속성을 가짐
     for (const nodeKey of nodeKeys) {
       const nodeWrapper = state.nodes[nodeKey];
-      if (nodeWrapper && nodeWrapper.nodeType === "dialogue") {
-        const node = nodeWrapper as EditorNodeWrapper;
-        positions.set(nodeKey, { ...node.position });
+      if (nodeWrapper?.position) {
+        positions.set(nodeKey, { ...nodeWrapper.position });
       }
     }
 

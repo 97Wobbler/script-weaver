@@ -16,7 +16,6 @@ interface InputNodeData {
 export default function InputNode({ data, selected }: NodeProps<InputNodeData>) {
 	const { dialogue, nodeKey } = data;
 	const { toggleSkippable, clearOnTrySkipTarget } = useSkippable();
-	const [isHovering, setIsHovering] = useState(false);
 	const trySkipRef = useRef<HTMLDivElement | null>(null);
 	const containerRef = useRef<HTMLDivElement | null>(null);
 	const [trySkipHandleTop, setTrySkipHandleTop] = useState<number | null>(null);
@@ -197,8 +196,6 @@ export default function InputNode({ data, selected }: NodeProps<InputNodeData>) 
 				data-disconnectable={dialogue.nextTarget ? "true" : "false"}
 				style={{ right: "-20px" }}
 				onClick={dialogue.nextTarget ? handleDisconnect : handleCreateNode}
-				onMouseEnter={() => setIsHovering(true)}
-				onMouseLeave={() => setIsHovering(false)}
 			/>
 
 			<OnTrySkipHandle

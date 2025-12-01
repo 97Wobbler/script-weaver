@@ -141,9 +141,8 @@ function App() {
     };
   }, []);
 
-  // v3.0: 전체 노드 수 계산 (dialogue 노드만)
-  const dialogueNodes = Object.values(nodes).filter(n => n.nodeType === "dialogue");
-  const nodeCount = dialogueNodes.length;
+  // v3.0: 전체 노드 수 계산 (모든 노드 타입 포함)
+  const nodeCount = Object.keys(nodes).length;
   const canCreateNode = canCreateNewNode();
   const maxNodes = 100;
 

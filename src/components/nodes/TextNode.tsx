@@ -17,7 +17,6 @@ export default function TextNode({ data, selected }: NodeProps<TextNodeData>) {
 	const { dialogue, nodeKey } = data;
 	// 필요한 액션은 getState로 직접 접근하여 린트 경고를 줄임
 	const { toggleSkippable, clearOnTrySkipTarget } = useSkippable();
-	const [isHovering, setIsHovering] = useState(false);
 	// 외부에서 소비하지 않는 hover 상태는 제거
 	const trySkipRef = useRef<HTMLDivElement | null>(null);
 	const containerRef = useRef<HTMLDivElement | null>(null);
@@ -162,8 +161,6 @@ export default function TextNode({ data, selected }: NodeProps<TextNodeData>) {
 				data-disconnectable={dialogue.nextNodeKey ? "true" : "false"}
 				style={{ right: "-20px" }}
 				onClick={dialogue.nextNodeKey ? handleDisconnect : handleCreateTextNode}
-				onMouseEnter={() => setIsHovering(true)}
-				onMouseLeave={() => setIsHovering(false)}
 			/>
 
 			<OnTrySkipHandle

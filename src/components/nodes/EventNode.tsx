@@ -10,10 +10,6 @@ interface EventNodeData {
   eventType?: "onEnter" | "onShow" | "onTrySkip" | "onExit";
 }
 
-interface EventNodeStateEntry {
-  childNodeKey?: string;
-}
-
 export default function EventNode({ data, selected }: NodeProps<EventNodeData>) {
   const { eventKey, nodeKey } = data;
   const pushToHistory = useEditorStore((s) => s.pushToHistory);
@@ -24,7 +20,6 @@ export default function EventNode({ data, selected }: NodeProps<EventNodeData>) 
   const arrangeSelectedNodeDescendants = useEditorStore((s) => s.arrangeSelectedNodeDescendants);
   const updateNodeVisibility = useEditorStore((s) => s.updateNodeVisibility);
   const showToast = useEditorStore((s) => s.showToast);
-  const [isHovering, setIsHovering] = React.useState(false);
   
   // v3.0: nodes에서 이벤트 노드 정보 가져오기
   const eventNode = nodes[nodeKey] as import('../../types/dialogue').EventNodeWrapper | undefined;
@@ -135,8 +130,6 @@ export default function EventNode({ data, selected }: NodeProps<EventNodeData>) 
         data-disconnectable={hasChild ? "true" : "false"}
         style={{ right: "-20px" }}
         onClick={hasChild ? handleDisconnect : handleCreateChild}
-        onMouseEnter={() => setIsHovering(true)}
-        onMouseLeave={() => setIsHovering(false)}
       />
     </div>
   );

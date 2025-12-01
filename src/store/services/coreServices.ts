@@ -203,6 +203,8 @@ export class CoreServices implements ICoreServices {
       .filter((n): n is import("../../types/dialogue").SceneNodeWrapper => n.nodeType === "scene");
     const eventNodesArray = Object.values(nodes)
       .filter((n): n is import("../../types/dialogue").EventNodeWrapper => n.nodeType === "event");
+    const conditionRouterNodesArray = Object.values(nodes)
+      .filter((n): n is import("../../types/dialogue").ConditionRouterNodeWrapper => n.nodeType === "condition-router");
 
     // 레거시 Scene 형식으로 변환 (layoutEngine 호환성)
     const augmentedScene: Scene = {};
@@ -237,6 +239,32 @@ export class CoreServices implements ICoreServices {
           type: "text",
           contentText: "",
           nextNodeKey: eventNode.childNodeKey,
+        } as any,
+      } as any;
+    });
+    // 조건 라우터 노드 → 선택지 노드처럼 다중 연결 처리
+    conditionRouterNodesArray.forEach((routerNode: import("../../types/dialogue").ConditionRouterNodeWrapper) => {
+      const key = routerNode.nodeKey;
+      // 조건별 연결을 choices 형식으로 변환
+      const fakeChoices: Record<string, { nextNodeKey?: string }> = {};
+      Object.entries(routerNode.router.conditions || {}).forEach(([condKey, cond]) => {
+        if (cond.nextTarget?.targetKey) {
+          fakeChoices[condKey] = { nextNodeKey: cond.nextTarget.targetKey };
+        }
+      });
+      // defaultNextTarget도 추가
+      if (routerNode.router.defaultNextTarget?.targetKey) {
+        fakeChoices["__default__"] = { nextNodeKey: routerNode.router.defaultNextTarget.targetKey };
+      }
+      augmentedScene[key] = {
+        nodeKey: key,
+        nodeType: "dialogue",
+        position: routerNode.position,
+        hidden: !!routerNode.hidden,
+        dialogue: {
+          type: "choice",
+          contentText: "",
+          choices: fakeChoices,
         } as any,
       } as any;
     });

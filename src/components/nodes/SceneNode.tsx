@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React from "react";
 import { Handle, Position } from "reactflow";
 import type { NodeProps } from "reactflow";
 import { useEditorStore } from "../../store/editorStore";
@@ -21,7 +21,6 @@ export default function SceneNode({ data, selected }: NodeProps<SceneNodeData>) 
   const setSelectedNode = useEditorStore((s) => s.setSelectedNode);
   const arrangeSelectedNodeDescendants = useEditorStore((s) => s.arrangeSelectedNodeDescendants);
   const updateNodeVisibility = useEditorStore((s) => s.updateNodeVisibility);
-  const [isHovering, setIsHovering] = useState(false);
 
   const handleDisconnect = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -96,8 +95,6 @@ export default function SceneNode({ data, selected }: NodeProps<SceneNodeData>) 
         data-disconnectable={startNodeKey ? "true" : "false"}
         style={{ right: "-20px" }}
         onClick={startNodeKey ? handleDisconnect : handleCreateTextNode}
-        onMouseEnter={() => setIsHovering(true)}
-        onMouseLeave={() => setIsHovering(false)}
       />
     </div>
   );

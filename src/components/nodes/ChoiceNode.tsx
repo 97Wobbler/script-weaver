@@ -17,7 +17,6 @@ export default function ChoiceNode({ data, selected }: NodeProps<ChoiceNodeData>
 	const { dialogue, nodeKey } = data;
 	const { disconnectNodes, createAndConnectChoiceNode, canCreateNewNode, showToast } = useEditorStore();
 	const { toggleSkippable, clearOnTrySkipTarget } = useSkippable();
-	const [hoveredChoice, setHoveredChoice] = useState<string | null>(null);
 	// onTrySkip 핸들의 hover 상태는 외부에서 소비하지 않아 로컬 상태 필요 없음
 	const trySkipRef = useRef<HTMLDivElement | null>(null);
 	const containerRef = useRef<HTMLDivElement | null>(null);
@@ -138,8 +137,6 @@ export default function ChoiceNode({ data, selected }: NodeProps<ChoiceNodeData>
 										transform: "translateY(-50%)",
 									}}
 									onClick={choice.nextNodeKey ? handleDisconnectChoice(choiceKey) : handleCreateTextNode(choiceKey)}
-									onMouseEnter={() => setHoveredChoice(choiceKey)}
-									onMouseLeave={() => setHoveredChoice(null)}
 								/>
 							</div>
 						))}
