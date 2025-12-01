@@ -628,13 +628,12 @@ export default function Canvas() {
           if (targetKeys.length === 0) return;
           
           const store = useEditorStore.getState();
+          const nodesMap = store.nodes || {};
 
-          const sceneMap = store.sceneNodes || {};
-          const eventMap = store.eventNodes || {};
-
-          const sceneKeysToDelete = targetKeys.filter((key) => sceneMap[key]);
-          const eventKeysToDelete = targetKeys.filter((key) => eventMap[key]);
-          const dialogueKeysToDelete = targetKeys.filter((key) => !sceneMap[key] && !eventMap[key]);
+          const sceneKeysToDelete = targetKeys.filter((key) => nodesMap[key]?.nodeType === "scene");
+          const eventKeysToDelete = targetKeys.filter((key) => nodesMap[key]?.nodeType === "event");
+          const conditionRouterKeysToDelete = targetKeys.filter((key) => nodesMap[key]?.nodeType === "condition-router");
+          const dialogueKeysToDelete = targetKeys.filter((key) => nodesMap[key]?.nodeType === "dialogue");
 
           // 1) 씬 노드 삭제
           if (sceneKeysToDelete.length > 0) {
@@ -646,17 +645,23 @@ export default function Canvas() {
             eventKeysToDelete.forEach((key) => store.deleteEventNode(key));
           }
 
-          // 3) 대화 노드 삭제 (후손 제외)
+          // 3) ConditionRouter 노드 삭제
+          if (conditionRouterKeysToDelete.length > 0) {
+            conditionRouterKeysToDelete.forEach((key) => store.deleteConditionRouterNode(key));
+          }
+
+          // 4) 대화 노드 삭제 (후손 제외)
           if (dialogueKeysToDelete.length > 0) {
             selectMultipleNodes(dialogueKeysToDelete as string[]);
             deleteSelectedNodes();
           }
 
           // 요약 토스트
-          const totalDeleted = sceneKeysToDelete.length + eventKeysToDelete.length + dialogueKeysToDelete.length;
+          const totalDeleted =
+            sceneKeysToDelete.length + eventKeysToDelete.length + conditionRouterKeysToDelete.length + dialogueKeysToDelete.length;
           if (store.showToast && totalDeleted > 0) {
             store.showToast(
-              `삭제됨 — 씬: ${sceneKeysToDelete.length}, 이벤트: ${eventKeysToDelete.length}, 대화: ${dialogueKeysToDelete.length}`,
+              `삭제됨 — 씬: ${sceneKeysToDelete.length}, 이벤트: ${eventKeysToDelete.length}, 조건 라우터: ${conditionRouterKeysToDelete.length}, 대화: ${dialogueKeysToDelete.length}`,
               "success"
             );
           }

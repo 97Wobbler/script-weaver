@@ -1099,6 +1099,9 @@ export interface IEditorStore extends EditorState, IProjectDomain, IHistoryDomai
   createEventNode: (eventKey: string, description?: string) => string;
   updateEventNode: (nodeKey: string, eventKey: string, description?: string) => void;
   deleteEventNode: (nodeKey: string) => void;
+
+  // ===== ConditionRouter 노드 관련 함수 =====
+  deleteConditionRouterNode: (nodeKey: string) => void;
 }
 
 /**

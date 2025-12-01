@@ -549,6 +549,23 @@ export const useEditorStore = create<IEditorStore>()(
 
           coreServices.pushToHistory(`이벤트 노드 삭제: ${nodeKey}`);
         },
+
+        deleteConditionRouterNode: (nodeKey: string) => {
+          set((state: IEditorStore) => {
+            const node = state.nodes[nodeKey];
+            if (!node || node.nodeType !== "condition-router") return state;
+
+            const newNodes = { ...state.nodes };
+            delete newNodes[nodeKey];
+
+            return {
+              ...state,
+              nodes: newNodes,
+            };
+          });
+
+          coreServices.pushToHistory(`조건 라우터 노드 삭제: ${nodeKey}`);
+        },
       };
     },
     {
