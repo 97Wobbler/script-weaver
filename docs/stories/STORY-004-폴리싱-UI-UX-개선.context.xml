@@ -25,9 +25,7 @@
   <acceptanceCriteria>
     <criterion id="AC-01">노드 우클릭 시 컨텍스트 메뉴 표시</criterion>
     <criterion id="AC-02">컨텍스트 메뉴의 모든 항목(복사, 붙여넣기, 삭제, 타입 변환, 속성 편집) 동작</criterion>
-    <criterion id="AC-03">시작 노드가 시각적으로 구분됨 (startNodeKey로 지정된 노드)</criterion>
-    <criterion id="AC-04">Tab/Enter 키보드 탐색 동작</criterion>
-    <criterion id="AC-05">ARIA 라벨이 모든 인터랙티브 요소에 적용됨</criterion>
+    <criterion id="AC-04">Tab/Enter 및 방향키를 사용한 키보드 탐색 및 노드 간 이동 동작</criterion>
     <criterion id="AC-06">노드 생성/삭제 애니메이션 부드럽게 동작</criterion>
     <criterion id="AC-07">모달/패널 트랜지션 자연스러움</criterion>
   </acceptanceCriteria>
@@ -182,9 +180,7 @@
     <ideas>
       <idea ac="AC-01">E2E: 노드 우클릭 시 컨텍스트 메뉴 표시 확인</idea>
       <idea ac="AC-02">E2E: 컨텍스트 메뉴 각 항목 클릭 시 동작 확인 (복사/삭제/타입 변환)</idea>
-      <idea ac="AC-03">Integration: SceneNode의 startNodeKey와 연결된 노드에 시각적 표시 확인</idea>
-      <idea ac="AC-04">E2E: Tab 키로 노드 간 포커스 이동, Enter로 선택 확인</idea>
-      <idea ac="AC-05">Unit: 인터랙티브 요소에 aria-label 속성 존재 여부</idea>
+      <idea ac="AC-04">E2E: Tab 및 방향키로 노드 간 포커스 이동, Enter로 선택 확인</idea>
       <idea ac="AC-06">Visual: 노드 추가/삭제 시 애니메이션 트랜지션 확인</idea>
       <idea ac="AC-07">Visual: 모달/패널 열기/닫기 트랜지션 확인</idea>
     </ideas>
