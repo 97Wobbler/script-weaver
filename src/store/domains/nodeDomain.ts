@@ -1,5 +1,5 @@
 import { useLocalizationStore } from "../localizationStore";
-import type { EditorNodeWrapper, NodeWrapper, Dialogue, Scene, TextDialogue, ChoiceDialogue, ConditionRouterNodeWrapper, SceneNodeWrapper, EventNodeWrapper } from "../../types/dialogue";
+import type { EditorNodeWrapper, NodeWrapper, Dialogue, Scene, TextDialogue, ChoiceDialogue, InputDialogue, ConditionRouterNodeWrapper, SceneNodeWrapper, EventNodeWrapper } from "../../types/dialogue";
 import type { ICoreServices, INodeDomain, NodeDeletionOptions, DomainGetState, DomainSetState } from "../types/editorTypes";
 import { cleanupUnusedKeysAfterDeletion } from "../../utils/keyCleanup";
 
@@ -570,9 +570,10 @@ export class NodeDomain implements Omit<INodeDomain, "lastDraggedNodeKey" | "las
   }
 
   /**
-   * 노드 타입을 변환합니다 (TextNode ↔ ChoiceNode).
+   * 노드 타입을 변환합니다 (TextNode ↔ ChoiceNode ↔ InputNode).
+   * 공통 필드 (speakerText, contentText, speakerKeyRef, textKeyRef, speed)는 보존됩니다.
    */
-  convertNodeType(nodeKey: string, targetType: "text" | "choice"): void {
+  convertNodeType(nodeKey: string, targetType: "text" | "choice" | "input"): void {
     const state = this.getState();
     // v3.0: nodes 맵에서 직접 조회
     const nodeWrapper = state.nodes[nodeKey];
@@ -583,7 +584,6 @@ export class NodeDomain implements Omit<INodeDomain, "lastDraggedNodeKey" | "las
     }
 
     const currentNode = nodeWrapper as EditorNodeWrapper;
-
     const currentDialogue = currentNode.dialogue;
 
     // 이미 같은 타입이면 변환하지 않음
@@ -591,52 +591,87 @@ export class NodeDomain implements Omit<INodeDomain, "lastDraggedNodeKey" | "las
       return;
     }
 
+    // 공통 필드 추출 (BaseDialogue 필드들)
+    const commonFields = {
+      speakerText: currentDialogue.speakerText,
+      contentText: currentDialogue.contentText,
+      speakerKeyRef: currentDialogue.speakerKeyRef,
+      textKeyRef: currentDialogue.textKeyRef,
+      speed: currentDialogue.speed,
+      onEnterCallbackKey: currentDialogue.onEnterCallbackKey,
+      onExitCallbackKey: currentDialogue.onExitCallbackKey,
+      isSkippable: currentDialogue.isSkippable,
+      onTrySkipTarget: currentDialogue.onTrySkipTarget,
+      onShow: currentDialogue.onShow,
+    };
+
     let newDialogue: Dialogue;
 
-    if (targetType === "choice") {
-      // TextNode → ChoiceNode 변환
-      const textDialogue = currentDialogue as TextDialogue;
+    // 현재 타입에서 연결 정보 추출
+    const extractNextNodeKey = (): string => {
+      if (currentDialogue.type === "text") {
+        return (currentDialogue as TextDialogue).nextNodeKey || "";
+      } else if (currentDialogue.type === "choice") {
+        const choices = (currentDialogue as ChoiceDialogue).choices;
+        const firstChoiceKey = Object.keys(choices)[0];
+        return firstChoiceKey ? choices[firstChoiceKey].nextNodeKey : "";
+      } else if (currentDialogue.type === "input") {
+        const nextTarget = (currentDialogue as InputDialogue).nextTarget;
+        return nextTarget?.targetType === "dialogue" ? nextTarget.targetKey : "";
+      }
+      return "";
+    };
 
-      // 공통 함수로 기본 선택지 생성
+    if (targetType === "text") {
+      // → TextNode 변환
+      newDialogue = {
+        ...commonFields,
+        type: "text",
+        nextNodeKey: extractNextNodeKey(),
+      } as TextDialogue;
+
+    } else if (targetType === "choice") {
+      // → ChoiceNode 변환
       const defaultChoices = this.coreServices.createDefaultChoices();
-
-      // 첫 번째 선택지에 기존 nextNodeKey 연결
-      if (textDialogue.nextNodeKey) {
-        defaultChoices.choice_1.nextNodeKey = textDialogue.nextNodeKey;
+      const nextNodeKey = extractNextNodeKey();
+      
+      // 첫 번째 선택지에 기존 연결 정보 연결
+      if (nextNodeKey) {
+        defaultChoices.choice_1.nextNodeKey = nextNodeKey;
       }
 
       newDialogue = {
+        ...commonFields,
         type: "choice",
-        speakerText: textDialogue.speakerText,
-        contentText: textDialogue.contentText,
-        speakerKeyRef: textDialogue.speakerKeyRef,
-        textKeyRef: textDialogue.textKeyRef,
-        speed: textDialogue.speed,
         choices: defaultChoices,
+        shuffle: false,
       } as ChoiceDialogue;
 
     } else {
-      // ChoiceNode → TextNode 변환
-      const choiceDialogue = currentDialogue as ChoiceDialogue;
-      const firstChoiceKey = Object.keys(choiceDialogue.choices)[0];
-      const firstChoice = firstChoiceKey ? choiceDialogue.choices[firstChoiceKey] : null;
-
+      // → InputNode 변환
+      const nextNodeKey = extractNextNodeKey();
+      
       newDialogue = {
-        type: "text",
-        speakerText: choiceDialogue.speakerText,
-        contentText: choiceDialogue.contentText,
-        speakerKeyRef: choiceDialogue.speakerKeyRef,
-        textKeyRef: choiceDialogue.textKeyRef,
-        speed: choiceDialogue.speed,
-        nextNodeKey: firstChoice?.nextNodeKey || "",
-      } as TextDialogue;
+        ...commonFields,
+        type: "input",
+        placeholder: "",
+        maxLength: 100,
+        nextTarget: nextNodeKey 
+          ? { targetType: "dialogue", targetKey: nextNodeKey }
+          : undefined,
+      } as InputDialogue;
     }
 
     // 노드 업데이트
     this.updateNode(nodeKey, { dialogue: newDialogue });
     
     // 히스토리 기록
-    const typeText = targetType === "choice" ? "선택지 노드" : "텍스트 노드";
+    const typeTextMap = {
+      text: "텍스트 노드",
+      choice: "선택지 노드",
+      input: "입력 노드",
+    };
+    const typeText = typeTextMap[targetType];
     this.coreServices.pushToHistory(`노드를 ${typeText}로 변환`);
 
     state.showToast?.(`노드가 ${typeText}로 변환되었습니다.`, "success");

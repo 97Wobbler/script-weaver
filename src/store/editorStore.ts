@@ -185,7 +185,7 @@ export const useEditorStore = create<IEditorStore>()(
         },
 
         // 노드 타입 변환
-        convertNodeType: (nodeKey: string, targetType: "text" | "choice") => {
+        convertNodeType: (nodeKey: string, targetType: "text" | "choice" | "input") => {
           nodeDomain.convertNodeType(nodeKey, targetType);
           updateLocalizationStoreRef();
         },

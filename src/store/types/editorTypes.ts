@@ -623,14 +623,14 @@ export interface INodeDomain {
   updateNodePositionAndVisibility(nodeKey: string, position: { x: number; y: number }, hidden: boolean): void;
 
   /**
-   * 노드 타입을 변환합니다 (TextNode ↔ ChoiceNode).
+   * 노드 타입을 변환합니다 (TextNode ↔ ChoiceNode ↔ InputNode).
    *
    * @param nodeKey - 변환할 노드 키
-   * @param targetType - 변환할 타입 ("text" | "choice")
+   * @param targetType - 변환할 타입 ("text" | "choice" | "input")
    *
    * **의존성**: CORE SERVICES (pushToHistory), LocalizationStore (내부적)
    */
-  convertNodeType(nodeKey: string, targetType: "text" | "choice"): void;
+  convertNodeType(nodeKey: string, targetType: "text" | "choice" | "input"): void;
 }
 
 // ===== NODE CORE DOMAIN 관련 타입 =====
