@@ -40,6 +40,7 @@ const convertToReactFlowNode = (wrapper: EditorNodeWrapper, selectedKey?: string
     type: nodeType,
     position: wrapper.position,
     selected: wrapper.nodeKey === selectedKey, // 선택 상태 설정
+    className: "sw-node-animated",
     data: {
       nodeKey: wrapper.nodeKey,
       dialogue: wrapper.dialogue,
@@ -54,6 +55,7 @@ const convertSceneNodeToReactFlowNode = (wrapper: SceneNodeWrapper, selectedKey?
     type: "sceneNode",
     position: wrapper.position,
     selected: wrapper.nodeKey === selectedKey,
+    className: "sw-node-animated",
     data: {
       nodeKey: wrapper.nodeKey,
       sceneKey: wrapper.scene.key,
@@ -70,6 +72,7 @@ const convertConditionRouterNodeToReactFlowNode = (wrapper: ConditionRouterNodeW
     type: "conditionRouterNode",
     position: wrapper.position,
     selected: wrapper.nodeKey === selectedKey,
+    className: "sw-node-animated",
     data: {
       nodeKey: wrapper.nodeKey,
       router: wrapper.router,
@@ -84,6 +87,7 @@ const convertEventNodeToReactFlowNode = (wrapper: EventNodeWrapper, selectedKey?
     type: "eventNode",
     position: wrapper.position,
     selected: wrapper.nodeKey === selectedKey,
+    className: "sw-node-animated",
     data: {
       nodeKey: wrapper.nodeKey,
       eventKey: wrapper.event.eventKey,
@@ -225,6 +229,13 @@ const generateEventEdges = (eventWrappers: EventNodeWrapper[]): Edge[] => {
   return edges;
 };
 
+type ContextMenuState = {
+  visible: boolean;
+  x: number;
+  y: number;
+  targetNodeId: string | null;
+};
+
 export default function Canvas() {
   const {
     nodes: storeNodes,
@@ -250,7 +261,26 @@ export default function Canvas() {
 
   // Canvas 영역 참조
   const canvasRef = useRef<HTMLDivElement>(null);
-  const [isCanvasFocused, setIsCanvasFocused] = React.useState(false);
+
+  // 노드 우클릭 컨텍스트 메뉴 상태
+  const [contextMenu, setContextMenu] = React.useState<ContextMenuState>({
+    visible: false,
+    x: 0,
+    y: 0,
+    targetNodeId: null,
+  });
+
+  const closeContextMenu = useCallback(() => {
+    setContextMenu((prev) =>
+      prev.visible
+        ? {
+            ...prev,
+            visible: false,
+            targetNodeId: null,
+          }
+        : prev
+    );
+  }, []);
 
   // 드래그 선택을 위한 상태
   // 드래그 선택 관련 상태는 현재 미사용
@@ -430,11 +460,32 @@ export default function Canvas() {
     [moveNode]
   );
 
-  // 패널 클릭 핸들러 (배경 클릭 시 모든 선택 해제)
+  // 패널 클릭 핸들러 (배경 클릭 시 모든 선택 해제 + 컨텍스트 메뉴 닫기)
   const handlePaneClick = useCallback(() => {
     setSelectedNode(undefined);
     clearSelection();
-  }, [setSelectedNode, clearSelection]);
+    closeContextMenu();
+  }, [setSelectedNode, clearSelection, closeContextMenu]);
+
+  // 노드 우클릭 핸들러 (컨텍스트 메뉴 열기)
+  const handleNodeContextMenu = useCallback(
+    (event: React.MouseEvent, node: Node) => {
+      event.preventDefault();
+      event.stopPropagation();
+
+      // 이 노드를 단일 선택 상태로 만들기
+      clearSelection();
+      setSelectedNode(node.id);
+
+      setContextMenu({
+        visible: true,
+        x: event.clientX,
+        y: event.clientY,
+        targetNodeId: node.id,
+      });
+    },
+    [clearSelection, setSelectedNode]
+  );
 
   // React Flow 드래그 연결 핸들러
   const handleConnect = useCallback(
@@ -775,11 +826,8 @@ export default function Canvas() {
         return;
       }
 
-      // 나머지 단축키들은 Canvas에 focus가 있거나 텍스트 입력 중이 아닐 때만 작동
-      if (!isCanvasFocused || isInputting) return;
     },
     [
-      isCanvasFocused,
       selectedNodeKey,
       selectedNodeKeys,
       deleteSelectedNodes,
@@ -800,16 +848,7 @@ export default function Canvas() {
   const handleCanvasMouseDown = () => {
     if (canvasRef.current) {
       canvasRef.current.focus();
-      setIsCanvasFocused(true);
     }
-  };
-
-  const handleCanvasFocus = () => {
-    setIsCanvasFocused(true);
-  };
-
-  const handleCanvasBlur = () => {
-    setIsCanvasFocused(false);
   };
 
   // 키보드 이벤트 리스너 등록
@@ -856,16 +895,109 @@ export default function Canvas() {
     event.dataTransfer.dropEffect = "move";
   }, []);
 
+  const handleContextMenuCopy = useCallback(() => {
+    if (!contextMenu.targetNodeId) return;
+    // 이 노드를 선택한 뒤 복사
+    clearSelection();
+    setSelectedNode(contextMenu.targetNodeId);
+    copySelectedNodes();
+    closeContextMenu();
+  }, [contextMenu.targetNodeId, clearSelection, setSelectedNode, copySelectedNodes, closeContextMenu]);
+
+  const handleContextMenuDelete = useCallback(() => {
+    if (!contextMenu.targetNodeId) return;
+    const store = useEditorStore.getState();
+    const node = store.nodes[contextMenu.targetNodeId];
+    if (!node) {
+      closeContextMenu();
+      return;
+    }
+
+    if (node.nodeType === "scene") {
+      store.deleteSceneNode(contextMenu.targetNodeId);
+    } else if (node.nodeType === "event") {
+      store.deleteEventNode(contextMenu.targetNodeId);
+    } else if (node.nodeType === "condition-router") {
+      store.deleteConditionRouterNode(contextMenu.targetNodeId);
+    } else if (node.nodeType === "dialogue") {
+      // 대화 노드는 공통 deleteNode 사용
+      store.deleteNode(contextMenu.targetNodeId);
+    }
+    closeContextMenu();
+  }, [contextMenu.targetNodeId, closeContextMenu]);
+
+  const handleContextMenuConvertType = useCallback(() => {
+    if (!contextMenu.targetNodeId) return;
+    const store = useEditorStore.getState();
+    const node = store.nodes[contextMenu.targetNodeId];
+    if (!node || node.nodeType !== "dialogue") {
+      closeContextMenu();
+      return;
+    }
+
+    const wrapper = node as EditorNodeWrapper;
+    const currentType = wrapper.dialogue.type;
+    let nextType: "text" | "choice" | "input" = "text";
+    if (currentType === "text") {
+      nextType = "choice";
+    } else if (currentType === "choice") {
+      nextType = "input";
+    } else if (currentType === "input") {
+      nextType = "text";
+    }
+
+    store.convertNodeType(contextMenu.targetNodeId, nextType);
+    closeContextMenu();
+  }, [contextMenu.targetNodeId, closeContextMenu]);
+
+  // 배경 우클릭 핸들러 (붙여넣기 등)
+  const handlePaneContextMenu = useCallback(
+    (event: React.MouseEvent) => {
+      event.preventDefault();
+      event.stopPropagation();
+
+      // 배경 컨텍스트 메뉴: targetNodeId를 null로 설정
+      setContextMenu({
+        visible: true,
+        x: event.clientX,
+        y: event.clientY,
+        targetNodeId: null,
+      });
+    },
+    []
+  );
+
+  // 배경 컨텍스트 메뉴 - 붙여넣기
+  const handlePaneContextMenuPaste = useCallback(() => {
+    pasteNodes();
+    closeContextMenu();
+  }, [pasteNodes, closeContextMenu]);
+
+  // 배경 컨텍스트 메뉴 - 전체 선택
+  const handlePaneContextMenuSelectAll = useCallback(() => {
+    const state = useEditorStore.getState();
+    const allNodeKeys = Object.keys(state.nodes);
+    if (allNodeKeys.length > 0) {
+      selectMultipleNodes(allNodeKeys);
+      setSelectedNode(allNodeKeys[0]);
+    }
+    closeContextMenu();
+  }, [selectMultipleNodes, setSelectedNode, closeContextMenu]);
+
   return (
-    <div 
-      ref={canvasRef} 
-      className="h-full w-full outline-none" 
-      tabIndex={0} 
-      onMouseDown={handleCanvasMouseDown} 
-      onFocus={handleCanvasFocus} 
-      onBlur={handleCanvasBlur}
+    <div
+      ref={canvasRef}
+      className="h-full w-full outline-none relative"
+      tabIndex={0}
+      onMouseDown={handleCanvasMouseDown}
       onDrop={handleDrop}
       onDragOver={handleDragOver}
+      onClick={() => {
+        // 캔버스 클릭 시 컨텍스트 메뉴 닫기 (노드 클릭 등은 각각의 핸들러에서 처리)
+        if (contextMenu.visible) {
+          closeContextMenu();
+        }
+      }}
     >
       <ReactFlow
         nodes={nodes}
@@ -877,6 +1009,8 @@ export default function Canvas() {
         onNodeDragStop={handleNodeDragStop}
         onPaneClick={handlePaneClick}
         onConnect={handleConnect}
+        onNodeContextMenu={handleNodeContextMenu}
+        onPaneContextMenu={handlePaneContextMenu}
         onMove={(event, viewport) => {
           const rect = canvasRef.current?.getBoundingClientRect();
           const width = rect?.width ?? 0;
@@ -896,7 +1030,8 @@ export default function Canvas() {
         nodeTypes={nodeTypes}
         fitView
         className="bg-gray-50"
-        defaultViewport={{ x: 0, y: 0, zoom: 1 }}>
+        defaultViewport={{ x: 0, y: 0, zoom: 1 }}
+      >
         <Background variant={BackgroundVariant.Dots} gap={20} size={1} />
         <Controls />
         <MiniMap
@@ -913,6 +1048,61 @@ export default function Canvas() {
           className="bg-white border border-gray-200 rounded-lg"
         />
       </ReactFlow>
+
+      {/* 노드 컨텍스트 메뉴 */}
+      {contextMenu.visible && contextMenu.targetNodeId && (
+        <div
+          className="fixed z-50 bg-white border border-gray-200 rounded shadow-md text-sm py-1"
+          style={{ top: contextMenu.y, left: contextMenu.x }}
+          onClick={(e) => e.stopPropagation()}
+        >
+          <button
+            type="button"
+            className="block w-full px-3 py-1 text-left hover:bg-gray-100"
+            onClick={handleContextMenuCopy}
+          >
+            복사
+          </button>
+          <button
+            type="button"
+            className="block w-full px-3 py-1 text-left hover:bg-gray-100"
+            onClick={handleContextMenuDelete}
+          >
+            삭제
+          </button>
+          <button
+            type="button"
+            className="block w-full px-3 py-1 text-left hover:bg-gray-100"
+            onClick={handleContextMenuConvertType}
+          >
+            타입 변환 (Text ↔ Choice ↔ Input)
+          </button>
+        </div>
+      )}
+
+      {/* 배경 컨텍스트 메뉴 */}
+      {contextMenu.visible && !contextMenu.targetNodeId && (
+        <div
+          className="fixed z-50 bg-white border border-gray-200 rounded shadow-md text-sm py-1"
+          style={{ top: contextMenu.y, left: contextMenu.x }}
+          onClick={(e) => e.stopPropagation()}
+        >
+          <button
+            type="button"
+            className="block w-full px-3 py-1 text-left hover:bg-gray-100"
+            onClick={handlePaneContextMenuPaste}
+          >
+            붙여넣기
+          </button>
+          <button
+            type="button"
+            className="block w-full px-3 py-1 text-left hover:bg-gray-100"
+            onClick={handlePaneContextMenuSelectAll}
+          >
+            전체 선택
+          </button>
+        </div>
+      )}
     </div>
   );
 }

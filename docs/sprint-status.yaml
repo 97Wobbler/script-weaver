@@ -59,6 +59,6 @@ development_status:
   epic-2-retrospective: optional
 
   # Epic 3: 폴리싱 및 UX 개선
-  epic-3: backlog
-  STORY-004-폴리싱-UI-UX-개선: ready-for-dev
+  epic-3: done
+  STORY-004-폴리싱-UI-UX-개선: done
   epic-3-retrospective: optional

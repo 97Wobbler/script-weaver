@@ -1,42 +1,50 @@
-#root {
-  max-width: 1280px;
-  margin: 0 auto;
-  padding: 2rem;
-  text-align: center;
+/* 글로벌 레이아웃은 Tailwind로 제어하므로 기본 Vite 템플릿 스타일은 제거 */
+
+/* 
+ * 노드 생성 시 페이드 인 애니메이션
+ * React Flow는 노드 위치를 transform: translate(x, y)로 관리하므로
+ * transform 속성을 사용하면 충돌함. opacity만 사용.
+ */
+.react-flow__node.sw-node-animated {
+  animation: sw-node-fade-in 200ms ease-out;
 }
 
-.logo {
-  height: 6em;
-  padding: 1.5em;
-  will-change: filter;
-  transition: filter 300ms;
-}
-.logo:hover {
-  filter: drop-shadow(0 0 2em #646cffaa);
-}
-.logo.react:hover {
-  filter: drop-shadow(0 0 2em #61dafbaa);
-}
-
-@keyframes logo-spin {
+@keyframes sw-node-fade-in {
   from {
-    transform: rotate(0deg);
+    opacity: 0;
   }
   to {
-    transform: rotate(360deg);
+    opacity: 1;
   }
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  a:nth-of-type(2) .logo {
-    animation: logo-spin infinite 20s linear;
+/* 모달/오버레이 트랜지션 (템플릿 이름 편집, 시뮬레이터 등) */
+.sw-modal-backdrop {
+  animation: sw-backdrop-fade-in 150ms ease-out;
+}
+
+@keyframes sw-backdrop-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
   }
 }
 
-.card {
-  padding: 2em;
+.sw-modal-panel {
+  animation: sw-modal-zoom-in 170ms ease-out;
+  transform-origin: center center;
 }
 
-.read-the-docs {
-  color: #888;
+@keyframes sw-modal-zoom-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
 }
+
