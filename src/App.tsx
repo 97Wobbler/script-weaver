@@ -2,13 +2,13 @@ import React, { useState, useRef } from "react";
 import "./App.css";
 import Canvas from "./components/Canvas";
 import PropertyPanel from "./components/PropertyPanel";
-import StorageManager from "./components/StorageManager";
 import LocalizationTab from "./components/LocalizationTab";
 import { useLocalizationStore } from "./store/localizationStore";
 import LocalizationTools from "./components/LocalizationTools";
 import { useEditorStore } from "./store/editorStore";
 import { globalAsyncOperationManager, type SystemStatus } from "./store/asyncOperationManager";
 import { downloadFile, uploadFile } from "./utils/importExport";
+import { resetAllData } from "./utils/storageManager";
 import iconUrl from "../public/icon.svg";
 import SimulatorContainer from "./components/Simulator/SimulatorContainer";
 import {
@@ -17,14 +17,13 @@ import {
   DocumentArrowDownIcon,
   FolderOpenIcon,
   Squares2X2Icon,
-  ArrowsPointingOutIcon,
-  ListBulletIcon,
   FilmIcon,
   ChatBubbleLeftIcon,
   QueueListIcon,
   PencilSquareIcon,
   BoltIcon,
-  ArrowsRightLeftIcon,
+  ShareIcon,
+  TrashIcon,
 } from "@heroicons/react/24/outline";
 
 // 전역 토스트 상태 타입
@@ -398,6 +397,19 @@ function App() {
                 <FolderOpenIcon className="w-4 h-4" />
                 열기
               </button>
+              <button
+                onClick={() => {
+                  if (window.confirm("모든 로컬 데이터를 초기화하시겠습니까?\n이 작업은 되돌릴 수 없습니다.")) {
+                    resetAllData();
+                    showToast("모든 데이터가 초기화되었습니다.", "success");
+                    window.location.reload();
+                  }
+                }}
+                className="sw-btn flex items-center gap-1.5 text-red-600 hover:text-red-700"
+                title="로컬 저장공간 초기화">
+                <TrashIcon className="w-4 h-4" />
+                초기화
+              </button>
             </div>
             <span className="text-sm text-gray-600">MVP v0.1.0</span>
           </div>
@@ -464,7 +476,7 @@ function App() {
                     disabled={!canCreateNode}
                     className="w-full sw-btn flex items-center gap-2 !border-l-[3px] !border-l-[#fbbf24]"
                     title={!canCreateNode ? `노드 개수 제한 (${nodeCount}/${maxNodes})` : "새 조건 라우터 노드 추가"}>
-                    <ArrowsRightLeftIcon className="w-4 h-4 text-[#b45309]" />
+                    <ShareIcon className="w-4 h-4 text-[#b45309]" />
                     조건 라우터
                   </button>
                   <button
@@ -486,34 +498,11 @@ function App() {
                   <button
                     onClick={handleNewLayoutAll}
                     className="w-full sw-btn flex items-center gap-1.5"
-                    title="전체 캔버스의 모든 노드를 최적 배치합니다 (3단계 해결 방식)">
+                    title="전체 캔버스의 모든 노드를 최적 배치합니다">
                     <Squares2X2Icon className="w-4 h-4" />
                     전체 정렬
                   </button>
-                  <button
-                    onClick={handleNewLayoutChildren}
-                    disabled={!selectedNodeKey}
-                    className="w-full sw-btn flex items-center gap-1.5"
-                    title={selectedNodeKey ? `선택된 노드의 직접 자식들만 정렬합니다` : "노드를 선택해주세요"}>
-                    <ListBulletIcon className="w-4 h-4" />
-                    자식 정렬
-                  </button>
-                  <button
-                    onClick={handleNewLayoutDescendants}
-                    disabled={!selectedNodeKey}
-                    className="w-full sw-btn flex items-center gap-1.5"
-                    title={selectedNodeKey ? `선택된 노드의 모든 후손들을 정렬합니다` : "노드를 선택해주세요"}>
-                    <ArrowsPointingOutIcon className="w-4 h-4" />
-                    후손 정렬
-                  </button>
                 </div>
-              </div>
-
-              {/* 프로젝트 템플릿/씬 표시 제거 (상단 바/씬 노드로 대체) */}
-
-              {/* 저장 공간 관리 */}
-              <div className="border-t border-gray-200 pt-4">
-                <StorageManager showToast={showToast} />
               </div>
             </div>
           ) : (

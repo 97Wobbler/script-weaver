@@ -3,7 +3,7 @@ import { Handle, Position } from "reactflow";
 import type { NodeProps } from "reactflow";
 import type { ConditionRouterNodeWrapper, ConditionRouterNode } from "../../types/dialogue";
 import { useEditorStore } from "../../store/editorStore";
-import { ArrowsRightLeftIcon } from "@heroicons/react/24/outline";
+import { ShareIcon } from "@heroicons/react/24/outline";
 
 interface ConditionRouterNodeData {
 	router: ConditionRouterNode;
@@ -72,7 +72,7 @@ export default function ConditionRouterNodeComponent({ data, selected }: NodePro
 			<div className="sw-node-card__header sw-node-card__header--router">
 				<div className="flex items-center justify-between">
 					<div className="flex items-center gap-1.5">
-						<ArrowsRightLeftIcon className="w-3.5 h-3.5" />
+						<ShareIcon className="w-3.5 h-3.5" />
 						<span className="text-xs font-medium">조건 라우터</span>
 					</div>
 				</div>

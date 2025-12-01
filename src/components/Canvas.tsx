@@ -17,6 +17,7 @@ import {
   ArrowPathIcon,
   ClipboardIcon,
   Squares2X2Icon,
+  ArrowsPointingOutIcon,
 } from "@heroicons/react/24/outline";
 
 // React Flow nodeTypes는 컴포넌트 외부에서 정의하여 재생성 방지
@@ -1087,6 +1088,20 @@ export default function Canvas() {
           >
             <ArrowPathIcon className="w-4 h-4 text-gray-500" />
             타입 변환
+          </button>
+          <button
+            type="button"
+            className="flex items-center gap-2 w-full px-3 py-1.5 text-left hover:bg-gray-100"
+            onClick={() => {
+              const nodeKey = contextMenu.targetNodeId;
+              if (nodeKey) {
+                arrangeSelectedNodeDescendants(nodeKey, true);
+              }
+              closeContextMenu();
+            }}
+          >
+            <ArrowsPointingOutIcon className="w-4 h-4 text-gray-500" />
+            후손 정렬
           </button>
         </div>
       )}
