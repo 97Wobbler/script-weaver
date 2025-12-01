@@ -62,3 +62,8 @@ development_status:
   epic-3: done
   STORY-004-폴리싱-UI-UX-개선: done
   epic-3-retrospective: optional
+
+  # Epic 4: 에디터 디자인 시스템 & 비주얼 폴리싱
+  epic-4: backlog
+  STORY-006-에디터-디자인-폴리싱: ready-for-dev
+  epic-4-retrospective: optional

@@ -1,0 +1,130 @@
+<story-context id="bmad/bmm/workflows/4-implementation/story-context/STORY-006-에디터-디자인-폴리싱" v="1.0">
+  <metadata>
+    <epicId>4</epicId>
+    <storyId>4.1</storyId>
+    <title>에디터 디자인 폴리싱</title>
+    <status>ready-for-dev</status>
+    <generatedAt>2025-01-15</generatedAt>
+    <generator>BMAD Story Context (manually created)</generator>
+    <sourceStoryPath>docs/stories/STORY-006-에디터-디자인-폴리싱.md</sourceStoryPath>
+  </metadata>
+
+  <story>
+    <asA>ScriptWeaver 에디터를 사용하는 기획자</asA>
+    <iWant>일관된 폰트, 컬러, 아이콘 시스템이 적용된 깔끔한 에디터 UI</iWant>
+    <soThat>도구가 알록달록 산만하지 않고, 집중해서 대화 흐름을 설계할 수 있다</soThat>
+    <tasks>
+1. 타이포그래피 정리 (Pretendard 적용)
+   - Pretendard 폰트 의존성/로딩 방식 결정 (패키지 또는 CDN)
+   - 전역 스타일에 기본 폰트 스택 적용 (body, #root 등)
+   - 주요 레이아웃/컴포넌트에서 폰트 상속 확인
+
+2. 컬러 시스템 정의 및 토큰화
+   - Primary/Secondary/Neutral 컬러 팔레트 정의 (디자인 토큰 초안)
+   - CSS 변수 또는 별도 디자인 토큰 모듈로 정리
+   - 버튼/노드/패널/배경/보더에 토큰 적용, 하드코딩 색상 최소화
+
+3. 아이콘 시스템 도입 및 적용
+   - 사용할 아이콘 세트 선정 (예: Heroicons, Lucide 등)
+   - 의존성 추가 및 아이콘 래퍼 컴포넌트(또는 헬퍼) 정의
+   - 노드 추가 버튼 및 주요 액션 버튼의 이모지를 아이콘 + 텍스트로 교체
+
+4. 노드 비주얼 정리
+   - 노드 공통 카드 스타일 정의 (padding, border-radius, shadow, gap 등)
+   - 타입별 색상/강조 요소를 계열감 있게 재정의
+   - 기존 과도하게 튀는 색/스타일 정리
+
+5. 텍스트 선택 정책 정리
+   - 전역/컴포넌트별 user-select 정책 정의 문서화
+   - select-none / select-text 유틸리티 클래스(또는 Tailwind 유틸) 패턴 도입
+   - 실제 화면에서 불필요한 드래그가 사라지는지, 필요한 영역(대사/로그 등)은 선택 가능한지 검증
+    </tasks>
+  </story>
+
+  <acceptanceCriteria>
+- [ ] 에디터 UI 전체에 Pretendard가 기본 폰트로 적용된다.
+- [ ] 키 컬러/뉴트럴 컬러가 디자인 토큰(또는 CSS 변수) 형태로 정의되고, 주요 UI 요소에서 이를 사용한다.
+- [ ] 노드 추가 버튼 및 주요 액션 버튼의 이모지가 제거되고, 통일된 스타일의 아이콘으로 교체된다.
+- [ ] 노드 카드들의 색상/여백/라운드/그림자 스타일이 정리되어, 타입은 구분되지만 전반적으로 통일감 있는 느낌을 준다.
+- [ ] 불필요한 텍스트 드래그/선택이 발생하지 않으며, 필요한 영역(대사/로그 등)은 여전히 텍스트 선택이 가능하다.
+  </acceptanceCriteria>
+
+  <artifacts>
+    <docs>
+      <doc path="docs/epics.md" title="Epic 및 스토리 정의" section="Epic 4: 에디터 디자인 시스템 &amp; 비주얼 폴리싱">
+        에디터 디자인과 관련된 별도 Epic으로, 기존 기능 위에 비주얼 일관성과 브랜드 톤을 더하기 위한 작업입니다.
+      </doc>
+      <doc path="docs/stories/STORY-004-폴리싱-UI-UX-개선.md" title="STORY-004: 폴리싱 - UI/UX 개선" section="전체">
+        컨텍스트 메뉴, 애니메이션, 키보드 탐색 등 인터랙션 관점의 폴리싱 작업 기록입니다. STORY-006은 비주얼/브랜딩에 초점을 둡니다.
+      </doc>
+    </docs>
+    <code>
+      <artifact path="src/App.tsx" kind="component" symbol="App" lines="1-120" reason="전역 스타일/폰트 로딩 연계">
+        Pretendard 폰트 적용 및 전역 스타일과 연결되는 진입점입니다.
+      </artifact>
+      <artifact path="src/App.css" kind="stylesheet" symbol="global-styles" lines="1-200" reason="전역 스타일, 폰트, 컬러 토큰 정의 후보">
+        기본 폰트/컬러/애니메이션 스타일을 선언할 수 있는 위치입니다.
+      </artifact>
+      <artifact path="src/components/Canvas.tsx" kind="component" symbol="Canvas" lines="1-200" reason="노드 및 캔버스 비주얼 스타일링과 연계">
+        노드 및 캔버스 주변 UI의 클래스 구조를 이해하고, 새 디자인 토큰을 연결해야 합니다.
+      </artifact>
+      <artifact path="src/components/PropertyPanel.tsx" kind="component" symbol="PropertyPanel" lines="1-200" reason="우측 패널 스타일 및 폰트/컬러 적용 대상">
+        패널 헤더/섹션/폼 컨트롤에 새로운 폰트/컬러/아이콘 스타일을 적용해야 합니다.
+      </artifact>
+      <artifact path="src/components/nodes" kind="folder" symbol="nodes" lines="1-1" reason="각 노드 타입의 카드 스타일 및 아이콘 적용 대상">
+        TextNode, ChoiceNode, InputNode, SceneNode, EventNode, ConditionRouterNode 등 노드 비주얼 정의 위치입니다.
+      </artifact>
+      <artifact path="src/components" kind="folder" symbol="toolbar-and-buttons" lines="1-1" reason="노드 추가 버튼 및 주요 액션 버튼 위치">
+        이모지를 아이콘으로 교체해야 하는 툴바/버튼 컴포넌트들이 위치합니다.
+      </artifact>
+    </code>
+    <dependencies>
+      <ecosystem name="node">
+        <package name="react" version="^19.1.0"/>
+        <package name="react-dom" version="^19.1.0"/>
+        <package name="reactflow" version="^11.11.4"/>
+        <package name="zustand" version="^5.0.5"/>
+        <package name="typescript" version="~5.8.3"/>
+        <!-- Pretendard 및 아이콘 세트는 이 스토리에서 추가 결정 -->
+      </ecosystem>
+    </dependencies>
+  </artifacts>
+
+  <constraints>
+    <constraint>기존 기능/레이아웃을 크게 깨뜨리지 않는 선에서 스타일을 정리할 것 (기능 회귀 방지)</constraint>
+    <constraint>Pretendard 적용 시 번들 사이즈 및 로딩 전략 고려 (필요시 서브셋/가변 폰트 사용)</constraint>
+    <constraint>색상 콘트라스트를 충분히 확보하여 가독성과 기본 접근성을 해치지 말 것</constraint>
+    <constraint>아이콘 도입 시, 의미 전달이 명확한 아이콘을 선택하고 텍스트와 함께 사용할 것</constraint>
+    <constraint>텍스트 선택 정책 변경으로 인해 기존 편집/복사 플로우가 방해받지 않도록 할 것</constraint>
+  </constraints>
+
+  <interfaces>
+    <interface name="GlobalStyles" kind="stylesheet" signature=":root { --color-primary: ... }" path="src/App.css"/>
+    <interface name="NodeCard" kind="React component pattern" signature="&lt;div className=\"sw-node-card ...\"&gt;...&lt;/div&gt;" path="src/components/nodes"/>
+    <interface name="IconButton" kind="React component pattern" signature="&lt;button&gt;&lt;Icon /&gt; Label&lt;/button&gt;" path="src/components"/>
+  </interfaces>
+
+  <tests>
+    <standards>
+      프로젝트는 Vitest 단위 테스트와 Playwright E2E 테스트를 사용합니다. 본 스토리는 주로 시각적/스타일 변경이므로, 스냅샷 테스트나 E2E 기반의 최소한의 회귀 테스트를 권장합니다.
+    </standards>
+    <ideas>
+      <test acId="Pretendard 폰트 적용">
+        - 렌더된 루트 엘리먼트의 computed style에서 font-family에 Pretendard가 포함되는지 확인
+      </test>
+      <test acId="컬러 토큰 적용">
+        - 주요 버튼/노드 요소의 색상이 정의된 CSS 변수 값을 사용하는지 확인
+      </test>
+      <test acId="아이콘 교체">
+        - 노드 추가 버튼에서 이모지가 더 이상 사용되지 않고, 아이콘 컴포넌트가 렌더링되는지 확인
+      </test>
+      <test acId="노드 비주얼 정리">
+        - 각 노드 타입의 클래스/스타일을 스냅샷으로 기록하여, 과도한 색 사용이 제거되었는지 리뷰
+      </test>
+      <test acId="텍스트 선택 정책">
+        - 툴바/버튼/패널 헤더 등에서 텍스트 드래그가 되지 않는지 확인
+        - 대사/로그 영역에서는 여전히 텍스트 선택이 가능한지 확인
+      </test>
+    </ideas>
+  </tests>
+</story-context>
