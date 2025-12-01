@@ -46,13 +46,13 @@ story_location: "{project-root}/docs/stories"
 
 development_status:
   # Epic 1: G-02 씬/이벤트 시스템 완성
-  epic-1: backlog
+  epic-1: done
   STORY-000-Export-JSON-구조-변경: done
   STORY-001-onEnter-onExit-연결-기능: done
   epic-1-retrospective: optional
 
   # Epic 2: 사용자 경험 향상
-  epic-2: backlog
+  epic-2: done
   STORY-002-플로우-시뮬레이터: done
   STORY-003-InputDialogue-노드-UI: done
   STORY-005-ConditionRouterNode-노드-UI: done
