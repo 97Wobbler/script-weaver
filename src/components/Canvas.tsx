@@ -483,6 +483,78 @@ export default function Canvas() {
         state.updateDialogue(connection.source as string, updated);
         state.pushToHistory(`onTrySkip 연결: ${connection.source} → ${connection.target}`);
         return;
+      } else if (connection.sourceHandle?.startsWith("condition-") || connection.sourceHandle === "default-next-target") {
+        // ConditionRouterNode → 타겟 노드 연결 (v3.0)
+        const state = useEditorStore.getState();
+        const sourceNode = state.nodes[connection.source as string];
+        const targetNode = state.nodes[connection.target as string];
+
+        if (!sourceNode || sourceNode.nodeType !== "condition-router") {
+          return;
+        }
+        if (!targetNode) {
+          return;
+        }
+
+        // ConditionRouter → ConditionRouter 연결은 금지 (아키텍처 규칙)
+        if (targetNode.nodeType === "condition-router") {
+          state.showToast?.("ConditionRouter → ConditionRouter 연결은 허용되지 않습니다.", "warning");
+          return;
+        }
+
+        const routerNode = sourceNode as ConditionRouterNodeWrapper;
+        const targetType = targetNode.nodeType === "event" ? "event" : "dialogue";
+
+        let updatedRouter = routerNode.router;
+
+        if (connection.sourceHandle === "default-next-target") {
+          // 기본 연결 설정
+          updatedRouter = {
+            ...updatedRouter,
+            defaultNextTarget: {
+              ...(updatedRouter.defaultNextTarget || {}),
+              targetType,
+              targetKey: connection.target as string,
+            },
+          };
+        } else {
+          const conditionKey = connection.sourceHandle!.replace("condition-", "");
+          const condition = updatedRouter.conditions[conditionKey];
+          if (!condition) {
+            return;
+          }
+
+          updatedRouter = {
+            ...updatedRouter,
+            conditions: {
+              ...updatedRouter.conditions,
+              [conditionKey]: {
+                ...condition,
+                nextTarget: {
+                  ...(condition.nextTarget || { targetType, targetKey: "" }),
+                  targetType,
+                  targetKey: connection.target as string,
+                },
+              },
+            },
+          };
+        }
+
+        const updatedNode: ConditionRouterNodeWrapper = {
+          ...routerNode,
+          router: updatedRouter,
+        };
+
+        useEditorStore.setState((s) => ({
+          ...s,
+          nodes: {
+            ...s.nodes,
+            [connection.source as string]: updatedNode,
+          },
+        }));
+
+        state.pushToHistory?.(`ConditionRouter 연결: ${connection.source} → ${connection.target}`);
+        return;
       } else if (connection.sourceHandle === "event-output") {
         // v3.0: 이벤트 노드 → 대화 노드 연결 (이벤트 노드의 단일 자식)
         const state = useEditorStore.getState();

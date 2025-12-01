@@ -508,66 +508,18 @@ export default function PropertyPanel() {
                           />
                         </div>
 
-                        {/* nextTarget 연결 UI */}
+                        {/* nextTarget 연결 상태 표시 (핸들 기반 연결) */}
                         <div>
-                          <label className="block text-xs text-gray-600 mb-1">연결 대상</label>
-                          <div className="space-y-2">
-                            <select
-                              value={condition.nextTarget.targetType}
-                              onChange={(e) => {
-                                handleUpdateConditionNextTarget(conditionKey, {
-                                  ...condition.nextTarget,
-                                  targetType: e.target.value as "event" | "dialogue" | "condition-router",
-                                });
-                              }}
-                              className="w-full px-2 py-1 text-sm border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-orange-500"
-                            >
-                              <option value="dialogue">대화</option>
-                              <option value="event">이벤트</option>
-                              <option value="condition-router" disabled>조건 라우터 (금지)</option>
-                            </select>
-                            <select
-                              value={condition.nextTarget.targetKey}
-                              onChange={(e) => {
-                                handleUpdateConditionNextTarget(conditionKey, {
-                                  ...condition.nextTarget,
-                                  targetKey: e.target.value,
-                                });
-                              }}
-                              className="w-full px-2 py-1 text-sm border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-orange-500"
-                            >
-                              <option value="">선택하세요</option>
-                              {availableNodeKeys
-                                .filter(key => {
-                                  const node = nodes[key];
-                                  if (condition.nextTarget.targetType === "dialogue") {
-                                    return node.nodeType === "dialogue";
-                                  } else if (condition.nextTarget.targetType === "event") {
-                                    return node.nodeType === "event";
-                                  }
-                                  return false;
-                                })
-                                .map(key => (
-                                  <option key={key} value={key}>
-                                    {key} ({nodes[key].nodeType})
-                                  </option>
-                                ))}
-                            </select>
-                            {condition.nextTarget.description && (
-                              <input
-                                type="text"
-                                value={condition.nextTarget.description}
-                                onChange={(e) => {
-                                  handleUpdateConditionNextTarget(conditionKey, {
-                                    ...condition.nextTarget,
-                                    description: e.target.value,
-                                  });
-                                }}
-                                placeholder="연결 설명 (선택적)"
-                                className="w-full px-2 py-1 text-sm border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-orange-500"
-                              />
-                            )}
-                          </div>
+                          <label className="block text-xs text-gray-600 mb-1">연결 상태 (캔버스에서 핸들로 연결)</label>
+                          {condition.nextTarget && condition.nextTarget.targetKey ? (
+                            <p className="text-xs text-gray-600">
+                              → {condition.nextTarget.targetType}: {condition.nextTarget.targetKey}
+                            </p>
+                          ) : (
+                            <p className="text-xs text-gray-400 italic">
+                              아직 연결되지 않았습니다. 노드 오른쪽의 조건 핸들을 드래그하여 연결하세요.
+                            </p>
+                          )}
                         </div>
                       </div>
                     );
@@ -576,65 +528,22 @@ export default function PropertyPanel() {
               )}
             </div>
 
-            {/* Default Next Target */}
+            {/* Default Next Target (기본 연결) */}
             <div className="pt-4 border-t border-gray-200">
               <h4 className="text-md font-medium text-gray-900 mb-2">기본 연결 (defaultNextTarget)</h4>
-              <p className="text-xs text-gray-500 mb-2">모든 조건이 불일치할 때 이동할 대상 (선택적)</p>
+              <p className="text-xs text-gray-500 mb-2">
+                모든 조건이 불일치할 때 이동할 대상입니다. 노드 오른쪽 하단의 핸들을 드래그하여 연결하세요.
+              </p>
               {routerNode.router.defaultNextTarget ? (
                 <div className="space-y-2">
-                  <select
-                    value={routerNode.router.defaultNextTarget.targetType}
-                    onChange={(e) => {
-                      handleUpdateDefaultNextTarget({
-                        ...routerNode.router.defaultNextTarget!,
-                        targetType: e.target.value as "event" | "dialogue" | "condition-router",
-                      });
-                    }}
-                    className="w-full px-2 py-1 text-sm border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-orange-500"
-                  >
-                    <option value="dialogue">대화</option>
-                    <option value="event">이벤트</option>
-                    <option value="condition-router" disabled>조건 라우터 (금지)</option>
-                  </select>
-                  <select
-                    value={routerNode.router.defaultNextTarget.targetKey}
-                    onChange={(e) => {
-                      handleUpdateDefaultNextTarget({
-                        ...routerNode.router.defaultNextTarget!,
-                        targetKey: e.target.value,
-                      });
-                    }}
-                    className="w-full px-2 py-1 text-sm border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-orange-500"
-                  >
-                    <option value="">선택하세요</option>
-                    {availableNodeKeys
-                      .filter(key => {
-                        const node = nodes[key];
-                        if (routerNode.router.defaultNextTarget?.targetType === "dialogue") {
-                          return node.nodeType === "dialogue";
-                        } else if (routerNode.router.defaultNextTarget?.targetType === "event") {
-                          return node.nodeType === "event";
-                        }
-                        return false;
-                      })
-                      .map(key => (
-                        <option key={key} value={key}>
-                          {key} ({nodes[key].nodeType})
-                        </option>
-                      ))}
-                  </select>
-                  <input
-                    type="text"
-                    value={routerNode.router.defaultNextTarget.description || ""}
-                    onChange={(e) => {
-                      handleUpdateDefaultNextTarget({
-                        ...routerNode.router.defaultNextTarget!,
-                        description: e.target.value,
-                      });
-                    }}
-                    placeholder="연결 설명 (선택적)"
-                    className="w-full px-2 py-1 text-sm border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-orange-500"
-                  />
+                  <p className="text-xs text-gray-600">
+                    → {routerNode.router.defaultNextTarget.targetType}: {routerNode.router.defaultNextTarget.targetKey}
+                  </p>
+                  {routerNode.router.defaultNextTarget.description && (
+                    <p className="text-xs text-gray-500 italic">
+                      {routerNode.router.defaultNextTarget.description}
+                    </p>
+                  )}
                   <button
                     onClick={() => handleUpdateDefaultNextTarget(undefined)}
                     className="w-full px-2 py-1 text-xs text-red-600 hover:text-red-800 hover:bg-red-50 rounded transition-colors"
@@ -643,17 +552,7 @@ export default function PropertyPanel() {
                   </button>
                 </div>
               ) : (
-                <button
-                  onClick={() => {
-                    handleUpdateDefaultNextTarget({
-                      targetType: "dialogue",
-                      targetKey: "",
-                    });
-                  }}
-                  className="w-full px-3 py-2 text-sm border border-gray-300 rounded-md hover:bg-gray-50 transition-colors"
-                >
-                  기본 연결 추가
-                </button>
+                <p className="text-xs text-gray-400 italic">아직 기본 연결이 설정되지 않았습니다.</p>
               )}
             </div>
 
