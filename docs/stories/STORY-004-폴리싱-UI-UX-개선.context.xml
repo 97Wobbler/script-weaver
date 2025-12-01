@@ -1,0 +1,192 @@
+<story-context id="STORY-004" v="1.0">
+  <metadata>
+    <epicId>3</epicId>
+    <storyId>1</storyId>
+    <title>폴리싱 - UI/UX 개선</title>
+    <status>ready-for-dev</status>
+    <generatedAt>2025-01-15</generatedAt>
+    <generator>BMAD Story Context Workflow</generator>
+    <sourceStoryPath>docs/stories/STORY-004-폴리싱-UI-UX-개선.md</sourceStoryPath>
+  </metadata>
+
+  <story>
+    <asA>ScriptWeaver를 사용하는 기획자</asA>
+    <iWant>더 나은 사용성과 시각적 피드백을 원한다</iWant>
+    <soThat>작업 효율이 높아지고 편집 경험이 개선된다</soThat>
+    <tasks>
+      <task id="T1" priority="high">노드 우클릭 컨텍스트 메뉴 구현</task>
+      <task id="T2" priority="high">장면 시작 노드 시각적 표시</task>
+      <task id="T3" priority="medium">키보드 탐색 및 ARIA 라벨 접근성</task>
+      <task id="T4" priority="medium">노드 생성/삭제 애니메이션</task>
+      <task id="T5" priority="low">모달/패널 트랜지션</task>
+    </tasks>
+  </story>
+
+  <acceptanceCriteria>
+    <criterion id="AC-01">노드 우클릭 시 컨텍스트 메뉴 표시</criterion>
+    <criterion id="AC-02">컨텍스트 메뉴의 모든 항목(복사, 붙여넣기, 삭제, 타입 변환, 속성 편집) 동작</criterion>
+    <criterion id="AC-03">시작 노드가 시각적으로 구분됨 (startNodeKey로 지정된 노드)</criterion>
+    <criterion id="AC-04">Tab/Enter 키보드 탐색 동작</criterion>
+    <criterion id="AC-05">ARIA 라벨이 모든 인터랙티브 요소에 적용됨</criterion>
+    <criterion id="AC-06">노드 생성/삭제 애니메이션 부드럽게 동작</criterion>
+    <criterion id="AC-07">모달/패널 트랜지션 자연스러움</criterion>
+  </acceptanceCriteria>
+
+  <artifacts>
+    <docs>
+      <doc>
+        <path>docs/01-product/prd.md</path>
+        <title>PRD - 웹 기반 Dialogue Editor</title>
+        <section>Phase 3: 폴리싱, 비기능 요건 - 접근성</section>
+        <snippet>기본 키보드 탐색, 폼 ARIA 라벨. Phase 3 폴리싱에서 시각적 개선, 애니메이션 및 트랜지션 추가.</snippet>
+      </doc>
+      <doc>
+        <path>docs/02-architecture/architecture.md</path>
+        <title>Architecture Document</title>
+        <section>컴포넌트 구조, 주요 설계 패턴</section>
+        <snippet>Presentation Layer (Canvas, PropertyPanel), Observer Pattern (Zustand Subscriptions)으로 상태 변경 자동 감지.</snippet>
+      </doc>
+      <doc>
+        <path>docs/epics.md</path>
+        <title>Epic 및 스토리 정의</title>
+        <section>Epic 3: 폴리싱 및 UX 개선</section>
+        <snippet>노드 우클릭 메뉴, 장면 시작 노드 표시, 접근성 개선, 애니메이션. 스토리 포인트 8.</snippet>
+      </doc>
+    </docs>
+    <code>
+      <file>
+        <path>src/components/Canvas.tsx</path>
+        <kind>component</kind>
+        <symbol>Canvas</symbol>
+        <lines>전체</lines>
+        <reason>노드 우클릭 이벤트 핸들링, 키보드 탐색 (tabIndex 존재), 애니메이션 추가 위치</reason>
+      </file>
+      <file>
+        <path>src/components/PropertyPanel.tsx</path>
+        <kind>component</kind>
+        <symbol>PropertyPanel</symbol>
+        <lines>전체</lines>
+        <reason>트랜지션 효과, ARIA 라벨 적용 대상</reason>
+      </file>
+      <file>
+        <path>src/components/nodes/TextNode.tsx</path>
+        <kind>node-component</kind>
+        <symbol>TextNode</symbol>
+        <lines>전체</lines>
+        <reason>시작 노드 시각적 표시 적용 대상, 애니메이션 적용 대상</reason>
+      </file>
+      <file>
+        <path>src/components/nodes/ChoiceNode.tsx</path>
+        <kind>node-component</kind>
+        <symbol>ChoiceNode</symbol>
+        <lines>전체</lines>
+        <reason>시작 노드 시각적 표시 적용 대상, 애니메이션 적용 대상</reason>
+      </file>
+      <file>
+        <path>src/components/nodes/InputNode.tsx</path>
+        <kind>node-component</kind>
+        <symbol>InputNode</symbol>
+        <lines>전체</lines>
+        <reason>시작 노드 시각적 표시 적용 대상, 애니메이션 적용 대상</reason>
+      </file>
+      <file>
+        <path>src/components/nodes/SceneNode.tsx</path>
+        <kind>node-component</kind>
+        <symbol>SceneNode</symbol>
+        <lines>전체</lines>
+        <reason>startNodeKey 데이터 보유, 시작 노드 연결 관계 확인</reason>
+      </file>
+      <file>
+        <path>src/store/editorStore.ts</path>
+        <kind>store</kind>
+        <symbol>useEditorStore</symbol>
+        <lines>전체</lines>
+        <reason>노드 복사/붙여넣기/삭제 로직, convertNodeType 함수 제공</reason>
+      </file>
+      <file>
+        <path>src/App.tsx</path>
+        <kind>component</kind>
+        <symbol>App</symbol>
+        <lines>전체</lines>
+        <reason>루트 컴포넌트, 모달/패널 트랜지션 적용 위치</reason>
+      </file>
+    </code>
+    <dependencies>
+      <ecosystem name="npm">
+        <package name="react" version="^19.1.0" />
+        <package name="reactflow" version="^11.11.4" />
+        <package name="zustand" version="^5.0.5" />
+        <package name="tailwindcss" version="^4.1.8" />
+      </ecosystem>
+      <notes>
+        - 애니메이션: Tailwind CSS transition 클래스 또는 CSS @keyframes 사용
+        - 컨텍스트 메뉴: 순수 React 구현 (별도 라이브러리 불필요)
+        - 접근성: 기본 HTML 속성 (aria-*, role) 활용
+      </notes>
+    </dependencies>
+  </artifacts>
+
+  <constraints>
+    <constraint type="pattern">React Flow 노드 커스터마이징 패턴 준수</constraint>
+    <constraint type="pattern">Zustand store를 통한 상태 관리</constraint>
+    <constraint type="performance">100개 노드 제한 유지 (애니메이션 성능 고려)</constraint>
+    <constraint type="ux">컨텍스트 메뉴 클릭 외부 시 자동 닫힘</constraint>
+    <constraint type="accessibility">WCAG 2.1 Level A 기본 준수</constraint>
+    <constraint type="browser">Chromium 105+, Firefox 100+, Safari 15+ 지원</constraint>
+  </constraints>
+
+  <interfaces>
+    <interface>
+      <name>onContextMenu handler</name>
+      <kind>event-handler</kind>
+      <signature>onContextMenu?: (event: React.MouseEvent, node: Node) => void</signature>
+      <path>src/components/Canvas.tsx</path>
+      <notes>React Flow 노드에 onContextMenu 이벤트 핸들러 추가</notes>
+    </interface>
+    <interface>
+      <name>convertNodeType</name>
+      <kind>store-method</kind>
+      <signature>convertNodeType(nodeKey: string, targetType: "text" | "choice" | "input"): void</signature>
+      <path>src/store/editorStore.ts</path>
+      <notes>컨텍스트 메뉴 "타입 변환" 기능에 활용</notes>
+    </interface>
+    <interface>
+      <name>startNodeKey</name>
+      <kind>data-field</kind>
+      <signature>scene.startNodeKey?: string</signature>
+      <path>src/types/dialogue.ts</path>
+      <notes>SceneNode의 시작 노드 참조, 시각적 표시에 활용</notes>
+    </interface>
+    <interface>
+      <name>deleteNode</name>
+      <kind>store-method</kind>
+      <signature>deleteNode(nodeKey: string): void</signature>
+      <path>src/store/editorStore.ts</path>
+      <notes>컨텍스트 메뉴 "삭제" 기능에 활용</notes>
+    </interface>
+  </interfaces>
+
+  <tests>
+    <standards>
+      Vitest (unit/integration), Playwright (E2E) 테스트 프레임워크 사용.
+      - Unit 테스트: tests/unit/ - 개별 함수/컴포넌트 로직
+      - Integration 테스트: tests/integration/ - 컴포넌트 간 상호작용
+      - E2E 테스트: tests/e2e/ - 사용자 시나리오 기반
+      @testing-library/react 및 @testing-library/jest-dom 사용.
+    </standards>
+    <locations>
+      <location>tests/unit/STORY-004-*.test.ts</location>
+      <location>tests/integration/STORY-004-*.test.tsx</location>
+      <location>tests/e2e/STORY-004-*.spec.ts</location>
+    </locations>
+    <ideas>
+      <idea ac="AC-01">E2E: 노드 우클릭 시 컨텍스트 메뉴 표시 확인</idea>
+      <idea ac="AC-02">E2E: 컨텍스트 메뉴 각 항목 클릭 시 동작 확인 (복사/삭제/타입 변환)</idea>
+      <idea ac="AC-03">Integration: SceneNode의 startNodeKey와 연결된 노드에 시각적 표시 확인</idea>
+      <idea ac="AC-04">E2E: Tab 키로 노드 간 포커스 이동, Enter로 선택 확인</idea>
+      <idea ac="AC-05">Unit: 인터랙티브 요소에 aria-label 속성 존재 여부</idea>
+      <idea ac="AC-06">Visual: 노드 추가/삭제 시 애니메이션 트랜지션 확인</idea>
+      <idea ac="AC-07">Visual: 모달/패널 열기/닫기 트랜지션 확인</idea>
+    </ideas>
+  </tests>
+</story-context>

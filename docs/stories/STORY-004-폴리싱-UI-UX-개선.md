@@ -64,5 +64,17 @@ MVP 완성 후 사용자 경험을 개선하는 폴리싱 작업입니다. 우�
 
 **우선순위**: 🟢 **낮음** (MVP 완성 후 개선)
 **스토리 포인트**: 8
+**상태**: ready-for-dev
 
+---
 
+## 📁 Dev Agent Record
+
+### Context Reference
+- `docs/stories/STORY-004-폴리싱-UI-UX-개선.context.xml`
+
+### Implementation Notes
+(개발 시 작성)
+
+### Test Files
+(테스트 작성 시 추가)
