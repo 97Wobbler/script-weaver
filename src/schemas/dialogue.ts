@@ -25,9 +25,6 @@ export const BaseDialogueSchema = z.object({
   // 키 참조 필드 (LocalizationStore 연동)
   speakerKeyRef: z.string().optional(),
   textKeyRef: z.string().optional(),
-  // 콜백 키
-  onEnterCallbackKey: z.string().optional(),
-  onExitCallbackKey: z.string().optional(),
   // 스킵 가능 여부 및 onTrySkip 연결 정보 (v3.0: DialogueTarget 타입 사용)
   isSkippable: z.boolean().optional(),
   onTrySkipTarget: DialogueTargetSchema.optional(),

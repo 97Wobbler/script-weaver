@@ -792,7 +792,7 @@ export default function Canvas() {
             sceneKeysToDelete.length + eventKeysToDelete.length + conditionRouterKeysToDelete.length + dialogueKeysToDelete.length;
           if (store.showToast && totalDeleted > 0) {
             store.showToast(
-              `삭제됨 — 씬: ${sceneKeysToDelete.length}, 이벤트: ${eventKeysToDelete.length}, 조건 라우터: ${conditionRouterKeysToDelete.length}, 대화: ${dialogueKeysToDelete.length}`,
+              `삭제됨 — 씬: ${sceneKeysToDelete.length}, 이벤트: ${eventKeysToDelete.length}, 조건: ${conditionRouterKeysToDelete.length}, 대화: ${dialogueKeysToDelete.length}`,
               "success"
             );
           }

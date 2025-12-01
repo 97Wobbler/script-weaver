@@ -73,7 +73,7 @@ export default function ConditionRouterNodeComponent({ data, selected }: NodePro
 				<div className="flex items-center justify-between">
 					<div className="flex items-center gap-1.5">
 						<ShareIcon className="w-3.5 h-3.5" />
-						<span className="text-xs font-medium">조건 라우터</span>
+						<span className="text-xs font-medium">조건</span>
 					</div>
 				</div>
 			</div>
@@ -93,14 +93,9 @@ export default function ConditionRouterNodeComponent({ data, selected }: NodePro
 									onMouseEnter={() => setIsHovering({ ...isHovering, [conditionKey]: true })}
 									onMouseLeave={() => setIsHovering({ ...isHovering, [conditionKey]: false })}
 								>
-									<div className="text-xs text-gray-600 mb-1">
-										<span className="font-medium">조건 {index + 1}:</span> {condition.description || "(설명 없음)"}
-									</div>
-									{condition.nextTarget && condition.nextTarget.targetKey && (
-										<div className="text-xs text-gray-500 mt-1">
-											→ {condition.nextTarget.targetType}: {condition.nextTarget.targetKey}
-										</div>
-									)}
+								<div className="text-xs text-gray-600">
+									<span className="font-medium">조건 {index + 1}:</span> {condition.description || "(설명 없음)"}
+								</div>
 
 									{/* 각 조건별 출력 핸들 - 슬롯 중앙 정렬 */}
 									<Handle
@@ -131,23 +126,6 @@ export default function ConditionRouterNodeComponent({ data, selected }: NodePro
 				{/* Default Next Target 슬롯 (항상 표시) */}
 				<div className="mt-2 pt-2 border-t border-gray-200 relative">
 					<div className="text-xs text-gray-500 uppercase tracking-wide">기본 연결</div>
-					{router.defaultNextTarget && router.defaultNextTarget.targetKey ? (
-						<>
-							<div className="text-xs text-gray-600 mt-1">
-								<span className="font-medium">타입:</span> {router.defaultNextTarget.targetType}
-							</div>
-							<div className="text-xs text-gray-600">
-								<span className="font-medium">키:</span> {router.defaultNextTarget.targetKey}
-							</div>
-							{router.defaultNextTarget.description && (
-								<div className="text-xs text-gray-500 italic mt-1">{router.defaultNextTarget.description}</div>
-							)}
-						</>
-					) : (
-						<div className="text-xs text-gray-400 italic mt-1">
-							아직 기본 연결이 설정되지 않았습니다. 오른쪽 핸들을 드래그하여 연결하세요.
-						</div>
-					)}
 
 					{/* Default Next Target handle - 기본 연결 슬롯 중앙 정렬 */}
 					<Handle

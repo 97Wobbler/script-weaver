@@ -32,9 +32,6 @@ export interface BaseDialogue {
   speakerKeyRef?: string;
   textKeyRef?: string;
 
-  // 기존 콜백 키들
-  onEnterCallbackKey?: string;
-  onExitCallbackKey?: string;
   isSkippable?: boolean;
   // v3.0: onTrySkip 연결 대상 (DialogueTarget 타입 사용)
   onTrySkipTarget?: DialogueTarget;

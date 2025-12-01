@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useRef } from "react";
 import { useEditorStore } from "../store/editorStore";
 import { DialogueSpeed } from "../types/dialogue";
-import { calculateOnEnterForUI, calculateOnExitForUI } from "../utils/eventCalculations";
 
 interface LocalTextState {
   speakerText: string;
@@ -26,7 +25,7 @@ export default function PropertyPanel() {
     pushToHistoryWithTextEdit,
     convertNodeType,
     updateSceneNode,
-    setSelectedNode,
+    updateEventNode,
   } = useEditorStore();
 
 
@@ -274,9 +273,6 @@ export default function PropertyPanel() {
           <div className="space-y-6">
             <div>
               <h3 className="text-lg font-semibold text-gray-900 mb-2">씬 노드</h3>
-              <div className="text-sm text-gray-600 space-y-1">
-                <p>노드 ID: {selectedNode.nodeKey}</p>
-              </div>
             </div>
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">씬 이름 (Scene Key)</label>
@@ -318,9 +314,6 @@ export default function PropertyPanel() {
           <div className="space-y-6">
             <div>
               <h3 className="text-lg font-semibold text-gray-900 mb-2">이벤트 노드</h3>
-              <div className="text-sm text-gray-600 space-y-1">
-                <p>노드 ID: {selectedNode.nodeKey}</p>
-              </div>
             </div>
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">이벤트 키 (Event Key)</label>
@@ -328,14 +321,7 @@ export default function PropertyPanel() {
                 type="text"
                 value={eventNode.event.eventKey}
                 onChange={(e) => {
-                  const updatedNode = {
-                    ...eventNode,
-                    event: {
-                      ...eventNode.event,
-                      eventKey: e.target.value,
-                    },
-                  };
-                  updateDialogue(selectedNode.nodeKey, updatedNode as any);
+                  updateEventNode(selectedNode.nodeKey, e.target.value, eventNode.event.description);
                 }}
                 placeholder="이벤트 키를 입력하세요"
                 className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
@@ -346,14 +332,7 @@ export default function PropertyPanel() {
               <textarea
                 value={eventNode.event.description || ''}
                 onChange={(e) => {
-                  const updatedNode = {
-                    ...eventNode,
-                    event: {
-                      ...eventNode.event,
-                      description: e.target.value,
-                    },
-                  };
-                  updateDialogue(selectedNode.nodeKey, updatedNode as any);
+                  updateEventNode(selectedNode.nodeKey, eventNode.event.eventKey, e.target.value);
                 }}
                 placeholder="기획자용 이벤트 설명 (주석)"
                 rows={3}
@@ -476,10 +455,7 @@ export default function PropertyPanel() {
         <div className="flex-1 overflow-y-auto p-4 min-h-0">
           <div className="space-y-6">
             <div>
-              <h3 className="text-lg font-semibold text-gray-900 mb-2">조건 라우터 노드</h3>
-              <div className="text-sm text-gray-600 space-y-1">
-                <p>노드 ID: {selectedNode.nodeKey}</p>
-              </div>
+              <h3 className="text-lg font-semibold text-gray-900 mb-2">조건 노드</h3>
             </div>
 
             {/* Conditions 관리 */}
@@ -524,19 +500,6 @@ export default function PropertyPanel() {
                           />
                         </div>
 
-                        {/* nextTarget 연결 상태 표시 (핸들 기반 연결) */}
-                        <div>
-                          <label className="block text-xs text-gray-600 mb-1">연결 상태 (캔버스에서 핸들로 연결)</label>
-                          {condition.nextTarget && condition.nextTarget.targetKey ? (
-                            <p className="text-xs text-gray-600">
-                              → {condition.nextTarget.targetType}: {condition.nextTarget.targetKey}
-                            </p>
-                          ) : (
-                            <p className="text-xs text-gray-400 italic">
-                              아직 연결되지 않았습니다. 노드 오른쪽의 조건 핸들을 드래그하여 연결하세요.
-                            </p>
-                          )}
-                        </div>
                       </div>
                     );
                   })}
@@ -544,37 +507,10 @@ export default function PropertyPanel() {
               )}
             </div>
 
-            {/* Default Next Target (기본 연결) */}
-            <div className="pt-4 border-t border-gray-200">
-              <h4 className="text-md font-medium text-gray-900 mb-2">기본 연결 (defaultNextTarget)</h4>
-              <p className="text-xs text-gray-500 mb-2">
-                모든 조건이 불일치할 때 이동할 대상입니다. 노드 오른쪽 하단의 핸들을 드래그하여 연결하세요.
-              </p>
-              {routerNode.router.defaultNextTarget ? (
-                <div className="space-y-2">
-                  <p className="text-xs text-gray-600">
-                    → {routerNode.router.defaultNextTarget.targetType}: {routerNode.router.defaultNextTarget.targetKey}
-                  </p>
-                  {routerNode.router.defaultNextTarget.description && (
-                    <p className="text-xs text-gray-500 italic">
-                      {routerNode.router.defaultNextTarget.description}
-                    </p>
-                  )}
-                  <button
-                    onClick={() => handleUpdateDefaultNextTarget(undefined)}
-                    className="w-full px-2 py-1 text-xs text-red-600 hover:text-red-800 hover:bg-red-50 rounded transition-colors"
-                  >
-                    기본 연결 제거
-                  </button>
-                </div>
-              ) : (
-                <p className="text-xs text-gray-400 italic">아직 기본 연결이 설정되지 않았습니다.</p>
-              )}
-            </div>
 
             <div className="pt-4 border-t border-gray-200">
               <p className="text-xs text-gray-500">
-                조건 라우터 노드는 입력값 또는 플레이어 상태를 기반으로 조건부 분기를 수행합니다.
+                조건 노드는 입력값 또는 플레이어 상태를 기반으로 조건부 분기를 수행합니다.
                 기획자는 각 조건에 메모만 작성하고, 실제 조건 판별 로직은 개발자가 구현합니다.
               </p>
             </div>
@@ -602,22 +538,6 @@ export default function PropertyPanel() {
   const dialogueNode = selectedNode as import('../types/dialogue').EditorNodeWrapper;
   const currentSpeed = dialogueNode.dialogue.speed || "NORMAL";
 
-  // STORY-001: onEnter/onExit 계산 (공통 유틸리티 사용)
-  const onEnterInfo = calculateOnEnterForUI(dialogueNode, nodes);
-  const onExitInfo = calculateOnExitForUI(dialogueNode, nodes);
-
-  const handleOnEnterClick = () => {
-    if (onEnterInfo?.eventNodeKey) {
-      setSelectedNode(onEnterInfo.eventNodeKey);
-    }
-  };
-
-  const handleOnExitClick = () => {
-    if (onExitInfo?.eventNodeKey) {
-      setSelectedNode(onExitInfo.eventNodeKey);
-    }
-  };
-
   return (
     <aside
       ref={panelRef}
@@ -629,9 +549,6 @@ export default function PropertyPanel() {
         <div className="space-y-6">
           <div>
             <h3 className="text-lg font-semibold text-gray-900 mb-2">노드 속성</h3>
-            <div className="text-sm text-gray-600 space-y-1">
-              <p>노드 ID: {selectedNode.nodeKey}</p>
-            </div>
           </div>
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">노드 타입</label>
@@ -682,73 +599,6 @@ export default function PropertyPanel() {
                 </div>
               </div>
             )}
-            {/* STORY-001: onEnter/onExit 표시 섹션 */}
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">onEnter / onExit</label>
-              <div className="space-y-2">
-                <div className="p-3 border border-gray-200 rounded-md bg-gray-50">
-                  <div className="space-y-3">
-                    <div>
-                      <label className="block text-xs text-gray-600 mb-1">onEnter (수동 입력)</label>
-                      <input
-                        type="text"
-                        value={dialogueNode.dialogue.onEnterCallbackKey || ""}
-                        onChange={(e) => {
-                          updateDialogue(selectedNode.nodeKey, {
-                            onEnterCallbackKey: e.target.value || undefined,
-                          });
-                        }}
-                        placeholder="수동으로 이벤트 키 입력 (우선순위 높음)"
-                        className="w-full px-2 py-1 text-sm border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-blue-500"
-                      />
-                      <div className="mt-1">
-                        <label className="block text-xs text-gray-500 mb-1">자동 계산 결과</label>
-                        {onEnterInfo && !dialogueNode.dialogue.onEnterCallbackKey ? (
-                          <div
-                            onClick={onEnterInfo.eventNodeKey ? handleOnEnterClick : undefined}
-                            className={`text-sm ${onEnterInfo.eventNodeKey ? "text-blue-600 cursor-pointer hover:underline" : "text-gray-700"}`}
-                          >
-                            {onEnterInfo.eventKey}
-                          </div>
-                        ) : (
-                          <div className="text-sm text-gray-400">없음</div>
-                        )}
-                      </div>
-                    </div>
-                    <div>
-                      <label className="block text-xs text-gray-600 mb-1">onExit (수동 입력)</label>
-                      <input
-                        type="text"
-                        value={dialogueNode.dialogue.onExitCallbackKey || ""}
-                        onChange={(e) => {
-                          updateDialogue(selectedNode.nodeKey, {
-                            onExitCallbackKey: e.target.value || undefined,
-                          });
-                        }}
-                        placeholder="수동으로 이벤트 키 입력 (우선순위 높음)"
-                        className="w-full px-2 py-1 text-sm border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-blue-500"
-                      />
-                      <div className="mt-1">
-                        <label className="block text-xs text-gray-500 mb-1">자동 계산 결과</label>
-                        {onExitInfo && !dialogueNode.dialogue.onExitCallbackKey ? (
-                          <div
-                            onClick={onExitInfo.eventNodeKey ? handleOnExitClick : undefined}
-                            className={`text-sm ${onExitInfo.eventNodeKey ? "text-blue-600 cursor-pointer hover:underline" : "text-gray-700"}`}
-                          >
-                            {onExitInfo.eventKey}
-                          </div>
-                        ) : (
-                          <div className="text-sm text-gray-400">없음</div>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                  <p className="mt-2 text-xs text-gray-500">
-                    수동 입력이 있으면 우선 사용되고, 없으면 플로우 차트 연결 관계에 따라 자동 계산됩니다. 이벤트 키를 클릭하면 해당 이벤트 노드가 선택됩니다.
-                  </p>
-                </div>
-              </div>
-            </div>
           </div>
           {dialogueNode.dialogue.type === "choice" && (
             <div className="space-y-4">
@@ -865,7 +715,7 @@ export default function PropertyPanel() {
                         >
                           <option value="event">이벤트</option>
                           <option value="dialogue">대화</option>
-                          <option value="condition-router">조건 라우터</option>
+                          <option value="condition-router">조건</option>
                         </select>
                       </div>
                       <div>

@@ -321,7 +321,7 @@ function App() {
           {/* 좌측: 로고 + 탭 */}
           <div className="flex items-center space-x-8">
             <div className="flex items-center space-x-4">
-              <img src={iconUrl} alt="ScriptWeaver Logo" className="w-8 h-8 mr-2" style={{display:'inline-block', verticalAlign:'middle'}} />
+              <img src={iconUrl} alt="ScriptWeaver Logo" className="w-7 h-7 mr-2" style={{display:'inline-block', verticalAlign:'middle'}} />
               <h1 className="text-2xl font-bold text-gray-900">ScriptWeaver</h1>
               <span className="text-sm text-gray-500">Dialogue Editor</span>
             </div>
@@ -453,9 +453,9 @@ function App() {
                     onClick={handleCreateConditionRouterNode}
                     disabled={!canCreateNode}
                     className="w-full sw-btn flex items-center gap-2 !border-l-[3px] !border-l-[#fbbf24]"
-                    title={!canCreateNode ? `노드 개수 제한 (${nodeCount}/${maxNodes})` : "새 조건 라우터 노드 추가"}>
+                    title={!canCreateNode ? `노드 개수 제한 (${nodeCount}/${maxNodes})` : "새 조건 노드 추가"}>
                     <ShareIcon className="w-4 h-4 text-[#b45309]" />
-                    조건 라우터
+                    조건
                   </button>
                   <button
                     onClick={handleCreateEventNode}

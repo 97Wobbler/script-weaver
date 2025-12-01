@@ -564,7 +564,7 @@ export const useEditorStore = create<IEditorStore>()(
             };
           });
 
-          coreServices.pushToHistory(`조건 라우터 노드 삭제: ${nodeKey}`);
+          coreServices.pushToHistory(`조건 노드 삭제: ${nodeKey}`);
         },
       };
     },

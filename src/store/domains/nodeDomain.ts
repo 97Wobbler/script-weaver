@@ -598,8 +598,6 @@ export class NodeDomain implements Omit<INodeDomain, "lastDraggedNodeKey" | "las
       speakerKeyRef: currentDialogue.speakerKeyRef,
       textKeyRef: currentDialogue.textKeyRef,
       speed: currentDialogue.speed,
-      onEnterCallbackKey: currentDialogue.onEnterCallbackKey,
-      onExitCallbackKey: currentDialogue.onExitCallbackKey,
       isSkippable: currentDialogue.isSkippable,
       onTrySkipTarget: currentDialogue.onTrySkipTarget,
       onShow: currentDialogue.onShow,

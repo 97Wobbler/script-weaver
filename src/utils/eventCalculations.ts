@@ -31,26 +31,10 @@ export interface OnEnterResult {
 }
 
 /**
- * onEnter 계산 결과 (PropertyPanel용 - 이벤트 노드 키 포함)
- */
-export interface OnEnterResultWithNodeKey {
-  eventKey: string;
-  eventNodeKey: string;
-}
-
-/**
  * onExit 계산 결과 (Export용)
  */
 export interface OnExitResult {
   eventKey: string;
-}
-
-/**
- * onExit 계산 결과 (PropertyPanel용 - 이벤트 노드 키 포함)
- */
-export interface OnExitResultWithNodeKey {
-  eventKey: string;
-  eventNodeKey: string;
 }
 
 /**
@@ -74,11 +58,6 @@ export function calculateOnEnterKey(
   generateEventKey: EventKeyGenerator,
   sceneEventIndices: Record<string, number>
 ): string | undefined {
-  // 수동 입력 우선
-  if (dialogueNode.dialogue.onEnterCallbackKey) {
-    return dialogueNode.dialogue.onEnterCallbackKey;
-  }
-
   // 이벤트 노드의 childNodeKey가 이 대화 노드를 가리키는 경우
   for (const eventNode of eventNodeMap.values()) {
     if (eventNode.childNodeKey === dialogueNode.nodeKey) {
@@ -119,11 +98,6 @@ export function calculateOnExitKey(
   generateEventKey: EventKeyGenerator,
   sceneEventIndices: Record<string, number>
 ): string | undefined {
-  // 수동 입력 우선
-  if (dialogueNode.dialogue.onExitCallbackKey) {
-    return dialogueNode.dialogue.onExitCallbackKey;
-  }
-
   // TextDialogue의 경우
   if (dialogueNode.dialogue.type === "text" && dialogueNode.dialogue.nextNodeKey) {
     const nextNode = allNodes[dialogueNode.dialogue.nextNodeKey];
@@ -176,90 +150,4 @@ export function calculateOnExitKey(
   return undefined;
 }
 
-/**
- * PropertyPanel용 onEnter 계산 (이벤트 노드 키 포함)
- */
-export function calculateOnEnterForUI(
-  dialogueNode: EditorNodeWrapper,
-  allNodes: { [nodeKey: string]: NodeWrapper }
-): OnEnterResultWithNodeKey | null {
-  // 수동 입력 우선
-  if (dialogueNode.dialogue.onEnterCallbackKey) {
-    // 수동 입력된 키에 해당하는 이벤트 노드 찾기
-    const eventNode = Object.values(allNodes || {}).find(
-      (n) => n.nodeType === "event" && (n as EventNodeWrapper).event?.eventKey === dialogueNode.dialogue.onEnterCallbackKey
-    ) as EventNodeWrapper | undefined;
-    if (eventNode) {
-      return { eventKey: dialogueNode.dialogue.onEnterCallbackKey, eventNodeKey: eventNode.nodeKey };
-    }
-    return { eventKey: dialogueNode.dialogue.onEnterCallbackKey, eventNodeKey: "" };
-  }
-
-  // 자동 계산: 이벤트 노드의 childNodeKey가 이 대화 노드를 가리키는 경우
-  for (const node of Object.values(allNodes || {})) {
-    if (node.nodeType === "event") {
-      const eventNode = node as EventNodeWrapper;
-      if (eventNode.childNodeKey === dialogueNode.nodeKey) {
-        return {
-          eventKey: eventNode.event?.eventKey || "(이벤트 키 없음)",
-          eventNodeKey: eventNode.nodeKey,
-        };
-      }
-    }
-  }
-  return null;
-}
-
-/**
- * PropertyPanel용 onExit 계산 (이벤트 노드 키 포함)
- */
-export function calculateOnExitForUI(
-  dialogueNode: EditorNodeWrapper,
-  allNodes: { [nodeKey: string]: NodeWrapper }
-): OnExitResultWithNodeKey | null {
-  // 수동 입력 우선
-  if (dialogueNode.dialogue.onExitCallbackKey) {
-    // 수동 입력된 키에 해당하는 이벤트 노드 찾기
-    const eventNode = Object.values(allNodes || {}).find(
-      (n) => n.nodeType === "event" && (n as EventNodeWrapper).event?.eventKey === dialogueNode.dialogue.onExitCallbackKey
-    ) as EventNodeWrapper | undefined;
-    if (eventNode) {
-      return { eventKey: dialogueNode.dialogue.onExitCallbackKey, eventNodeKey: eventNode.nodeKey };
-    }
-    return { eventKey: dialogueNode.dialogue.onExitCallbackKey, eventNodeKey: "" };
-  }
-
-  // 자동 계산: 대화 노드의 nextNodeKey가 이벤트 노드를 가리키고, 그 이벤트에 자식이 없는 경우
-  if (dialogueNode.dialogue.type === "text" && dialogueNode.dialogue.nextNodeKey) {
-    const nextNode = allNodes[dialogueNode.dialogue.nextNodeKey];
-    if (nextNode?.nodeType === "event") {
-      const eventNode = nextNode as EventNodeWrapper;
-      if (!eventNode.childNodeKey) {
-        return {
-          eventKey: eventNode.event?.eventKey || "(이벤트 키 없음)",
-          eventNodeKey: eventNode.nodeKey,
-        };
-      }
-    }
-  }
-
-  // ChoiceDialogue의 경우: 첫 번째 선택지만 확인 (단순화)
-  if (dialogueNode.dialogue.type === "choice" && dialogueNode.dialogue.choices) {
-    const firstChoice = Object.values(dialogueNode.dialogue.choices)[0];
-    if (firstChoice?.nextNodeKey) {
-      const nextNode = allNodes[firstChoice.nextNodeKey];
-      if (nextNode?.nodeType === "event") {
-        const eventNode = nextNode as EventNodeWrapper;
-        if (!eventNode.childNodeKey) {
-          return {
-            eventKey: eventNode.event?.eventKey || "(이벤트 키 없음)",
-            eventNodeKey: eventNode.nodeKey,
-          };
-        }
-      }
-    }
-  }
-
-  return null;
-}
 
