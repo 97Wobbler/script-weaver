@@ -159,3 +159,27 @@
   }
 }
 
+/* React Flow 핸들 스타일 */
+.react-flow__handle {
+  width: 16px !important;
+  height: 16px !important;
+  border: 2px solid white !important;
+  background-color: var(--sw-color-border-strong) !important;
+  border-radius: 50% !important;
+  transition: width 0.1s ease-in-out, height 0.1s ease-in-out;
+}
+
+.react-flow__handle:hover {
+  background-color: var(--sw-color-text-muted) !important;
+  cursor: pointer !important;
+}
+
+/* 연결된 핸들 스타일 */
+.react-flow__handle[data-connected="true"] {
+  background-color: #6b7280 !important; /* gray-600 */
+}
+
+/* 연결 해제 가능한 핸들 (hover 시 빨간색) */
+.react-flow__handle[data-disconnectable="true"]:hover {
+  background-color: #ef4444 !important; /* red-500 */
+}

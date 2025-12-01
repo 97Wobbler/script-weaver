@@ -108,22 +108,17 @@ export default function ConditionRouterNodeComponent({ data, selected }: NodePro
 										type="source"
 										position={Position.Right}
 										id={`condition-${conditionKey}`}
-										className={`
-                      !w-4 !h-4 !border-2 !border-white !absolute !cursor-pointer
-                      ${condition.nextTarget && condition.nextTarget.targetKey
-												? isHovering[conditionKey]
-													? "!bg-red-500"
-													: "!bg-gray-600"
-												: isHovering[conditionKey]
-												? "!bg-gray-600"
-												: "!bg-gray-400"}
-                    `}
+										className="absolute cursor-pointer"
+										data-connected={condition.nextTarget && condition.nextTarget.targetKey ? "true" : "false"}
+										data-disconnectable={condition.nextTarget && condition.nextTarget.targetKey ? "true" : "false"}
 										style={{
 											right: "-20px",
 											top: "50%",
 											transform: "translateY(-50%)",
 										}}
 										onClick={(e) => handleDisconnect(e, conditionKey)}
+										onMouseEnter={() => setIsHovering({ ...isHovering, [conditionKey]: true })}
+										onMouseLeave={() => setIsHovering({ ...isHovering, [conditionKey]: false })}
 									/>
 								</div>
 							);
@@ -159,16 +154,9 @@ export default function ConditionRouterNodeComponent({ data, selected }: NodePro
 						type="source"
 						position={Position.Right}
 						id="default-next-target"
-						className={`
-              !w-4 !h-4 !border-2 !border-white !absolute !cursor-pointer
-              ${router.defaultNextTarget && router.defaultNextTarget.targetKey
-								? isHovering["default"]
-									? "!bg-red-500"
-									: "!bg-gray-600"
-								: isHovering["default"]
-								? "!bg-gray-600"
-								: "!bg-gray-400"}
-            `}
+						className="absolute cursor-pointer"
+						data-connected={router.defaultNextTarget && router.defaultNextTarget.targetKey ? "true" : "false"}
+						data-disconnectable={router.defaultNextTarget && router.defaultNextTarget.targetKey ? "true" : "false"}
 						style={{
 							right: "-20px",
 							top: "50%",
@@ -183,7 +171,7 @@ export default function ConditionRouterNodeComponent({ data, selected }: NodePro
 
 			{/* Connection handles */}
 			{/* Input handle (왼쪽) */}
-			<Handle type="target" position={Position.Left} className="!w-4 !h-4 !bg-gray-400 !border-2 !border-white" style={{ left: "-20px" }} />
+			<Handle type="target" position={Position.Left} style={{ left: "-20px" }} />
 		</div>
 	);
 }

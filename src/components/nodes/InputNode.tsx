@@ -185,17 +185,16 @@ export default function InputNode({ data, selected }: NodeProps<InputNodeData>) 
 			</div>
 
 			{/* Connection handles */}
-			<Handle type="target" position={Position.Left} className="!w-4 !h-4 !bg-gray-400 !border-2 !border-white" style={{ left: "-20px" }} />
+			<Handle type="target" position={Position.Left} style={{ left: "-20px" }} />
 
 			{/* Source Handle - nextTarget 연결 */}
 			<Handle
 				type="source"
 				position={Position.Right}
 				id="input-output"
-				className={`
-          !w-4 !h-4 !border-2 !border-white !cursor-pointer
-          ${dialogue.nextTarget ? (isHovering ? "!bg-red-500" : "!bg-gray-600") : isHovering ? "!bg-gray-600" : "!bg-gray-400"}
-        `}
+				className="cursor-pointer"
+				data-connected={dialogue.nextTarget ? "true" : "false"}
+				data-disconnectable={dialogue.nextTarget ? "true" : "false"}
 				style={{ right: "-20px" }}
 				onClick={dialogue.nextTarget ? handleDisconnect : handleCreateNode}
 				onMouseEnter={() => setIsHovering(true)}

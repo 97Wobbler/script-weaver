@@ -91,10 +91,9 @@ export default function SceneNode({ data, selected }: NodeProps<SceneNodeData>) 
         type="source"
         position={Position.Right}
         id="scene-output"
-        className={`
-          !w-4 !h-4 !border-2 !border-white !cursor-pointer
-          ${startNodeKey ? (isHovering ? "!bg-red-500" : "!bg-gray-600") : isHovering ? "!bg-gray-600" : "!bg-gray-400"}
-        `}
+        className="cursor-pointer"
+        data-connected={startNodeKey ? "true" : "false"}
+        data-disconnectable={startNodeKey ? "true" : "false"}
         style={{ right: "-20px" }}
         onClick={startNodeKey ? handleDisconnect : handleCreateTextNode}
         onMouseEnter={() => setIsHovering(true)}

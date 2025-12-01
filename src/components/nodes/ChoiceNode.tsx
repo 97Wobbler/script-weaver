@@ -129,16 +129,17 @@ export default function ChoiceNode({ data, selected }: NodeProps<ChoiceNodeData>
 									type="source"
 									position={Position.Right}
 									id={`choice-${choiceKey}`}
-									className={`
-                    !w-4 !h-4 !border-2 !border-white !absolute !cursor-pointer
-                    ${choice.nextNodeKey ? (hoveredChoice === choiceKey ? "!bg-red-500" : "!bg-gray-600") : hoveredChoice === choiceKey ? "!bg-gray-600" : "!bg-gray-400"}
-                  `}
+									className="absolute cursor-pointer"
+									data-connected={choice.nextNodeKey ? "true" : "false"}
+									data-disconnectable={choice.nextNodeKey ? "true" : "false"}
 									style={{
 										right: "-20px",
 										top: "50%",
 										transform: "translateY(-50%)",
 									}}
 									onClick={choice.nextNodeKey ? handleDisconnectChoice(choiceKey) : handleCreateTextNode(choiceKey)}
+									onMouseEnter={() => setHoveredChoice(choiceKey)}
+									onMouseLeave={() => setHoveredChoice(null)}
 								/>
 							</div>
 						))}
@@ -181,7 +182,7 @@ export default function ChoiceNode({ data, selected }: NodeProps<ChoiceNodeData>
 			</div>
 
 			{/* Input handle */}
-			<Handle type="target" position={Position.Left} className="!w-4 !h-4 !bg-gray-400 !border-2 !border-white" style={{ left: "-20px" }} />
+			<Handle type="target" position={Position.Left} style={{ left: "-20px" }} />
 
 			<OnTrySkipHandle
 				visible={!!dialogue.isSkippable}

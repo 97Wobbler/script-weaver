@@ -150,17 +150,16 @@ export default function TextNode({ data, selected }: NodeProps<TextNodeData>) {
 			</div>
 
 			{/* Connection handles */}
-			<Handle type="target" position={Position.Left} className="!w-4 !h-4 !bg-gray-400 !border-2 !border-white" style={{ left: "-20px" }} />
+			<Handle type="target" position={Position.Left} style={{ left: "-20px" }} />
 
 			{/* Source Handle */}
 			<Handle
 				type="source"
 				position={Position.Right}
 				id="text-output"
-				className={`
-          !w-4 !h-4 !border-2 !border-white !cursor-pointer
-          ${dialogue.nextNodeKey ? (isHovering ? "!bg-red-500" : "!bg-gray-600") : isHovering ? "!bg-gray-600" : "!bg-gray-400"}
-        `}
+				className={dialogue.nextNodeKey ? "cursor-pointer" : "cursor-pointer"}
+				data-connected={dialogue.nextNodeKey ? "true" : "false"}
+				data-disconnectable={dialogue.nextNodeKey ? "true" : "false"}
 				style={{ right: "-20px" }}
 				onClick={dialogue.nextNodeKey ? handleDisconnect : handleCreateTextNode}
 				onMouseEnter={() => setIsHovering(true)}
