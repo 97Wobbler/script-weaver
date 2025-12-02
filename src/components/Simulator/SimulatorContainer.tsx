@@ -10,8 +10,66 @@ import { useLocalizationStore } from "../../store/localizationStore";
 import DialogueIframe from "./DialogueIframe";
 import EventSnackbar from "./EventSnackbar";
 import SimulatorToolbar from "./SimulatorToolbar";
-import { calculateOnEnterForUI, calculateOnExitForUI } from "../../utils/eventCalculations";
 import type { EditorNodeWrapper, EventNodeWrapper, NodeWrapper, ConditionRouterNodeWrapper } from "../../types/dialogue";
+
+// 시뮬레이터용 onEnter 이벤트 계산 (이벤트 노드 연결 기반)
+function getOnEnterEvent(
+  dialogueNode: EditorNodeWrapper,
+  allNodes: { [nodeKey: string]: NodeWrapper }
+): { eventKey: string; eventNodeKey: string } | null {
+  // 이벤트 노드의 childNodeKey가 이 대화 노드를 가리키는 경우
+  for (const node of Object.values(allNodes || {})) {
+    if (node.nodeType === "event") {
+      const eventNode = node as EventNodeWrapper;
+      if (eventNode.childNodeKey === dialogueNode.nodeKey) {
+        return {
+          eventKey: eventNode.event?.eventKey || "(이벤트 키 없음)",
+          eventNodeKey: eventNode.nodeKey,
+        };
+      }
+    }
+  }
+  return null;
+}
+
+// 시뮬레이터용 onExit 이벤트 계산 (이벤트 노드 연결 기반)
+function getOnExitEvent(
+  dialogueNode: EditorNodeWrapper,
+  allNodes: { [nodeKey: string]: NodeWrapper }
+): { eventKey: string; eventNodeKey: string } | null {
+  // TextDialogue의 경우: nextNodeKey가 이벤트 노드를 가리키고, 그 이벤트에 자식이 없는 경우
+  if (dialogueNode.dialogue.type === "text" && dialogueNode.dialogue.nextNodeKey) {
+    const nextNode = allNodes[dialogueNode.dialogue.nextNodeKey];
+    if (nextNode?.nodeType === "event") {
+      const eventNode = nextNode as EventNodeWrapper;
+      if (!eventNode.childNodeKey) {
+        return {
+          eventKey: eventNode.event?.eventKey || "(이벤트 키 없음)",
+          eventNodeKey: eventNode.nodeKey,
+        };
+      }
+    }
+  }
+
+  // ChoiceDialogue의 경우: 첫 번째 선택지만 확인 (단순화)
+  if (dialogueNode.dialogue.type === "choice" && dialogueNode.dialogue.choices) {
+    const firstChoice = Object.values(dialogueNode.dialogue.choices)[0];
+    if (firstChoice?.nextNodeKey) {
+      const nextNode = allNodes[firstChoice.nextNodeKey];
+      if (nextNode?.nodeType === "event") {
+        const eventNode = nextNode as EventNodeWrapper;
+        if (!eventNode.childNodeKey) {
+          return {
+            eventKey: eventNode.event?.eventKey || "(이벤트 키 없음)",
+            eventNodeKey: eventNode.nodeKey,
+          };
+        }
+      }
+    }
+  }
+
+  return null;
+}
 
 interface SimulatorContainerProps {
   startNodeKey: string;
@@ -140,7 +198,7 @@ export default function SimulatorContainer({ startNodeKey, onClose }: SimulatorC
   // onEnter 이벤트 처리
   // onEnter는 대화 표시 전에 발생하므로, 대화창은 아직 표시되지 않은 상태에서 스낵바 표시
   const handleOnEnter = useCallback((dialogueNode: EditorNodeWrapper, onContinue: () => void) => {
-    const onEnterInfo = calculateOnEnterForUI(dialogueNode, nodes);
+    const onEnterInfo = getOnEnterEvent(dialogueNode, nodes);
     if (onEnterInfo && onEnterInfo.eventKey && onEnterInfo.eventKey !== "(이벤트 키 없음)") {
       // 대화창은 아직 표시되지 않은 상태이므로 fadeOut 불필요
       setPendingEvent({
@@ -161,7 +219,7 @@ export default function SimulatorContainer({ startNodeKey, onClose }: SimulatorC
   // onExit 이벤트 처리
   // onExit는 대화 종료 후 발생하므로, 대화창 fadeOut → 스낵바 → 확인 → 종료
   const handleOnExit = useCallback((dialogueNode: EditorNodeWrapper, onContinue: () => void) => {
-    const onExitInfo = calculateOnExitForUI(dialogueNode, nodes);
+    const onExitInfo = getOnExitEvent(dialogueNode, nodes);
     if (onExitInfo && onExitInfo.eventKey && onExitInfo.eventKey !== "(이벤트 키 없음)") {
       // 대화창 fadeOut
       setIsHidden(true);
@@ -486,7 +544,7 @@ export default function SimulatorContainer({ startNodeKey, onClose }: SimulatorC
       const nextNode = nodes[nextNodeKey];
       
       // 현재 대화의 onExit 이벤트 확인 (마지막 대화가 아닌 경우에도 onExit가 있을 수 있음)
-      const onExitInfo = calculateOnExitForUI(dialogueNode, nodes);
+      const onExitInfo = getOnExitEvent(dialogueNode, nodes);
       const hasOnExit = onExitInfo && onExitInfo.eventKey && onExitInfo.eventKey !== "(이벤트 키 없음)";
 
       // 대화창 숨김 (즉시)
@@ -520,7 +578,7 @@ export default function SimulatorContainer({ startNodeKey, onClose }: SimulatorC
         } else if (targetNextNode?.nodeType === "dialogue") {
           // 다음 대화 노드로: onEnter 이벤트 확인 → 스낵바 또는 바로 다음 대화
           const nextDialogueNode = targetNextNode as EditorNodeWrapper;
-          const onEnterInfo = calculateOnEnterForUI(nextDialogueNode, nodes);
+          const onEnterInfo = getOnEnterEvent(nextDialogueNode, nodes);
           
           if (onEnterInfo && onEnterInfo.eventKey && onEnterInfo.eventKey !== "(이벤트 키 없음)") {
             // 다음 대화에 onEnter 이벤트가 있는 경우: 스낵바 표시 → 확인 → 다음 대화
@@ -592,7 +650,7 @@ export default function SimulatorContainer({ startNodeKey, onClose }: SimulatorC
         }
 
         // 현재 대화의 onExit 이벤트 확인
-        const onExitInfo = calculateOnExitForUI(dialogueNode, nodes);
+        const onExitInfo = getOnExitEvent(dialogueNode, nodes);
         const hasOnExit = onExitInfo && onExitInfo.eventKey && onExitInfo.eventKey !== "(이벤트 키 없음)";
 
         // 대화창 숨김 (즉시)
@@ -628,7 +686,7 @@ export default function SimulatorContainer({ startNodeKey, onClose }: SimulatorC
           } else if (targetNextNode?.nodeType === "dialogue") {
             // 다음 대화 노드로: onEnter 이벤트 확인 → 스낵바 또는 바로 다음 대화
             const nextDialogueNode = targetNextNode as EditorNodeWrapper;
-            const onEnterInfo = calculateOnEnterForUI(nextDialogueNode, nodes);
+            const onEnterInfo = getOnEnterEvent(nextDialogueNode, nodes);
             
             if (onEnterInfo && onEnterInfo.eventKey && onEnterInfo.eventKey !== "(이벤트 키 없음)") {
               setPendingEvent({

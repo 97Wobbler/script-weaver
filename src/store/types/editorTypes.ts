@@ -3,7 +3,7 @@
  * 이 파일은 7개 도메인 분할을 위한 공통 타입들을 정의합니다.
  */
 
-import type { Scene, ValidationResult, TemplateDialogues, EditorNodeWrapper, Dialogue, ChoiceDialogue, SceneNodes, EventNodes } from "../../types/dialogue";
+import type { Scene, ValidationResult, TemplateDialogues, EditorNodeWrapper, NodeWrapper, Dialogue, ChoiceDialogue, SceneNodes, EventNodes } from "../../types/dialogue";
 import type { LocalizationData } from "../localizationStore";
 
 // ===== CORE SERVICES 관련 타입 =====
@@ -469,7 +469,7 @@ export interface INodeDomain {
    *
    * **의존성**: 없음 (독립적)
    */
-  updateNode(nodeKey: string, updates: Partial<EditorNodeWrapper>): void;
+  updateNode(nodeKey: string, updates: Partial<NodeWrapper>): void;
 
   /**
    * 노드를 삭제합니다.

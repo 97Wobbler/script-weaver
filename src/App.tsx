@@ -397,7 +397,7 @@ function App() {
       {/* Main Content */}
       <div className="flex-1 flex overflow-hidden">
         {/* Toolbar */}
-        <aside className="w-50 bg-white border-r border-gray-200 p-3 flex flex-col overflow-y-auto">
+        <aside className="w-40 bg-white border-r border-gray-200 p-3 flex flex-col overflow-y-auto">
           {activeTab === "editor" ? (
             // 에디터 탭용 도구들
             <div className="space-y-4">

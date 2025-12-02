@@ -519,6 +519,38 @@ export default function Canvas() {
         // 텍스트 노드 연결
         connectNodes(connection.source, connection.target);
         pushToHistory(`노드 연결 생성: ${connection.source} → ${connection.target}`);
+      } else if (connection.sourceHandle === "input-output") {
+        // 입력 노드 연결 (nextTarget 설정)
+        const state = useEditorStore.getState();
+        const sourceNode = state.nodes[connection.source as string];
+        const targetNode = state.nodes[connection.target as string];
+        
+        if (!sourceNode || sourceNode.nodeType !== "dialogue") return;
+        if (!targetNode) return;
+        
+        const sourceWrapper = sourceNode as EditorNodeWrapper;
+        if (sourceWrapper.dialogue.type !== "input") return;
+        
+        // 타겟 노드 타입에 따라 targetType 결정
+        let targetType: "event" | "dialogue" | "condition-router";
+        if (targetNode.nodeType === "event") {
+          targetType = "event";
+        } else if (targetNode.nodeType === "condition-router") {
+          targetType = "condition-router";
+        } else {
+          targetType = "dialogue";
+        }
+        
+        const updated = {
+          ...sourceWrapper.dialogue,
+          nextTarget: {
+            targetType,
+            targetKey: connection.target as string,
+          },
+        } as EditorNodeWrapper["dialogue"];
+        state.updateDialogue(connection.source as string, updated);
+        state.pushToHistory(`입력 노드 연결: ${connection.source} → ${connection.target}`);
+        return;
       } else if (connection.sourceHandle === "onTrySkip") {
         // v3.0: onTrySkip 전용 연결 처리: 이벤트 노드 또는 대화 노드 중 하나만 허용
         const state = useEditorStore.getState();

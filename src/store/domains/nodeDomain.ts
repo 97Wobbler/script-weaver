@@ -140,7 +140,7 @@ export class NodeDomain implements Omit<INodeDomain, "lastDraggedNodeKey" | "las
   /**
    * 기존 노드를 업데이트합니다.
    */
-  updateNode(nodeKey: string, updates: Partial<EditorNodeWrapper>): void {
+  updateNode(nodeKey: string, updates: Partial<NodeWrapper>): void {
     this.setState((state) => {
       const node = state.nodes[nodeKey];
       if (!node) return state;

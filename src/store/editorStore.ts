@@ -157,7 +157,7 @@ export const useEditorStore = create<IEditorStore>()(
           updateLocalizationStoreRef();
         },
 
-        updateNode: (nodeKey: string, updates: Partial<EditorNodeWrapper>) => {
+        updateNode: (nodeKey: string, updates: Partial<NodeWrapper>) => {
           nodeDomain.updateNode(nodeKey, updates);
           updateLocalizationStoreRef();
         },
