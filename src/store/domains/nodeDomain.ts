@@ -480,6 +480,14 @@ export class NodeDomain implements Omit<INodeDomain, "lastDraggedNodeKey" | "las
         };
         this.updateDialogue(fromNodeKey, { choices: updatedChoices });
       }
+    } else if (fromNode.dialogue.type === "input") {
+      // 입력 노드의 경우 nextTarget 제거
+      const inputDialogue = fromNode.dialogue as InputDialogue;
+      const updatedDialogue: Partial<InputDialogue> = {
+        ...inputDialogue,
+        nextTarget: undefined,
+      };
+      this.updateDialogue(fromNodeKey, updatedDialogue);
     }
   }
 

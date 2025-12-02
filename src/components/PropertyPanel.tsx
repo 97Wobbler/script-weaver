@@ -656,15 +656,6 @@ export default function PropertyPanel() {
 
             </div>
           )}
-          <div className="pt-4 border-t border-gray-200">
-            <div className="flex items-center justify-center text-sm text-gray-500">
-              <div className="flex items-center space-x-2">
-                <div className="w-2 h-2 bg-green-400 rounded-full animate-pulse"></div>
-                <span>변경사항이 실시간으로 저장됩니다</span>
-              </div>
-            </div>
-            <div className="mt-2 text-xs text-gray-400 text-center">키는 자동으로 생성되며 로컬라이제이션에서 관리됩니다</div>
-          </div>
         </div>
       </div>
     </aside>

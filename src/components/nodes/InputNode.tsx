@@ -109,44 +109,6 @@ export default function InputNode({ data, selected }: NodeProps<InputNodeData>) 
 					<p className="text-sm text-gray-700 leading-relaxed line-clamp-3 whitespace-pre-wrap sw-select-text">{dialogue.contentText || "(내용 없음)"}</p>
 				</div>
 
-				{/* Input Field Properties */}
-				{(dialogue.placeholder || dialogue.maxLength || dialogue.pattern) && (
-					<div className="mt-2 pt-2 border-t border-gray-200 space-y-1">
-						<span className="text-xs text-gray-500 uppercase tracking-wide">입력 필드 속성</span>
-						{dialogue.placeholder && (
-							<div className="text-xs text-gray-600">
-								<span className="font-medium">Placeholder:</span> {dialogue.placeholder}
-							</div>
-						)}
-						{dialogue.maxLength && (
-							<div className="text-xs text-gray-600">
-								<span className="font-medium">최대 길이:</span> {dialogue.maxLength}
-							</div>
-						)}
-						{dialogue.pattern && (
-							<div className="text-xs text-gray-600">
-								<span className="font-medium">패턴:</span> {dialogue.pattern}
-							</div>
-						)}
-					</div>
-				)}
-
-				{/* nextTarget 정보 */}
-				{dialogue.nextTarget && (
-					<div className="mt-2 pt-2 border-t border-gray-200">
-						<div className="text-xs text-gray-500 uppercase tracking-wide">연결 대상</div>
-						<div className="text-xs text-gray-600 mt-1">
-							<span className="font-medium">타입:</span> {dialogue.nextTarget.targetType}
-						</div>
-						<div className="text-xs text-gray-600">
-							<span className="font-medium">키:</span> {dialogue.nextTarget.targetKey}
-						</div>
-						{dialogue.nextTarget.description && (
-							<div className="text-xs text-gray-500 italic mt-1">{dialogue.nextTarget.description}</div>
-						)}
-					</div>
-				)}
-
 				{/* Speed indicator */}
 				{dialogue.speed && (
 					<div className="flex items-center text-xs text-gray-500">

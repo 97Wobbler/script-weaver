@@ -61,6 +61,11 @@ export function buildUnifiedGraph(
       const t = (w.dialogue as any).nextNodeKey;
       edges.push({ id: `${w.nodeKey}-${t}`, source: w.nodeKey, target: t });
     }
+    // input 노드의 nextTarget 처리
+    if (w.dialogue.type === "input" && (w.dialogue as any).nextTarget?.targetKey) {
+      const t = (w.dialogue as any).nextTarget.targetKey;
+      edges.push({ id: `${w.nodeKey}-${t}`, source: w.nodeKey, target: t });
+    }
     if (w.dialogue.type === "choice") {
       Object.entries(w.dialogue.choices || {}).forEach(([ck, ch]) => {
         if (ch.nextNodeKey) {
