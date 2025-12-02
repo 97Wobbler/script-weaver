@@ -56,6 +56,8 @@ export class HistoryDomain implements IHistoryDomain {
     const startState: HistoryState = {
       templateData: JSON.parse(JSON.stringify(state.templateData)),
       localizationData: useLocalizationStore.getState().exportLocalizationData(),
+      // v3.0: nodes 맵 스냅샷 저장
+      nodes: JSON.parse(JSON.stringify(state.nodes)),
       timestamp: Date.now(),
       action: `복합 액션 시작: ${actionName}`,
       groupId: undefined,
@@ -89,11 +91,22 @@ export class HistoryDomain implements IHistoryDomain {
     const currentState = state.history[state.historyIndex]; // 취소되는 액션
 
     if (previousState) {
-      this.setState({
+      // v3.0: nodes 맵 복원 (존재하는 경우)
+      const stateUpdate: Partial<ReturnType<typeof this.getState>> = {
         templateData: JSON.parse(JSON.stringify(previousState.templateData)),
         historyIndex: state.historyIndex - 1,
         isUndoRedoInProgress: false,
-      });
+      };
+
+      // nodes가 있으면 복원 (v3.0 호환)
+      if (previousState.nodes) {
+        stateUpdate.nodes = JSON.parse(JSON.stringify(previousState.nodes));
+        // 선택 상태 초기화 (복원된 노드와 불일치 방지)
+        stateUpdate.selectedNodeKey = undefined;
+        stateUpdate.selectedNodeKeys = new Set();
+      }
+
+      this.setState(stateUpdate);
 
       // LocalizationStore 데이터도 함께 복원
       const localizationStore = useLocalizationStore.getState();
@@ -127,11 +140,22 @@ export class HistoryDomain implements IHistoryDomain {
     const nextState = state.history[state.historyIndex + 1];
 
     if (nextState) {
-      this.setState({
+      // v3.0: nodes 맵 복원 (존재하는 경우)
+      const stateUpdate: Partial<ReturnType<typeof this.getState>> = {
         templateData: JSON.parse(JSON.stringify(nextState.templateData)),
         historyIndex: state.historyIndex + 1,
         isUndoRedoInProgress: false,
-      });
+      };
+
+      // nodes가 있으면 복원 (v3.0 호환)
+      if (nextState.nodes) {
+        stateUpdate.nodes = JSON.parse(JSON.stringify(nextState.nodes));
+        // 선택 상태 초기화 (복원된 노드와 불일치 방지)
+        stateUpdate.selectedNodeKey = undefined;
+        stateUpdate.selectedNodeKeys = new Set();
+      }
+
+      this.setState(stateUpdate);
 
       // LocalizationStore 데이터도 함께 복원
       const localizationStore = useLocalizationStore.getState();

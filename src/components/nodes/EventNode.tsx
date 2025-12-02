@@ -97,6 +97,7 @@ export default function EventNode({ data, selected }: NodeProps<EventNodeData>) 
 
   return (
     <div
+      data-node-key={nodeKey}
       className={`
         sw-node-card min-w-[200px] max-w-[300px]
         ${selected ? "sw-node-card--selected" : ""}

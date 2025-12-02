@@ -1,4 +1,4 @@
-# generated: 2025-01-13
+# generated: 2025-12-02
 # project: script-weaver
 # project_key: script-weaver
 # tracking_system: file-system
@@ -9,6 +9,8 @@
 # Epic Status:
 #   - backlog: Epic exists in epic file but not contexted
 #   - contexted: Epic tech context created (required before drafting stories)
+#   - done: All stories in epic completed
+#   - in-progress: At least one story is in-progress or review
 #
 # Story Status:
 #   - backlog: Story only exists in epic file
@@ -31,14 +33,60 @@
 #
 # FILE MAPPING:
 # =============
+# Epic 1 - G-02 씬/이벤트 시스템 완성
 # - STORY-000 → Epic 1, Story 1.1 (Export JSON 구조 변경)
 # - STORY-001 → Epic 1, Story 1.2 (onEnter/onExit 연결 기능)
-# - STORY-002 → Epic 2, Story 2.1 (플로우 시뮬레이터) - DONE
+#
+# Epic 2 - 사용자 경험 향상
+# - STORY-002 → Epic 2, Story 2.1 (플로우 시뮬레이터)
 # - STORY-003 → Epic 2, Story 2.2 (InputDialogue 노드 UI)
-# - STORY-004 → Epic 3, Story 3.1 (폴리싱 UI/UX 개선)
 # - STORY-005 → Epic 2, Story 2.3 (ConditionRouterNode 노드 UI)
+#
+# Epic 3 - 폴리싱 및 UX 개선
+# - STORY-004 → Epic 3, Story 3.1 (폴리싱 UI/UX 개선)
+#
+# Epic 4 - 에디터 디자인 시스템 & 비주얼 폴리싱
+# - STORY-006 → Epic 4, Story 4.1 (에디터 디자인 폴리싱)
+#
+# Epic 5 - 시뮬레이터 고도화
+# - STORY-007 → Epic 5, Story 5.1 (시뮬레이터 새 탭/새 창 모드)
+#
+# Epic 6 - Undo/Redo 복구
+# - STORY-008 → Epic 6, Story 6.1 (Undo/Redo 복구 및 히스토리 관리)
+#
+# Epic 7 - 출력 속도 제어
+# - STORY-009 → Epic 7, Story 7.1 (출력 속도 제어)
+#
+# Epic 8 - 로컬라이징 시스템 고도화
+# - STORY-010 → Epic 8, Story 8.1 (로컬라이징 탭 UX 재정비)
+# - STORY-016 → Epic 8, Story 8.2 (로컬라이징 키 네이밍 개선)
+#
+# Epic 9 - Export/Import 및 데이터 무결성
+# - STORY-011 → Epic 9, Story 9.1 (Export 스키마 재정의)
+# - STORY-014 → Epic 9, Story 9.2 (씬/이벤트 키 중복 방지)
+#
+# Epic 10 - 리팩터링 및 품질 개선
+# - STORY-012 → Epic 10, Story 10.1 (코드베이스 리팩터링)
+# - STORY-013 → Epic 10, Story 10.2 (회귀 테스트 플랜)
+# - STORY-015 → Epic 10, Story 10.3 (입력 노드 후손 정렬 버그)
+# - STORY-018 → Epic 10, Story 10.4 (전역 lint/any 정리 2차)
+#
+# Epic 11 - 명시적 종료 모델링
+# - STORY-019 → Epic 11, Story 11.1 (명시적 종료 노드 도입)
+#
+# Epic 12 - 콜백 키 관리 도구
+# - STORY-020 → Epic 12, Story 12.1 (콜백 키 CRUD 페이지)
+#
+# Epic 13 - 커스텀 메타데이터 시스템
+# - STORY-021 → Epic 13, Story 13.1 (커스텀 메타데이터 시스템)
+#
+# Epic 14 - 버전 관리 및 협업 기반
+# - STORY-022 → Epic 14, Story 14.1 (버전 관리 및 협업)
+#
+# Epic 15 - 이벤트/onShow UX 강화
+# - STORY-017 → Epic 15, Story 15.1 (onShow 칩 UX 개선)
 
-generated: "2025-01-13"
+generated: "2025-12-02"
 project: "script-weaver"
 project_key: "script-weaver"
 tracking_system: "file-system"
@@ -67,3 +115,63 @@ development_status:
   epic-4: in-progress
   STORY-006-에디터-디자인-폴리싱: review
   epic-4-retrospective: optional
+
+  # Epic 5: 시뮬레이터 고도화
+  epic-5: backlog
+  STORY-007-시뮬레이터-새탭-모드: drafted
+  epic-5-retrospective: optional
+
+  # Epic 6: Undo/Redo 복구
+  epic-6: done
+  STORY-008-Undo-Redo-복구: done
+  epic-6-retrospective: optional
+
+  # Epic 7: 출력 속도 제어
+  epic-7: backlog
+  STORY-009-출력-속도-제어: drafted
+  epic-7-retrospective: optional
+
+  # Epic 8: 로컬라이징 시스템 고도화
+  epic-8: backlog
+  STORY-010-로컬라이징-탭-고도화: drafted
+  STORY-016-로컬라이징-키-네이밍-개선: drafted
+  epic-8-retrospective: optional
+
+  # Epic 9: Export/Import 및 데이터 무결성
+  epic-9: backlog
+  STORY-011-Export-스키마-재정의: drafted
+  STORY-014-씬-이벤트-키-중복-방지: drafted
+  epic-9-retrospective: optional
+
+  # Epic 10: 리팩터링 및 품질 개선
+  epic-10: backlog
+  STORY-012-코드베이스-리팩터링: drafted
+  STORY-013-회귀-테스트-플랜: drafted
+  STORY-015-입력-노드-후손-정렬-버그: drafted
+  STORY-018-전역-lint-any-정리-2차: drafted
+  epic-10-retrospective: optional
+
+  # Epic 11: 명시적 종료 모델링
+  epic-11: backlog
+  STORY-019-명시적-종료-노드: drafted
+  epic-11-retrospective: optional
+
+  # Epic 12: 콜백 키 관리 도구
+  epic-12: backlog
+  STORY-020-콜백-키-CRUD-페이지: drafted
+  epic-12-retrospective: optional
+
+  # Epic 13: 커스텀 메타데이터 시스템
+  epic-13: backlog
+  STORY-021-커스텀-메타데이터-시스템: drafted
+  epic-13-retrospective: optional
+
+  # Epic 14: 버전 관리 및 협업 기반
+  epic-14: backlog
+  STORY-022-버전-관리-및-협업: drafted
+  epic-14-retrospective: optional
+
+  # Epic 15: 이벤트/onShow UX 강화
+  epic-15: backlog
+  STORY-017-onShow-칩-UX-개선: drafted
+  epic-15-retrospective: optional

@@ -46,6 +46,8 @@ export const useEditorStore = create<IEditorStore>()(
           {
             templateData: {},
             localizationData: useLocalizationStore.getState().exportLocalizationData(),
+            // v3.0: nodes 맵 초기 상태 포함
+            nodes: {},
             timestamp: Date.now(),
             action: "초기 상태",
           },

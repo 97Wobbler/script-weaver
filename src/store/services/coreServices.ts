@@ -68,6 +68,8 @@ export class CoreServices implements ICoreServices {
       newHistory.push({
         templateData: JSON.parse(JSON.stringify(currentState.templateData)),
         localizationData: useLocalizationStore.getState().exportLocalizationData(),
+        // v3.0: nodes 맵 스냅샷 저장
+        nodes: JSON.parse(JSON.stringify(currentState.nodes)),
         timestamp: Date.now(),
         action,
         groupId: undefined, // 복합 액션이 아닌 경우는 groupId 없음
@@ -148,6 +150,8 @@ export class CoreServices implements ICoreServices {
       newHistory.push({
         templateData: JSON.parse(JSON.stringify(currentState.templateData)),
         localizationData: useLocalizationStore.getState().exportLocalizationData(),
+        // v3.0: nodes 맵 스냅샷 저장
+        nodes: JSON.parse(JSON.stringify(currentState.nodes)),
         timestamp: Date.now(),
         action: finalAction,
         groupId: currentState.currentCompoundActionId || undefined,

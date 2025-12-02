@@ -1,0 +1,224 @@
+<story-context id="STORY-008" v="1.0">
+  <metadata>
+    <epicId>6</epicId>
+    <storyId>6.1</storyId>
+    <title>Undo/Redo 복구 및 히스토리 관리</title>
+    <status>ready-for-dev</status>
+    <generatedAt>2025-12-02</generatedAt>
+    <generator>BMAD Story Context Workflow</generator>
+    <sourceStoryPath>docs/stories/STORY-008-Undo-Redo-복구.md</sourceStoryPath>
+  </metadata>
+
+  <story>
+    <asA>게임 기획자</asA>
+    <iWant>모든 노드 타입에 대해 Undo/Redo가 정상 동작하기를</iWant>
+    <soThat>실수를 쉽게 되돌릴 수 있는 안정적인 작업 환경에서 대화 플로우를 편집할 수 있습니다</soThat>
+    <tasks>
+      <task id="1">현재 상태 점검 및 버그 목록 작성
+        <subtask>각 노드 타입별 Undo/Redo 테스트</subtask>
+        <subtask>깨진 시나리오 문서화</subtask>
+      </task>
+      <task id="2">히스토리 아키텍처 검토
+        <subtask>현재 구현 분석</subtask>
+        <subtask>개선 방향 결정 (스냅샷 vs 액션 기반)</subtask>
+      </task>
+      <task id="3">노드 타입별 히스토리 수정
+        <subtask>씬/이벤트 노드 히스토리 지원</subtask>
+        <subtask>조건 라우터 노드 히스토리 지원</subtask>
+        <subtask>입력 노드 히스토리 지원</subtask>
+      </task>
+      <task id="4">연결/타입 변환 히스토리 수정
+        <subtask>노드 연결 변경 히스토리</subtask>
+        <subtask>타입 변환 히스토리</subtask>
+      </task>
+      <task id="5">토스트 메시지 구현
+        <subtask>액션 명 표시 로직</subtask>
+        <subtask>복합 액션 단순화</subtask>
+      </task>
+      <task id="6">회귀 테스트
+        <subtask>전체 Undo/Redo 시나리오 테스트</subtask>
+      </task>
+    </tasks>
+  </story>
+
+  <acceptanceCriteria>
+    <criterion id="AC-1">모든 노드 타입(텍스트/선택지/입력/씬/이벤트/조건 라우터)에 대해 생성/삭제 Undo/Redo가 정상 동작한다.</criterion>
+    <criterion id="AC-2">노드 타입 변환(텍스트 ↔ 선택지 ↔ 입력) 후 Undo가 정상 동작한다.</criterion>
+    <criterion id="AC-3">노드 연결 변경 후 Undo가 정상 동작한다.</criterion>
+    <criterion id="AC-4">Undo/Redo 실행 시 간략한 토스트 메시지가 표시된다.</criterion>
+    <criterion id="AC-5">연속 Undo 시 히스토리 스택이 올바르게 탐색된다.</criterion>
+  </acceptanceCriteria>
+
+  <artifacts>
+    <docs>
+      <doc>
+        <path>docs/02-architecture/architecture.md</path>
+        <title>ScriptWeaver Architecture Document</title>
+        <section>상태 관리, ADR-001 컨텐츠-키 분리 아키텍처</section>
+        <snippet>Zustand 5.0.5 기반 상태 관리. EditorStore와 LocalizationStore 동기화. 히스토리는 templateData + localizationData 스냅샷 기반.</snippet>
+      </doc>
+      <doc>
+        <path>docs/04-reference/memo.md</path>
+        <title>개발 메모</title>
+        <section>undo/redo 관련 메모</section>
+        <snippet>undo/redo: 히스토리에 액션 명만 토스트 메세지로 띄워주면 될것 같음 (노드 아이디나 키 명칭은 표시하지 않음, 복합액션도 단순하게 표시)</snippet>
+      </doc>
+      <doc>
+        <path>docs/epics.md</path>
+        <title>Epic 및 스토리 정의</title>
+        <section>Epic 6: Undo/Redo 복구</section>
+        <snippet>v3.0 노드 도입 이후 깨진 Undo/Redo 기능 복구. PRD 참조: G-08 히스토리 관리</snippet>
+      </doc>
+    </docs>
+
+    <code>
+      <file>
+        <path>src/store/domains/historyDomain.ts</path>
+        <kind>domain</kind>
+        <symbol>HistoryDomain</symbol>
+        <lines>1-208</lines>
+        <reason>핵심 Undo/Redo 로직. startCompoundAction, undo, redo, canUndo, canRedo, pushToHistoryWithTextEdit 메서드 제공. LocalizationStore와 동기화.</reason>
+      </file>
+      <file>
+        <path>src/store/services/coreServices.ts</path>
+        <kind>service</kind>
+        <symbol>CoreServices</symbol>
+        <lines>1-412</lines>
+        <reason>pushToHistory, endCompoundAction 구현. 복합 액션 그룹 관리. 히스토리 50개 제한. AsyncOperationManager 연동.</reason>
+      </file>
+      <file>
+        <path>src/store/editorStore.ts</path>
+        <kind>store</kind>
+        <symbol>useEditorStore</symbol>
+        <lines>1-669</lines>
+        <reason>Zustand 메인 스토어. 히스토리 초기 상태, undo/redo 액션 바인딩, persist 미들웨어. createSceneNode, createEventNode, deleteConditionRouterNode 등 노드 CRUD.</reason>
+      </file>
+      <file>
+        <path>src/store/domains/nodeDomain.ts</path>
+        <kind>domain</kind>
+        <symbol>NodeDomain</symbol>
+        <lines>1-1024</lines>
+        <reason>노드 CRUD, 연결 관리, 타입 변환(convertNodeType). 히스토리 기록 호출점. 연속 드래그 감지 로직.</reason>
+      </file>
+      <file>
+        <path>src/store/domains/nodeOperationsDomain.ts</path>
+        <kind>domain</kind>
+        <symbol>NodeOperationsDomain</symbol>
+        <lines>1-1113</lines>
+        <reason>노드 생성, 복사/붙여넣기, 다중 삭제. 복합 액션 시작/종료 호출. historyDomain.startCompoundAction 사용.</reason>
+      </file>
+      <file>
+        <path>src/store/asyncOperationManager.ts</path>
+        <kind>utility</kind>
+        <symbol>globalAsyncOperationManager</symbol>
+        <reason>비동기 작업 중 Undo/Redo 차단 로직. canPerformUndoRedo() 메서드.</reason>
+      </file>
+      <file>
+        <path>src/store/types/editorTypes.ts</path>
+        <kind>types</kind>
+        <symbol>HistoryState, IHistoryDomain</symbol>
+        <reason>히스토리 상태 타입 정의. templateData, localizationData, timestamp, action, groupId 필드.</reason>
+      </file>
+    </code>
+
+    <dependencies>
+      <node>
+        <package>zustand</package>
+        <version>^5.0.5</version>
+        <usage>상태 관리, persist 미들웨어</usage>
+      </node>
+      <node>
+        <package>react</package>
+        <version>^19.1.0</version>
+      </node>
+      <node>
+        <package>reactflow</package>
+        <version>^11.11.4</version>
+        <usage>노드 시각화</usage>
+      </node>
+    </dependencies>
+  </artifacts>
+
+  <constraints>
+    <constraint type="architecture">Zustand 스냅샷 기반 히스토리 - templateData와 localizationData를 함께 저장/복원</constraint>
+    <constraint type="architecture">AsyncOperationManager로 비동기 작업 중 Undo/Redo 차단</constraint>
+    <constraint type="architecture">복합 액션은 startCompoundAction/endCompoundAction으로 그룹화</constraint>
+    <constraint type="performance">히스토리 최대 50개 제한</constraint>
+    <constraint type="ux">토스트 메시지는 액션 명만 간략히 표시 (노드 ID 표시 안 함)</constraint>
+    <constraint type="pattern">Domain 분리 패턴 - historyDomain, nodeDomain, nodeOperationsDomain 간 단방향 의존성</constraint>
+  </constraints>
+
+  <interfaces>
+    <interface>
+      <name>IHistoryDomain</name>
+      <kind>class interface</kind>
+      <signature>
+interface IHistoryDomain {
+  startCompoundAction(actionName: string): string;
+  undo(): void;
+  redo(): void;
+  canUndo(): boolean;
+  canRedo(): boolean;
+  pushToHistoryWithTextEdit(action: string): void;
+  pushToHistory(action: string): void;
+  endCompoundAction(): void;
+}
+      </signature>
+      <path>src/store/types/editorTypes.ts</path>
+    </interface>
+    <interface>
+      <name>HistoryState</name>
+      <kind>type</kind>
+      <signature>
+interface HistoryState {
+  templateData: TemplateDialogues;
+  localizationData: LocalizationData;
+  timestamp: number;
+  action: string;
+  groupId?: string;
+}
+      </signature>
+      <path>src/store/types/editorTypes.ts</path>
+    </interface>
+    <interface>
+      <name>useEditorStore.undo/redo</name>
+      <kind>store action</kind>
+      <signature>
+undo: () => void;
+redo: () => void;
+canUndo: () => boolean;
+canRedo: () => boolean;
+pushToHistory: (action: string) => void;
+startCompoundAction: (actionName: string) => string;
+endCompoundAction: () => void;
+      </signature>
+      <path>src/store/editorStore.ts</path>
+    </interface>
+  </interfaces>
+
+  <tests>
+    <standards>
+      Vitest를 단위/통합 테스트에 사용, Playwright를 E2E 테스트에 사용.
+      테스트 파일 명명: {STORY-ID}-{TYPE}-{NUM}.{test|spec}.ts
+      E2E 테스트는 tests/e2e/ 디렉토리, 단위 테스트는 tests/unit/, 통합 테스트는 tests/integration/
+      @p0, @p1 태그로 우선순위 분류.
+    </standards>
+    <locations>
+      <location>tests/e2e/</location>
+      <location>tests/unit/</location>
+      <location>tests/integration/</location>
+      <location>tests/smoke/</location>
+    </locations>
+    <ideas>
+      <idea ac="AC-1">각 노드 타입(text, choice, input, scene, event, condition-router) 생성 후 Undo → 노드가 사라지는지 검증</idea>
+      <idea ac="AC-1">각 노드 타입 삭제 후 Undo → 노드가 복원되는지 검증</idea>
+      <idea ac="AC-2">텍스트 노드 → 선택지 노드 변환 후 Undo → 원래 텍스트 노드로 복원되는지 검증</idea>
+      <idea ac="AC-3">노드 연결 변경 후 Undo → 이전 연결 상태로 복원되는지 검증</idea>
+      <idea ac="AC-4">Undo 실행 시 "되돌리기: {액션명}" 토스트 표시 검증</idea>
+      <idea ac="AC-5">5회 연속 Undo 후 5회 연속 Redo → 최종 상태가 원래와 동일한지 검증</idea>
+    </ideas>
+    <existingTests>
+      <test path="tests/e2e/STORY-008-E2E-001.spec.ts">기존 E2E 테스트 파일 (내용 확인 필요)</test>
+    </existingTests>
+  </tests>
+</story-context>

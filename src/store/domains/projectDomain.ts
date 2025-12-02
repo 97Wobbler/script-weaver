@@ -224,11 +224,12 @@ export const createProjectDomain = (
           currentScene: "main",
           selectedNodeKey: undefined,
           selectedNodeKeys: new Set<string>(),
-          // 히스토리 초기화
+          // 히스토리 초기화 (v3.0: nodes 포함)
           history: [
             {
               templateData: {},
               localizationData: importResult.localizationData,
+              nodes: JSON.parse(JSON.stringify(importResult.nodes)),
               timestamp: Date.now(),
               action: "JSON 파일 Import (v3.0)",
             },
@@ -244,11 +245,12 @@ export const createProjectDomain = (
           currentScene: "main",
           selectedNodeKey: undefined,
           selectedNodeKeys: new Set<string>(),
-          // 히스토리 초기화
+          // 히스토리 초기화 (v2.0: nodes 없음)
           history: [
             {
               templateData: JSON.parse(JSON.stringify(importResult.templateData)),
               localizationData: useLocalizationStore.getState().exportLocalizationData(),
+              nodes: {}, // v2.0 호환성: 빈 nodes
               timestamp: Date.now(),
               action: "JSON 파일 Import",
             },

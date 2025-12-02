@@ -53,6 +53,7 @@ export default function SceneNode({ data, selected }: NodeProps<SceneNodeData>) 
 
   return (
     <div
+      data-node-key={nodeKey}
       className={`
       sw-node-card min-w-[200px] max-w-[300px]
       ${selected ? "sw-node-card--selected" : ""}

@@ -297,10 +297,13 @@ export interface CSVExportResult {
  * 히스토리 상태 타입
  *
  * Undo/Redo를 위한 히스토리 엔트리 정의
+ * v3.0: nodes 맵 추가 - 실제 노드 데이터 저장/복원
  */
 export interface HistoryState {
   templateData: TemplateDialogues;
   localizationData: LocalizationData;
+  /** v3.0: 통합 nodes 맵 스냅샷 */
+  nodes?: { [nodeKey: string]: NodeWrapper };
   timestamp: number;
   action: string;
   groupId?: string; // 복합 액션 그룹 식별자
