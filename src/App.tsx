@@ -191,9 +191,9 @@ function App() {
         return;
       }
 
-      const sceneKey = `scene_${Date.now()}`;
       const description = "";
-      const nodeKey = createSceneNode(sceneKey, description);
+      // sceneKey는 createSceneNode 내부에서 자동 생성됨
+      const nodeKey = createSceneNode("", description);
       setSelectedNode(nodeKey);
       showToast("씬 노드가 생성되었습니다.", "success");
     } catch (error) {
@@ -208,8 +208,8 @@ function App() {
         alert("노드 개수가 최대 100개 제한에 도달했습니다.");
         return;
       }
-      const eventKey = `event_${Date.now()}`;
-      const nodeKey = createEventNode(eventKey, "onEnter"); // 내부 저장용 필드는 유지하되 의미적 타입은 사용 안 함
+      // eventKey는 createEventNode 내부에서 자동 생성됨
+      const nodeKey = createEventNode("", "onEnter"); // 내부 저장용 필드는 유지하되 의미적 타입은 사용 안 함
       setSelectedNode(nodeKey);
       showToast(`이벤트 노드가 생성되었습니다.`, "success");
     } catch (error) {

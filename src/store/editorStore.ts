@@ -344,14 +344,51 @@ export const useEditorStore = create<IEditorStore>()(
 
         // ===== 씬 노드 관련 함수 =====
         createSceneNode: (sceneKey: string, description: string) => {
-          const nodeKey = `scene_${Date.now()}`;
+          // 기존 씬 노드들의 번호를 확인하여 다음 번호 생성
+          const state = get();
+          const existingSceneNodes = Object.values(state.nodes).filter(
+            (n) => n.nodeType === "scene"
+          ) as import("../types/dialogue").SceneNodeWrapper[];
+          
+          // scene_XX 형식의 노드 키에서 번호 추출
+          const sceneNumbers: number[] = [];
+          existingSceneNodes.forEach((node) => {
+            const match = node.nodeKey.match(/^scene_(\d+)$/);
+            if (match) {
+              sceneNumbers.push(parseInt(match[1], 10));
+            }
+          });
+          
+          // 다음 번호 결정 (기존 번호가 없으면 1부터 시작)
+          const nextNumber = sceneNumbers.length > 0 
+            ? Math.max(...sceneNumbers) + 1 
+            : 1;
+          const nodeKey = `scene_${String(nextNumber).padStart(2, "0")}`;
+          
+          // sceneKey도 자동 생성 (전달받은 sceneKey가 비어있거나 타임스탬프 형식이면 자동 생성)
+          let finalSceneKey = sceneKey;
+          if (!sceneKey || sceneKey.match(/^scene_\d+$/)) {
+            // 기존 scene.key 값들에서 번호 추출
+            const existingSceneKeys: number[] = [];
+            existingSceneNodes.forEach((node) => {
+              const match = node.scene?.key?.match(/^scene_(\d+)$/);
+              if (match) {
+                existingSceneKeys.push(parseInt(match[1], 10));
+              }
+            });
+            const nextSceneKeyNumber = existingSceneKeys.length > 0 
+              ? Math.max(...existingSceneKeys) + 1 
+              : 1;
+            finalSceneKey = `scene_${String(nextSceneKeyNumber).padStart(2, "0")}`;
+          }
+          
           const position = layoutDomain.getNextNodePosition();
 
           const sceneNode: import("../types/dialogue").SceneNodeWrapper = {
             nodeKey,
             nodeType: "scene",
             scene: {
-              key: sceneKey,
+              key: finalSceneKey,
               description,
               startNodeKey: undefined,
             },
@@ -367,7 +404,7 @@ export const useEditorStore = create<IEditorStore>()(
             },
           }));
 
-          coreServices.pushToHistory(`씬 노드 생성: ${sceneKey}`);
+          coreServices.pushToHistory(`씬 노드 생성: ${finalSceneKey}`);
           return nodeKey;
         },
 
@@ -482,14 +519,51 @@ export const useEditorStore = create<IEditorStore>()(
 
         // ===== 이벤트 노드 관련 함수 =====
         createEventNode: (eventKey: string, description?: string) => {
-          const nodeKey = `event_${Date.now()}`;
+          // 기존 이벤트 노드들의 번호를 확인하여 다음 번호 생성
+          const state = get();
+          const existingEventNodes = Object.values(state.nodes).filter(
+            (n) => n.nodeType === "event"
+          ) as import("../types/dialogue").EventNodeWrapper[];
+          
+          // event_XX 형식의 노드 키에서 번호 추출
+          const eventNumbers: number[] = [];
+          existingEventNodes.forEach((node) => {
+            const match = node.nodeKey.match(/^event_(\d+)$/);
+            if (match) {
+              eventNumbers.push(parseInt(match[1], 10));
+            }
+          });
+          
+          // 다음 번호 결정 (기존 번호가 없으면 1부터 시작)
+          const nextNumber = eventNumbers.length > 0 
+            ? Math.max(...eventNumbers) + 1 
+            : 1;
+          const nodeKey = `event_${String(nextNumber).padStart(2, "0")}`;
+          
+          // eventKey도 자동 생성 (전달받은 eventKey가 비어있거나 타임스탬프 형식이면 자동 생성)
+          let finalEventKey = eventKey;
+          if (!eventKey || eventKey.match(/^event_\d+$/)) {
+            // 기존 event.eventKey 값들에서 번호 추출
+            const existingEventKeys: number[] = [];
+            existingEventNodes.forEach((node) => {
+              const match = node.event?.eventKey?.match(/^event_(\d+)$/);
+              if (match) {
+                existingEventKeys.push(parseInt(match[1], 10));
+              }
+            });
+            const nextEventKeyNumber = existingEventKeys.length > 0 
+              ? Math.max(...existingEventKeys) + 1 
+              : 1;
+            finalEventKey = `event_${String(nextEventKeyNumber).padStart(2, "0")}`;
+          }
+          
           const position = layoutDomain.getNextNodePosition();
 
           const eventNode: import("../types/dialogue").EventNodeWrapper = {
             nodeKey,
             nodeType: "event",
             event: {
-              eventKey,
+              eventKey: finalEventKey,
               description,
             },
             position,
@@ -504,7 +578,7 @@ export const useEditorStore = create<IEditorStore>()(
             },
           }));
 
-          coreServices.pushToHistory(`이벤트 노드 생성: ${eventKey}`);
+          coreServices.pushToHistory(`이벤트 노드 생성: ${finalEventKey}`);
           return nodeKey;
         },
 
