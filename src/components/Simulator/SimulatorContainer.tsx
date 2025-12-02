@@ -10,7 +10,8 @@ import { useLocalizationStore } from "../../store/localizationStore";
 import DialogueIframe from "./DialogueIframe";
 import EventSnackbar from "./EventSnackbar";
 import SimulatorToolbar from "./SimulatorToolbar";
-import type { EditorNodeWrapper, EventNodeWrapper, NodeWrapper, ConditionRouterNodeWrapper } from "../../types/dialogue";
+import ConditionSelector from "./ConditionSelector";
+import type { EditorNodeWrapper, EventNodeWrapper, NodeWrapper, ConditionRouterNodeWrapper, SceneNodeWrapper } from "../../types/dialogue";
 
 // 시뮬레이터용 onEnter 이벤트 계산 (이벤트 노드 연결 기반)
 function getOnEnterEvent(
@@ -90,6 +91,12 @@ export default function SimulatorContainer({ startNodeKey, onClose }: SimulatorC
   const [pendingEvent, setPendingEvent] = useState<PendingEvent | null>(null);
   const [showToast, setShowToast] = useState<{ message: string; visible: boolean }>({ message: "", visible: false });
   const [isHidden, setIsHidden] = useState(true); // 대화창 초기 상태: 숨김 (첫 대화 로드 후 표시)
+  const [pendingCondition, setPendingCondition] = useState<{
+    routerWrapper: ConditionRouterNodeWrapper;
+    conditionOptions: Array<{ key: string; description: string; nextTarget: import("../../types/dialogue").DialogueTarget }>;
+    hasDefaultTarget: boolean;
+    inputValue?: string;
+  } | null>(null);
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const isInitializedRef = useRef(false); // 초기 로드 완료 여부
   const showDialogueRef = useRef<(nodeKey: string, skipOnEnter?: boolean) => void>(() => {}); // showDialogue 참조
@@ -206,6 +213,7 @@ export default function SimulatorContainer({ startNodeKey, onClose }: SimulatorC
         eventKey: onEnterInfo.eventKey,
         onConfirm: () => {
           // 스낵바 확인 → fadeIn → 대화 표시
+          setPendingEvent(null); // 스낵바 클리어
           setIsHidden(false);
           onContinue();
         },
@@ -385,38 +393,37 @@ export default function SimulatorContainer({ startNodeKey, onClose }: SimulatorC
 
     // 조건 판별 시뮬레이션: 사용자에게 조건 선택하게 하기
     // 실제 게임에서는 개발자가 구현한 로직으로 판별하지만, 시뮬레이터에서는 description 기반으로 선택
-    const conditionOptions = conditionKeys.map((key, index) => {
+    const conditionOptions = conditionKeys.map((key) => {
       const condition = router.conditions[key];
       return {
         key,
-        index: index + 1,
-        description: condition.description || `조건 ${index + 1}`,
+        description: condition.description || `조건`,
         nextTarget: condition.nextTarget,
       };
     });
 
-    // 조건 선택 UI 표시 (간단한 alert 또는 더 나은 UI)
-    const conditionDescriptions = conditionOptions.map((opt, idx) => `${idx + 1}. ${opt.description}`).join("\n");
-    const selectedIndex = prompt(
-      `조건을 선택하세요 (시뮬레이션):\n\n${conditionDescriptions}\n\n${conditionOptions.length + 1}. 기본 연결 (모든 조건 불일치)`,
-      "1"
-    );
+    // 조건 선택 UI 표시
+    setPendingCondition({
+      routerWrapper,
+      conditionOptions,
+      hasDefaultTarget: !!router.defaultNextTarget,
+      inputValue,
+    });
+  }, [logHistory, onClose, navigateToTarget]);
 
-    if (selectedIndex === null) {
-      // 취소 시 종료
-      logHistory(`조건 선택 취소됨`);
-      return;
-    }
+  // 조건 선택 핸들러
+  const handleConditionSelect = useCallback((selectedIndex: number) => {
+    if (!pendingCondition) return;
 
-    const selectedNum = parseInt(selectedIndex, 10);
-    if (isNaN(selectedNum) || selectedNum < 1 || selectedNum > conditionOptions.length + 1) {
-      logHistory(`유효하지 않은 선택: ${selectedIndex}`);
-      return;
-    }
+    const { routerWrapper, conditionOptions, hasDefaultTarget } = pendingCondition;
+    const router = routerWrapper.router;
+    const currentKey = routerWrapper.nodeKey;
 
-    if (selectedNum <= conditionOptions.length) {
+    setPendingCondition(null);
+
+    if (selectedIndex < conditionOptions.length) {
       // 선택된 조건의 nextTarget으로 이동
-      const selectedCondition = conditionOptions[selectedNum - 1];
+      const selectedCondition = conditionOptions[selectedIndex];
       if (selectedCondition.nextTarget) {
         logHistory(`조건 선택: ${selectedCondition.description}`);
         navigateToTarget(selectedCondition.nextTarget, currentKey);
@@ -433,7 +440,14 @@ export default function SimulatorContainer({ startNodeKey, onClose }: SimulatorC
         onClose();
       }
     }
-  }, [navigateToTarget, logHistory, onClose]);
+  }, [pendingCondition, navigateToTarget, logHistory, onClose]);
+
+  // 조건 선택 취소 핸들러
+  const handleConditionCancel = useCallback(() => {
+    logHistory(`조건 선택 취소됨`);
+    setPendingCondition(null);
+    onClose();
+  }, [logHistory, onClose]);
 
   // 대화 노드 표시
   const showDialogue = useCallback((nodeKey: string, skipOnEnter = false) => {
@@ -870,12 +884,135 @@ export default function SimulatorContainer({ startNodeKey, onClose }: SimulatorC
 
   // 시작 노드 표시 (초기 로드 시에만 실행)
   useEffect(() => {
-    if (!isInitializedRef.current && currentNodeKey) {
+    if (!isInitializedRef.current && startNodeKey) {
       isInitializedRef.current = true;
-      showDialogue(currentNodeKey, false); // 초기 로드 시 onEnter 처리
+      
+      const startNode = nodes[startNodeKey];
+      if (!startNode) {
+        logHistory(`경고: 시작 노드를 찾을 수 없습니다: ${startNodeKey}`);
+        onClose();
+        return;
+      }
+
+      // 이벤트 노드인 경우
+      if (startNode.nodeType === "event") {
+        const eventNode = startNode as EventNodeWrapper;
+        const eventKey = eventNode.event?.eventKey || "(이벤트 키 없음)";
+        
+        if (eventNode.childNodeKey) {
+          // onEnter 이벤트: childNodeKey가 있으면 해당 대화로부터 시작
+          // 이벤트 스낵바 표시 → 확인 → 대화 시작 (일반 onEnter와 동일한 연출)
+          setPendingEvent({
+            type: "onEnter",
+            eventKey,
+            onConfirm: () => {
+              setPendingEvent(null);
+              setCurrentNodeKey(eventNode.childNodeKey!);
+              showDialogue(eventNode.childNodeKey!, true); // onEnter는 이미 처리됨
+            },
+          });
+          logHistory(`이벤트 노드에서 시작 (onEnter): ${eventKey} → ${eventNode.childNodeKey}`);
+        } else {
+          // onExit 이벤트: childNodeKey가 없으면 스낵바만 표시
+          setPendingEvent({
+            type: "onExit",
+            eventKey,
+            onConfirm: () => {
+              onClose();
+            },
+          });
+          logHistory(`이벤트 노드에서 시작 (onExit): ${eventKey}`);
+        }
+        return;
+      }
+
+      // 씬 노드인 경우
+      if (startNode.nodeType === "scene") {
+        const sceneNode = startNode as SceneNodeWrapper;
+        const sceneStartNodeKey = sceneNode.scene?.startNodeKey;
+        
+        if (!sceneStartNodeKey) {
+          logHistory(`경고: 씬 노드에 startNodeKey가 없습니다: ${startNodeKey}`);
+          setShowToast({ message: "씬 노드에 시작 노드가 설정되지 않았습니다.", visible: true });
+          setTimeout(() => {
+            setShowToast((prev) => ({ ...prev, visible: false }));
+            onClose();
+          }, 2000);
+          return;
+        }
+
+        // 씬의 시작 노드 확인
+        const sceneStartNode = nodes[sceneStartNodeKey];
+        if (!sceneStartNode) {
+          logHistory(`경고: 씬의 시작 노드를 찾을 수 없습니다: ${sceneStartNodeKey}`);
+          onClose();
+          return;
+        }
+
+        // 이벤트 노드인 경우: 이벤트 스낵바 표시 → 확인 → 대화 시작
+        if (sceneStartNode.nodeType === "event") {
+          const eventNode = sceneStartNode as EventNodeWrapper;
+          const eventKey = eventNode.event?.eventKey || "(이벤트 키 없음)";
+          
+          if (eventNode.childNodeKey) {
+            // 이벤트 → 대화 연결: onEnter 이벤트로 처리
+            setPendingEvent({
+              type: "onEnter",
+              eventKey,
+              onConfirm: () => {
+                setPendingEvent(null);
+                setCurrentNodeKey(eventNode.childNodeKey!);
+                showDialogue(eventNode.childNodeKey!, true); // onEnter는 이미 처리됨
+              },
+            });
+            logHistory(`씬 노드에서 시작 (이벤트 경유): ${startNodeKey} → ${sceneStartNodeKey} → ${eventNode.childNodeKey}`);
+          } else {
+            // 이벤트만 있고 종료
+            setPendingEvent({
+              type: "onExit",
+              eventKey,
+              onConfirm: () => {
+                onClose();
+              },
+            });
+            logHistory(`씬 노드에서 시작 (이벤트만): ${startNodeKey} → ${sceneStartNodeKey}`);
+          }
+          return;
+        }
+
+        // 대화 노드인 경우
+        if (sceneStartNode.nodeType === "dialogue") {
+          setCurrentNodeKey(sceneStartNodeKey);
+          showDialogue(sceneStartNodeKey, false); // 초기 로드 시 onEnter 처리
+          logHistory(`씬 노드에서 시작: ${startNodeKey} → ${sceneStartNodeKey}`);
+          return;
+        }
+
+        // 기타 노드 타입
+        logHistory(`경고: 씬의 시작 노드가 지원되지 않는 타입입니다: ${sceneStartNode.nodeType}`);
+        onClose();
+        return;
+      }
+
+      // 조건 라우터 노드인 경우 (일반적으로 시작 노드로 선택되지 않지만 처리)
+      if (startNode.nodeType === "condition-router") {
+        const routerWrapper = startNode as ConditionRouterNodeWrapper;
+        handleConditionRouter(routerWrapper);
+        return;
+      }
+
+      // 대화 노드인 경우 (기본 처리)
+      if (startNode.nodeType === "dialogue") {
+        showDialogue(startNodeKey, false); // 초기 로드 시 onEnter 처리
+        return;
+      }
+
+      // 알 수 없는 노드 타입
+      logHistory(`경고: 알 수 없는 노드 타입: ${startNode.nodeType}`);
+      onClose();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []); // 빈 의존성 배열로 초기 로드 시에만 실행
+  }, [startNodeKey, nodes, logHistory, onClose, handleConditionRouter, showDialogue]); // 초기 로드 시에만 실행
 
   // 스낵바 확인 핸들러
   const handleSnackbarConfirm = useCallback(() => {
@@ -901,6 +1038,16 @@ export default function SimulatorContainer({ startNodeKey, onClose }: SimulatorC
           eventType={pendingEvent.type}
           eventKey={pendingEvent.eventKey}
           onConfirm={handleSnackbarConfirm}
+        />
+      )}
+
+      {/* 조건 선택 UI */}
+      {pendingCondition && (
+        <ConditionSelector
+          conditionOptions={pendingCondition.conditionOptions}
+          hasDefaultTarget={pendingCondition.hasDefaultTarget}
+          onSelect={handleConditionSelect}
+          onCancel={handleConditionCancel}
         />
       )}
 
