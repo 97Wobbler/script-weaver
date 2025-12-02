@@ -14,10 +14,10 @@ import { convertEventChipToNode } from "../utils/dragDrop";
 import {
   DocumentDuplicateIcon,
   TrashIcon,
-  ArrowPathIcon,
   ClipboardIcon,
   Squares2X2Icon,
   ArrowsPointingOutIcon,
+  PlayIcon,
 } from "@heroicons/react/24/outline";
 
 // React Flow nodeTypes는 컴포넌트 외부에서 정의하여 재생성 방지
@@ -244,7 +244,11 @@ type ContextMenuState = {
   targetNodeId: string | null;
 };
 
-export default function Canvas() {
+interface CanvasProps {
+  onStartSimulation?: (nodeKey: string) => void;
+}
+
+export default function Canvas({ onStartSimulation }: CanvasProps = {}) {
   const {
     nodes: storeNodes,
     moveNode,
@@ -966,29 +970,13 @@ export default function Canvas() {
     closeContextMenu();
   }, [contextMenu.targetNodeId, closeContextMenu]);
 
-  const handleContextMenuConvertType = useCallback(() => {
+  const handleContextMenuStartSimulation = useCallback(() => {
     if (!contextMenu.targetNodeId) return;
-    const store = useEditorStore.getState();
-    const node = store.nodes[contextMenu.targetNodeId];
-    if (!node || node.nodeType !== "dialogue") {
-      closeContextMenu();
-      return;
+    if (onStartSimulation) {
+      onStartSimulation(contextMenu.targetNodeId);
     }
-
-    const wrapper = node as EditorNodeWrapper;
-    const currentType = wrapper.dialogue.type;
-    let nextType: "text" | "choice" | "input" = "text";
-    if (currentType === "text") {
-      nextType = "choice";
-    } else if (currentType === "choice") {
-      nextType = "input";
-    } else if (currentType === "input") {
-      nextType = "text";
-    }
-
-    store.convertNodeType(contextMenu.targetNodeId, nextType);
     closeContextMenu();
-  }, [contextMenu.targetNodeId, closeContextMenu]);
+  }, [contextMenu.targetNodeId, onStartSimulation, closeContextMenu]);
 
   // 배경 우클릭 핸들러 (붙여넣기 등)
   const handlePaneContextMenu = useCallback(
@@ -1122,10 +1110,10 @@ export default function Canvas() {
           <button
             type="button"
             className="flex items-center gap-2 w-full px-3 py-1.5 text-left hover:bg-gray-100"
-            onClick={handleContextMenuConvertType}
+            onClick={handleContextMenuStartSimulation}
           >
-            <ArrowPathIcon className="w-4 h-4 text-gray-500" />
-            타입 변환
+            <PlayIcon className="w-4 h-4 text-gray-500" />
+            여기부터 시뮬레이션 시작
           </button>
           <button
             type="button"

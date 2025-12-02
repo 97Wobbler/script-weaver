@@ -497,7 +497,15 @@ function App() {
               <div className="flex h-full">
                 {/* Canvas Area */}
                 <div className="flex-1 relative">
-                  <Canvas />
+                  <Canvas onStartSimulation={(nodeKey) => {
+                    // 노드 선택
+                    setSelectedNode(nodeKey);
+                    // 시뮬레이션 시작 전 로컬라이징 데이터 동기화
+                    const { syncFromEditor } = useLocalizationStore.getState();
+                    syncFromEditor();
+                    // 시뮬레이션 시작
+                    setIsSimulatorOpen(true);
+                  }} />
                 </div>
 
                 {/* Property Panel */}
