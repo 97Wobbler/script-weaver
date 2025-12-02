@@ -1,6 +1,6 @@
 # ScriptWeaver - Technical Decisions Log
 
-> **최종 업데이트**: 2025-11-07
+> **최종 업데이트**: 2025-01-13
 > **목적**: 주요 기술 결정사항과 그 이유를 기록
 
 ---
@@ -598,6 +598,108 @@ interface ConditionRouterNode {
 **트레이드오프**:
 - ✅ 명확성, 검증 가능
 - ❌ 구현 복잡도 증가 (연결 검증 로직 필요)
+
+**상태**: ✅ 확정
+
+---
+
+### TD-023: 도메인 기반 아키텍처 (7개 도메인 분할)
+
+**날짜**: 2025-01-13
+
+**결정**: EditorStore를 7개 도메인으로 분할하여 관리
+
+**이유**:
+1. **관심사 분리**: 각 도메인이 명확한 책임을 가짐
+2. **순환 의존성 방지**: CoreServices를 통한 단방향 의존성
+3. **테스트 용이성**: 각 도메인을 독립적으로 테스트 가능
+4. **유지보수성**: 코드 변경 시 영향 범위 최소화
+
+**도메인 구조**:
+- **CoreServices**: 도메인 간 공통 서비스 (히스토리, 노드 키 생성, 레이아웃 실행)
+- **ProjectDomain**: 프로젝트/템플릿/씬 관리, Import/Export
+- **HistoryDomain**: Undo/Redo, 복합 액션 관리
+- **NodeDomain**: 노드 기본 CRUD, 선택 관리, 연결 관리
+- **NodeOperationsDomain**: 노드 복잡한 연산 (생성, 복사, 삭제, 자동 연결)
+- **LayoutDomain**: 노드 위치 계산, 자동 정렬
+
+**구현**:
+```typescript
+// 각 도메인은 독립적인 클래스로 구현
+class NodeDomain implements INodeDomain {
+  constructor(
+    private getState: DomainGetState,
+    private setState: DomainSetState,
+    private coreServices: ICoreServices
+  ) {}
+  // 도메인별 메서드 구현
+}
+```
+
+**트레이드오프**:
+- ✅ 관심사 분리, 테스트 용이성, 유지보수성
+- ❌ 초기 구조화 비용, 파일 수 증가
+
+**상태**: ✅ 확정
+
+---
+
+### TD-024: Scene/Event 노드 자동 ID 생성
+
+**날짜**: 2025-01-13
+
+**결정**: Scene/Event 노드 생성 시 `scene_01`, `event_01` 형식으로 자동 번호 부여
+
+**이유**:
+1. **일관성**: 노드 ID 형식 통일
+2. **가독성**: 순차적 번호로 노드 식별 용이
+3. **중복 방지**: 기존 노드 번호 확인 후 다음 번호 자동 생성
+
+**구현**:
+```typescript
+// 기존 노드들의 번호 추출
+const existingNumbers = existingNodes
+  .map(node => node.nodeKey.match(/^scene_(\d+)$/)?.[1])
+  .filter(Boolean)
+  .map(Number);
+
+// 다음 번호 결정
+const nextNumber = existingNumbers.length > 0
+  ? Math.max(...existingNumbers) + 1
+  : 1;
+
+const nodeKey = `scene_${String(nextNumber).padStart(2, "0")}`;
+```
+
+**트레이드오프**:
+- ✅ 일관성, 가독성, 중복 방지
+- ❌ 삭제된 노드 번호는 재사용 안 됨 (의도적)
+
+**상태**: ✅ 확정
+
+---
+
+### TD-025: UI/UX 통일성 개선
+
+**날짜**: 2025-01-13
+
+**결정**: 모든 대화 노드의 텍스트 라벨을 "대사"로 통일, Choice/Condition 노드 패널 디자인 개선
+
+**이유**:
+1. **일관성**: 모든 대화 노드가 동일한 필드명 사용
+2. **기획자 UX**: 혼란 최소화, 직관적 이해
+3. **시각적 통일**: Choice/Condition 노드 패널을 ConditionRouterNode 패널과 유사한 스타일로 통일
+
+**변경 사항**:
+- TextNode: "내용" → "대사"
+- ChoiceNode: "질문" → "대사"
+- InputNode: "내용" → "대사"
+- Choice 노드 패널: 카드 스타일 적용, "선택지 N" 번호 표시
+- Condition 노드 패널: 조건과 기본 연결을 동일한 카드 스타일로 통일
+
+**트레이드오프**:
+- ✅ 일관성, 기획자 UX
+- ❌ 기존 사용자 적응 필요 (최소)
 
 **상태**: ✅ 확정
 

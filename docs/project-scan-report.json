@@ -1,0 +1,48 @@
+{
+  "workflow_version": "1.2.0",
+  "timestamps": {
+    "started": "2025-01-13T00:00:00.000Z",
+    "last_updated": "2025-01-13T00:00:00.000Z"
+  },
+  "mode": "full_rescan",
+  "scan_level": "deep",
+  "project_root": "/Users/whchoi/dev/script-weaver",
+  "output_folder": "docs",
+  "completed_steps": ["step_1", "step_2", "step_3"],
+  "current_step": "completed",
+  "findings": {
+    "project_type": "web",
+    "architecture_style": "monolith",
+    "tech_stack": {
+      "framework": "React 19.1.0 + Vite 6.3.5",
+      "language": "TypeScript 5.8.3",
+      "state_management": "Zustand 5.0.5",
+      "ui_library": "React Flow 11.11.4",
+      "styling": "Tailwind CSS 4.1.8",
+      "validation": "Zod 3.25.51",
+      "layout_engine": "Dagre, ELK.js"
+    },
+    "recent_changes": [
+      "ConditionRouterNode 추가 (v3.0)",
+      "InputNode nextTarget 기반 연결 개선",
+      "UI/UX 개선 (Choice/Condition 노드 패널, 통일된 텍스트 라벨)",
+      "Scene/Event 노드 자동 ID 생성 (scene_01, event_01)",
+      "레이아웃 시스템 개선 (후손 정렬)",
+      "시뮬레이터 기능 추가"
+    ],
+    "architecture_patterns": [
+      "도메인 기반 아키텍처 (7개 도메인 분할)",
+      "컨텐츠-키 분리 아키텍처",
+      "단일 캔버스 렌더링",
+      "Zustand 기반 상태 관리"
+    ]
+  },
+  "outputs_generated": [
+    "project-scan-report.json",
+    "02-architecture/architecture.md (updated)",
+    "02-architecture/data-model.md (updated)",
+    "02-architecture/technical-decisions.md (updated)",
+    "03-implementation/features.md (updated)"
+  ],
+  "resume_instructions": "Documentation update completed. Architecture Document v3.0 updated with recent changes."
+}

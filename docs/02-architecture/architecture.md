@@ -1,7 +1,7 @@
 # ScriptWeaver - Architecture Document
 
-> **최종 업데이트**: 2025-11-07
-> **아키텍처 버전**: 2.0 (씬/이벤트 시스템)
+> **최종 업데이트**: 2025-01-13
+> **아키텍처 버전**: 3.0 (ConditionRouterNode, 도메인 분할)
 
 ---
 
@@ -29,12 +29,13 @@
 
 | 레이어 | 기술 | 선택 이유 |
 |--------|------|----------|
-| UI 프레임워크 | React 18 + TypeScript | 타입 안전성, 생태계, 개발 생산성 |
-| 빌드 도구 | Vite | 빠른 개발 서버, 최적화된 번들링 |
-| 노드 시각화 | React Flow | 노드/엣지 커스터마이징, MIT 라이선스 |
-| 상태 관리 | Zustand | 단순성, 보일러플레이트 최소화 |
-| 스타일링 | Tailwind CSS | 유틸리티 우선, 빠른 프로토타이핑 |
-| 검증 | Zod | 런타임 타입 검증, TypeScript 통합 |
+| UI 프레임워크 | React 19.1.0 + TypeScript 5.8.3 | 타입 안전성, 생태계, 개발 생산성 |
+| 빌드 도구 | Vite 6.3.5 | 빠른 개발 서버, 최적화된 번들링 |
+| 노드 시각화 | React Flow 11.11.4 | 노드/엣지 커스터마이징, MIT 라이선스 |
+| 상태 관리 | Zustand 5.0.5 | 단순성, 보일러플레이트 최소화 |
+| 스타일링 | Tailwind CSS 4.1.8 | 유틸리티 우선, 빠른 프로토타이핑 |
+| 검증 | Zod 3.25.51 | 런타임 타입 검증, TypeScript 통합 |
+| 레이아웃 엔진 | Dagre, ELK.js | 그래프 레이아웃 알고리즘 |
 
 ---
 
@@ -198,14 +199,18 @@ class HistoryManager {
 - **PropertyPanel.tsx**: 노드 속성 편집 패널
 - **LocalizationTab.tsx**: 로컬라이징 데이터 관리
 
-#### Domain Layer
-- **NodeOperationsDomain**: 노드 생성/수정/삭제 비즈니스 로직
-- **LayoutEngine**: 레이아웃 알고리즘 인터페이스
+#### Domain Layer (v3.0 도메인 분할)
+- **CoreServices**: 도메인 간 공통 서비스 (히스토리, 노드 키 생성, 레이아웃 실행)
+- **ProjectDomain**: 프로젝트/템플릿/씬 관리, Import/Export
+- **HistoryDomain**: Undo/Redo, 복합 액션 관리
+- **NodeDomain**: 노드 기본 CRUD, 선택 관리, 연결 관리
+- **NodeOperationsDomain**: 노드 복잡한 연산 (생성, 복사, 삭제, 자동 연결)
+- **LayoutDomain**: 노드 위치 계산, 자동 정렬
 - **LocalizationSyncService**: 키 동기화 로직
 
 #### State Layer
-- **EditorStore**: 노드/엣지/선택 상태 관리
-- **LocalizationStore**: key-value 매핑 관리
+- **EditorStore**: 통합 노드 관리 (dialogue, scene, event, condition-router), 선택 상태, 히스토리
+- **LocalizationStore**: key-value 매핑 관리, 키 생성/동기화
 
 ---
 
@@ -255,31 +260,40 @@ sequenceDiagram
 
 ## 상태 관리
 
-### EditorStore (Zustand)
+### EditorStore (Zustand) - v3.0 통합 구조
 
 ```typescript
 interface EditorStore {
-  // 데이터
-  templateData: TemplateDialogues;
-  currentTemplate: string;
-  currentScene: string;
-  selectedNodeKeys: string[];
+  // v3.0 통합 데이터 구조
+  templateName: string;
+  nodes: { [nodeKey: string]: NodeWrapper }; // dialogue, scene, event, condition-router 통합
+  selectedNodeKey?: string;
+  selectedNodeKeys: Set<string>; // 다중 선택 지원
 
-  // 노드 작업
-  createTextNode: (position) => void;
-  createChoiceNode: (position) => void;
-  createSceneNode: (position) => void;
-  createEventNode: (position) => void;
-  updateNode: (nodeKey, updates) => void;
-  deleteNodes: (nodeKeys) => void;
+  // 노드 작업 (v3.0)
+  createTextNode: (contentText?, speakerText?) => string;
+  createChoiceNode: (contentText?, speakerText?) => string;
+  createInputNode: (contentText?, speakerText?) => string;
+  createConditionRouterNode: () => string; // v3.0 추가
+  createSceneNode: (sceneKey, description) => string;
+  createEventNode: (eventKey, description?) => string;
+  updateNode: (nodeKey, updates: Partial<NodeWrapper>) => void;
+  deleteNode: (nodeKey) => void;
+  deleteSelectedNodes: () => void; // 다중 삭제
 
   // 연결 작업
-  connectNodes: (sourceKey, targetKey) => void;
-  disconnectNodes: (sourceKey, targetKey) => void;
+  connectNodes: (fromNodeKey, toNodeKey, choiceKey?) => void;
+  disconnectNodes: (fromNodeKey, choiceKey?) => void;
+
+  // 레이아웃
+  arrangeAllNodes: () => Promise<void>;
+  arrangeSelectedNodeDescendants: (nodeKey) => Promise<void>;
 
   // 히스토리
   undo: () => void;
   redo: () => void;
+  canUndo: () => boolean;
+  canRedo: () => boolean;
 }
 ```
 
@@ -365,10 +379,13 @@ interface LocalizationStore {
 
 ## 확장성 고려사항
 
-### 단기 (1-3개월)
-- InputDialogue 노드 추가
-- 플로우 시뮬레이터
-- 콜백 키 CRUD
+### 단기 (완료)
+- ✅ InputDialogue 노드 추가 (v3.0)
+- ✅ ConditionRouterNode 노드 추가 (v3.0)
+- ✅ 플로우 시뮬레이터
+- ✅ 도메인 기반 아키텍처 (7개 도메인 분할)
+- ✅ Scene/Event 노드 자동 ID 생성
+- ✅ 레이아웃 시스템 개선 (후손 정렬)
 
 ### 중기 (3-6개월)
 - 웹워커 기반 레이아웃 계산

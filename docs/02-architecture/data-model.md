@@ -1,7 +1,7 @@
 # 대화 시스템 타입 정의 문서 (TypeScript)
 
 > **최종 업데이트**: 2025-01-13
-> **버전**: 3.0 (통합 타겟 패턴 + ConditionRouterNode 추가)
+> **버전**: 3.0 (통합 타겟 패턴 + ConditionRouterNode + 도메인 분할)
 
 ## 1. 열거형 `DialogueSpeed`
 
