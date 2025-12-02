@@ -668,6 +668,54 @@ export class LayoutDomain implements ILayoutDomain {
       const node = nodes[currentKey];
       if (!node) return;
 
+      // 조건 라우터 노드 처리 (dialogue가 아니지만 후손에 포함되어야 함)
+      if (node.nodeType === "condition-router") {
+        const routerNode = node as import("../../types/dialogue").ConditionRouterNodeWrapper;
+        // 조건별 nextTarget 처리
+        Object.values(routerNode.router.conditions || {}).forEach((condition) => {
+          if (condition.nextTarget?.targetKey && !visited.has(condition.nextTarget.targetKey)) {
+            const targetNode = nodes[condition.nextTarget.targetKey];
+            if (targetNode) {
+              if (targetNode.nodeType === "dialogue") {
+                related.add(condition.nextTarget.targetKey);
+                findRelated(condition.nextTarget.targetKey, depth + 1);
+              } else if (targetNode.nodeType === "event") {
+                const eventNode = targetNode as import("../../types/dialogue").EventNodeWrapper;
+                if (eventNode.childNodeKey && nodes[eventNode.childNodeKey]) {
+                  related.add(eventNode.childNodeKey);
+                  findRelated(eventNode.childNodeKey, depth + 1);
+                }
+              } else if (targetNode.nodeType === "condition-router") {
+                // 조건 라우터 → 조건 라우터 (재귀 처리)
+                related.add(condition.nextTarget.targetKey);
+                findRelated(condition.nextTarget.targetKey, depth + 1);
+              }
+            }
+          }
+        });
+        // defaultNextTarget 처리
+        if (routerNode.router.defaultNextTarget?.targetKey && !visited.has(routerNode.router.defaultNextTarget.targetKey)) {
+          const defaultTargetNode = nodes[routerNode.router.defaultNextTarget.targetKey];
+          if (defaultTargetNode) {
+            if (defaultTargetNode.nodeType === "dialogue") {
+              related.add(routerNode.router.defaultNextTarget.targetKey);
+              findRelated(routerNode.router.defaultNextTarget.targetKey, depth + 1);
+            } else if (defaultTargetNode.nodeType === "event") {
+              const eventNode = defaultTargetNode as import("../../types/dialogue").EventNodeWrapper;
+              if (eventNode.childNodeKey && nodes[eventNode.childNodeKey]) {
+                related.add(eventNode.childNodeKey);
+                findRelated(eventNode.childNodeKey, depth + 1);
+              }
+            } else if (defaultTargetNode.nodeType === "condition-router") {
+              // 조건 라우터 → 조건 라우터 (재귀 처리)
+              related.add(routerNode.router.defaultNextTarget.targetKey);
+              findRelated(routerNode.router.defaultNextTarget.targetKey, depth + 1);
+            }
+          }
+        }
+        return;
+      }
+
       // 대화 노드만 처리 (씬/이벤트 노드는 후손이 아님)
       if (node.nodeType !== "dialogue") return;
 
@@ -707,6 +755,28 @@ export class LayoutDomain implements ILayoutDomain {
                   findRelated(eventNode.childNodeKey, depth + 1);
                 }
               }
+            }
+          }
+        }
+      } else if (dialogue.type === "input") {
+        // 입력 노드: nextTarget 처리
+        const inputDialogue = dialogue as import("../../types/dialogue").InputDialogue;
+        if (inputDialogue.nextTarget?.targetKey) {
+          const nextNode = nodes[inputDialogue.nextTarget.targetKey];
+          if (nextNode) {
+            if (nextNode.nodeType === "dialogue") {
+              related.add(inputDialogue.nextTarget.targetKey);
+              findRelated(inputDialogue.nextTarget.targetKey, depth + 1);
+            } else if (nextNode.nodeType === "event") {
+              const eventNode = nextNode as import("../../types/dialogue").EventNodeWrapper;
+              if (eventNode.childNodeKey && nodes[eventNode.childNodeKey]) {
+                related.add(eventNode.childNodeKey);
+                findRelated(eventNode.childNodeKey, depth + 1);
+              }
+            } else if (nextNode.nodeType === "condition-router") {
+              // 조건 라우터 노드: 노드 자체도 후손에 포함하고 재귀적으로 처리
+              related.add(inputDialogue.nextTarget.targetKey);
+              findRelated(inputDialogue.nextTarget.targetKey, depth + 1);
             }
           }
         }
