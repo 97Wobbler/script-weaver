@@ -1347,6 +1347,7 @@ export default function Canvas({ onStartSimulation }: CanvasProps = {}) {
           const { setViewport } = useEditorStore.getState();
           setViewport?.({ x: vp.x, y: vp.y, zoom: vp.zoom, width, height });
         }}
+        proOptions={{ hideAttribution: true }}
         multiSelectionKeyCode={null}
         nodeTypes={nodeTypes}
         fitView

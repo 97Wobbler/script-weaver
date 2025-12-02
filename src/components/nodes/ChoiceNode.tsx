@@ -115,11 +115,9 @@ export default function ChoiceNode({ data, selected }: NodeProps<ChoiceNodeData>
 					<span className="text-xs text-gray-500 uppercase tracking-wide">선택지 ({choiceEntries.length}개)</span>
 					<div className="space-y-2 mt-1">
 						{choiceEntries.map(([choiceKey, choice]) => (
-							<div
-								key={choiceKey}
-								className="flex items-center justify-between bg-gray-50 px-2 py-1 rounded text-xs relative"
-								onMouseEnter={() => setHoveredChoice(choiceKey)}
-								onMouseLeave={() => setHoveredChoice(null)}>
+            <div
+              key={choiceKey}
+              className="flex items-center justify-between bg-gray-50 px-2 py-1 rounded text-xs relative">
 								{/* 실제 선택지 텍스트 표시 */}
 								<span className="flex-1 truncate">{choice.choiceText || "(선택지 텍스트 없음)"}</span>
 
