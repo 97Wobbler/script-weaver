@@ -778,7 +778,9 @@ export class NodeDomain implements Omit<INodeDomain, "lastDraggedNodeKey" | "las
 
     // v3.0: 통합 nodes 맵에서 참조 정리와 노드 삭제를 하나의 업데이트로 처리
     const finalNodes = { ...state.nodes };
+    let hasReferences = referencingNodes.length > 0;
 
+    // 대화 노드 간 연결 정리
     if (referencingNodes.length > 0) {
       const message = `다음 노드들이 삭제 대상을 참조하고 있습니다:\n${referencingNodes.join(", ")}\n\n참조를 제거하고 삭제를 진행합니다.`;
       state.showToast?.(message, "warning");
@@ -826,6 +828,109 @@ export class NodeDomain implements Omit<INodeDomain, "lastDraggedNodeKey" | "las
               },
             };
           }
+        }
+
+        // Input 노드의 nextTarget 정리
+        if (dialogue.type === "input" && dialogue.nextTarget?.targetKey === nodeKey) {
+          const inputDialogue = dialogue as InputDialogue;
+          finalNodes[key] = {
+            ...dialogueNode,
+            dialogue: {
+              ...inputDialogue,
+              nextTarget: undefined,
+            },
+          };
+          hasReferences = true;
+        }
+
+        // 모든 노드의 onTrySkipTarget 정리
+        if (dialogue.onTrySkipTarget?.targetKey === nodeKey) {
+          finalNodes[key] = {
+            ...dialogueNode,
+            dialogue: {
+              ...dialogue,
+              onTrySkipTarget: undefined,
+            },
+          };
+          hasReferences = true;
+        }
+      }
+    }
+
+    // 씬 노드의 startNodeKey 정리
+    for (const [key, node] of Object.entries(finalNodes)) {
+      if (key === nodeKey) continue;
+      
+      if (node.nodeType === "scene") {
+        const sceneNode = node as SceneNodeWrapper;
+        if (sceneNode.scene.startNodeKey === nodeKey) {
+          finalNodes[key] = {
+            ...sceneNode,
+            scene: {
+              ...sceneNode.scene,
+              startNodeKey: undefined,
+            },
+          };
+          hasReferences = true;
+        }
+      }
+    }
+
+    // 이벤트 노드의 childNodeKey 정리
+    for (const [key, node] of Object.entries(finalNodes)) {
+      if (key === nodeKey) continue;
+      
+      if (node.nodeType === "event") {
+        const eventNode = node as EventNodeWrapper;
+        if (eventNode.childNodeKey === nodeKey) {
+          finalNodes[key] = {
+            ...eventNode,
+            childNodeKey: undefined,
+          };
+          hasReferences = true;
+        }
+      }
+    }
+
+    // 조건 노드의 nextTarget 정리 (defaultNextTarget과 각 condition의 nextTarget)
+    for (const [key, node] of Object.entries(finalNodes)) {
+      if (key === nodeKey) continue;
+      
+      if (node.nodeType === "condition-router") {
+        const conditionNode = node as ConditionRouterNodeWrapper;
+        let needsUpdate = false;
+        let updatedRouter = { ...conditionNode.router };
+
+        // defaultNextTarget 정리
+        if (updatedRouter.defaultNextTarget?.targetKey === nodeKey) {
+          updatedRouter = {
+            ...updatedRouter,
+            defaultNextTarget: undefined,
+          };
+          needsUpdate = true;
+        }
+
+        // 각 condition의 nextTarget 정리
+        const updatedConditions = { ...updatedRouter.conditions };
+        for (const [conditionKey, condition] of Object.entries(updatedConditions)) {
+          if (condition.nextTarget?.targetKey === nodeKey) {
+            updatedConditions[conditionKey] = {
+              ...condition,
+              nextTarget: undefined,
+            };
+            needsUpdate = true;
+          }
+        }
+
+        if (needsUpdate) {
+          finalNodes[key] = {
+            ...conditionNode,
+            router: {
+              ...updatedRouter,
+              conditions: updatedConditions,
+            },
+          };
+          hasReferences = true;
         }
       }
     }
