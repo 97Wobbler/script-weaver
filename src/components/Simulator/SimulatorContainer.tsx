@@ -565,7 +565,7 @@ export default function SimulatorContainer({ startNodeKey, onClose }: SimulatorC
       setIsHidden(true);
 
       // 다음 노드 처리 함수
-      const processNextNode = (targetNextNodeKey: string, targetNextNode: NodeWrapper | undefined) => {
+        const processNextNode = (targetNextNodeKey: string, targetNextNode: NodeWrapper | undefined) => {
         if (targetNextNode?.nodeType === "event") {
           const eventNode = targetNextNode as EventNodeWrapper;
           if (eventNode.childNodeKey) {
@@ -613,6 +613,10 @@ export default function SimulatorContainer({ startNodeKey, onClose }: SimulatorC
             showDialogue(targetNextNodeKey, true); // 새 대화 로드 (내부에서 setIsHidden(false) 호출)
             logHistory(`노드 이동: ${currentKey} → ${targetNextNodeKey}`);
           }
+        } else if (targetNextNode?.nodeType === "condition-router") {
+          // 텍스트 노드에서 바로 ConditionRouterNode로 이어지는 경우
+          const routerWrapper = targetNextNode as ConditionRouterNodeWrapper;
+          handleConditionRouter(routerWrapper);
         }
       };
 
@@ -638,7 +642,7 @@ export default function SimulatorContainer({ startNodeKey, onClose }: SimulatorC
         onClose();
       });
     }
-  }, [currentNodeKey, nodes, handleOnExit, logHistory, onClose, showDialogue]);
+  }, [currentNodeKey, nodes, handleOnExit, logHistory, onClose, showDialogue, handleConditionRouter]);
 
   // 선택지 선택
   const handleSelectOption = useCallback((optionId: string) => {
@@ -719,6 +723,10 @@ export default function SimulatorContainer({ startNodeKey, onClose }: SimulatorC
               showDialogue(targetNextNodeKey, true); // 새 대화 로드 (내부에서 setIsHidden(false) 호출)
               logHistory(`노드 이동: ${currentKey} → ${targetNextNodeKey} (선택지)`);
             }
+          } else if (targetNextNode?.nodeType === "condition-router") {
+            // 선택지에서 ConditionRouterNode로 이어지는 경우
+            const routerWrapper = targetNextNode as ConditionRouterNodeWrapper;
+            handleConditionRouter(routerWrapper);
           }
         };
 
@@ -738,7 +746,7 @@ export default function SimulatorContainer({ startNodeKey, onClose }: SimulatorC
         }
       }
     }
-  }, [currentNodeKey, nodes, logHistory, onClose, showDialogue]);
+  }, [currentNodeKey, nodes, logHistory, onClose, showDialogue, handleConditionRouter]);
 
   // 스킵 요청 처리
   const handleRequestSkip = useCallback(() => {
