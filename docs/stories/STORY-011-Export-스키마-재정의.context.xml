@@ -1,0 +1,194 @@
+<story-context id="STORY-011" v="1.0">
+  <metadata>
+    <epicId>9</epicId>
+    <storyId>9.1</storyId>
+    <title>게임 런타임용 Export 형식 점검 및 재정의</title>
+    <status>drafted → ready-for-dev</status>
+    <generatedAt>2025-12-02</generatedAt>
+    <generator>BMAD Story Context Workflow</generator>
+    <sourceStoryPath>docs/stories/STORY-011-Export-스키마-재정의.md</sourceStoryPath>
+  </metadata>
+
+  <story>
+    <asA>ScriptWeaver 사용자 (게임 기획자)</asA>
+    <iWant>v3.0 노드 타입(입력/이벤트/조건/씬)이 포함된 Export 스키마를 사용하고, Export/Import 시 데이터 손실 없이 작업할 수 있기를</iWant>
+    <soThat>게임 런타임에서 대화 시스템을 안정적으로 사용하고, LocalizationStore 데이터가 손실되지 않도록</soThat>
+    <tasks>
+      <task id="1" status="pending">현재 Export 형식 분석 (JSON 런타임/CSV 형식 문서화, 누락 필드 식별)</task>
+      <task id="2" status="pending">v3.0 스키마 설계 (입력/조건/씬/이벤트 노드 스키마)</task>
+      <task id="3" status="pending">Export 로직 수정 (JSON/CSV Export 업데이트)</task>
+      <task id="4" status="pending">Import 로직 수정 (JSON Import, LocalizationStore 복원 검증)</task>
+      <task id="5" status="pending">마이그레이션 도구 (v2.0→v3.0 변환, 가이드 문서화)</task>
+    </tasks>
+  </story>
+
+  <acceptanceCriteria>
+    <criterion id="AC-1">v3.0 노드 타입(입력/이벤트/조건/씬)이 Export JSON에 포함된다.</criterion>
+    <criterion id="AC-2">Export된 JSON을 Import했을 때 모든 데이터가 복원된다.</criterion>
+    <criterion id="AC-3">LocalizationStore 데이터가 Export/Import 시 손실되지 않는다.</criterion>
+    <criterion id="AC-4">CSV Export에 모든 로컬라이징 키가 포함된다.</criterion>
+    <criterion id="AC-5">마이그레이션 전략이 문서화된다.</criterion>
+  </acceptanceCriteria>
+
+  <artifacts>
+    <docs>
+      <doc>
+        <path>docs/02-architecture/architecture.md</path>
+        <title>ScriptWeaver Architecture Document</title>
+        <section>컨텐츠-키 분리 아키텍처 (ADR-001)</section>
+        <snippet>기획자가 입력하는 실제 텍스트와 로컬라이징 키를 완전히 분리. EditorStore와 LocalizationStore 간 동기화 로직.</snippet>
+      </doc>
+      <doc>
+        <path>docs/stories/STORY-000-Export-JSON-구조-변경.md</path>
+        <title>STORY-000: Export JSON 구조 변경</title>
+        <section>scenes/nodes 분리 형식</section>
+        <snippet>기존 중첩 구조에서 평탄한 구조로 변경. scenes: { [sceneKey]: { startNodeKey } }, nodes: { [nodeKey]: Dialogue }</snippet>
+      </doc>
+      <doc>
+        <path>docs/epics.md</path>
+        <title>Epic 및 스토리 정의</title>
+        <section>Epic 9: Export/Import 및 데이터 무결성</section>
+        <snippet>v3.0 노드 도입 후 Export 스키마 재정의 및 LocalizationStore 동기화 검증.</snippet>
+      </doc>
+    </docs>
+    <code>
+      <file>
+        <path>src/utils/importExport.ts</path>
+        <kind>utility</kind>
+        <symbol>exportToJSONV3, exportToGameJSON, importFromJSON, exportToCSVV3</symbol>
+        <lines>1-1116</lines>
+        <reason>핵심 Export/Import 로직. v3.0 형식 지원, 노드 ID 변환, LocalizationStore 통합.</reason>
+      </file>
+      <file>
+        <path>src/store/domains/projectDomain.ts</path>
+        <kind>domain</kind>
+        <symbol>createProjectDomain, exportToJSON, importFromJSON</symbol>
+        <lines>197-273</lines>
+        <reason>EditorStore의 Import/Export 액션. LocalizationStore와 동기화 로직.</reason>
+      </file>
+      <file>
+        <path>src/store/localizationStore.ts</path>
+        <kind>store</kind>
+        <symbol>useLocalizationStore, importLocalizationData, exportLocalizationData</symbol>
+        <lines>1-382</lines>
+        <reason>로컬라이징 데이터 관리. Export/Import 시 데이터 손실 검증 대상.</reason>
+      </file>
+      <file>
+        <path>src/types/dialogue.ts</path>
+        <kind>types</kind>
+        <symbol>NodeWrapper, EditorNodeWrapper, SceneNodeWrapper, EventNodeWrapper, ConditionRouterNodeWrapper</symbol>
+        <reason>v3.0 노드 타입 정의. Export 스키마 설계 참조.</reason>
+      </file>
+      <file>
+        <path>src/schemas/dialogue.ts</path>
+        <kind>schema</kind>
+        <symbol>TemplateDialoguesSchema, FlexibleTemplateDialoguesSchema</symbol>
+        <reason>Zod 스키마 검증. Import 시 데이터 유효성 검사.</reason>
+      </file>
+      <file>
+        <path>src/utils/migration.ts</path>
+        <kind>utility</kind>
+        <symbol>migrateTemplateData, needsMigration</symbol>
+        <reason>레거시 데이터 마이그레이션 로직.</reason>
+      </file>
+    </code>
+    <dependencies>
+      <ecosystem name="node">
+        <package name="react" version="^19.1.0" />
+        <package name="zustand" version="^5.0.5" />
+        <package name="zod" version="^3.25.51" />
+        <package name="reactflow" version="^11.11.4" />
+        <package name="typescript" version="~5.8.3" />
+        <package name="vitest" version="^4.0.8" />
+        <package name="@playwright/test" version="^1.56.1" />
+      </ecosystem>
+    </dependencies>
+  </artifacts>
+
+  <constraints>
+    <constraint type="architecture">컨텐츠-키 분리 아키텍처 유지 - EditorStore와 LocalizationStore 동기화</constraint>
+    <constraint type="compatibility">v2.0 레거시 형식 Import 하위 호환성 유지</constraint>
+    <constraint type="data-integrity">Export/Import 시 LocalizationStore 데이터 손실 방지</constraint>
+    <constraint type="pattern">v3.0 nodes 맵 기반 구조 사용 (templateData 대신)</constraint>
+    <constraint type="validation">Zod 스키마 기반 런타임 타입 검증</constraint>
+  </constraints>
+
+  <interfaces>
+    <interface>
+      <name>ScriptWeaverExportV3</name>
+      <kind>type</kind>
+      <signature>
+interface ScriptWeaverExportV3 {
+  version: string;
+  templateName: string;
+  nodes: { [nodeKey: string]: NodeWrapper };
+  localizationData: LocalizationData;
+  metadata: { exportedAt: string; totalNodes: number; totalKeys: number; };
+}
+      </signature>
+      <path>src/utils/importExport.ts:75-86</path>
+    </interface>
+    <interface>
+      <name>GameDialogueExport</name>
+      <kind>type</kind>
+      <signature>
+interface GameDialogueExport {
+  scenes: { [sceneKey: string]: { startNodeKey: string; } };
+  nodes: { [nodeKey: string]: GameDialogue; };
+}
+      </signature>
+      <path>src/utils/importExport.ts:58-67</path>
+    </interface>
+    <interface>
+      <name>importFromJSON</name>
+      <kind>function</kind>
+      <signature>
+(jsonString: string) => {
+  templateData: TemplateDialogues;
+  localizationData: LocalizationData;
+  nodes?: { [nodeKey: string]: NodeWrapper };
+  templateName?: string;
+  needsMigration: boolean;
+}
+      </signature>
+      <path>src/utils/importExport.ts:688-751</path>
+    </interface>
+    <interface>
+      <name>exportToJSONV3</name>
+      <kind>function</kind>
+      <signature>
+(templateName: string, nodes: { [nodeKey: string]: NodeWrapper }, localizationData?: LocalizationData) => string
+      </signature>
+      <path>src/utils/importExport.ts:101-129</path>
+    </interface>
+    <interface>
+      <name>exportToCSVV3</name>
+      <kind>function</kind>
+      <signature>
+(nodes: { [nodeKey: string]: NodeWrapper }, localizationData?: LocalizationData) => { dialogue: string; localization: string }
+      </signature>
+      <path>src/utils/importExport.ts:755-843</path>
+    </interface>
+  </interfaces>
+
+  <tests>
+    <standards>
+      Vitest 기반 단위/통합 테스트, Playwright E2E 테스트.
+      테스트 파일은 tests/ 디렉토리에 smoke/, unit/, integration/, e2e/ 구조로 구성.
+      스토리별 E2E 테스트는 STORY-XXX-E2E-YYY.spec.ts 형식.
+    </standards>
+    <locations>
+      <location>tests/unit/**/*.test.ts</location>
+      <location>tests/integration/**/*.test.ts</location>
+      <location>tests/e2e/**/*.spec.ts</location>
+      <location>tests/smoke/**/*.test.ts</location>
+    </locations>
+    <ideas>
+      <idea acRef="AC-1">v3.0 노드 타입 Export 테스트: 입력/조건/씬/이벤트 노드가 JSON에 포함되는지 검증</idea>
+      <idea acRef="AC-2">Export-Import 라운드트립 테스트: 내보낸 JSON을 다시 가져왔을 때 모든 노드/속성 복원 확인</idea>
+      <idea acRef="AC-3">LocalizationStore 동기화 테스트: Export/Import 전후 localizationData 비교</idea>
+      <idea acRef="AC-4">CSV Export 테스트: 모든 로컬라이징 키가 CSV에 포함되는지 확인</idea>
+      <idea acRef="AC-5">마이그레이션 테스트: v2.0 형식 파일을 v3.0으로 변환 후 데이터 무결성 확인</idea>
+    </ideas>
+  </tests>
+</story-context>

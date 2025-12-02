@@ -1,6 +1,6 @@
 import type { EditorState, TemplateDialogues, ValidationResult } from "../../types/dialogue";
 import type { IEditorStore, ICoreServices } from "../types/editorTypes";
-import { exportToJSONV3, exportToGameJSON as exportToGameJSONUtil, exportToCSV as exportToCSVUtil, importFromJSON as importFromJSONUtil, validateTemplateData } from "../../utils/importExport";
+import { exportToJSONV3, exportToGameJSON as exportToGameJSONUtil, exportToCSVV3, importFromJSON as importFromJSONUtil, validateTemplateData } from "../../utils/importExport";
 import { useLocalizationStore } from "../localizationStore";
 import { migrateTemplateData, needsMigration } from "../../utils/migration";
 
@@ -204,11 +204,12 @@ export const createProjectDomain = (
       return exportToJSONV3(state.templateName, state.nodes, localizationData);
     },
 
+    // STORY-011: v3.0 CSV Export 사용
     exportToCSV: () => {
       const state = get();
       const localizationStore = useLocalizationStore.getState();
       const localizationData = localizationStore.exportLocalizationData();
-      return exportToCSVUtil(state.templateData || {}, localizationData);
+      return exportToCSVV3(state.nodes, localizationData);
     },
 
     importFromJSON: (jsonString: string) => {
@@ -239,6 +240,7 @@ export const createProjectDomain = (
         });
       } else {
         // v2.0 또는 레거시 형식
+        // STORY-011: Import된 localizationData 사용 (기존 스토어 데이터 대신)
         set({
           templateData: importResult.templateData,
           currentTemplate: Object.keys(importResult.templateData)[0] || "default",
@@ -249,7 +251,7 @@ export const createProjectDomain = (
           history: [
             {
               templateData: JSON.parse(JSON.stringify(importResult.templateData)),
-              localizationData: useLocalizationStore.getState().exportLocalizationData(),
+              localizationData: importResult.localizationData, // 수정: Import된 데이터 사용
               nodes: {}, // v2.0 호환성: 빈 nodes
               timestamp: Date.now(),
               action: "JSON 파일 Import",

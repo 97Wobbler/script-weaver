@@ -17,6 +17,7 @@ import {
 import { calculateOnEnterKey, calculateOnExitKey } from "./eventCalculations";
 
 // STORY-000: 새로운 Export 형식 타입 정의
+// STORY-011: v3.0 노드 타입 스키마 개선
 // 게임 엔진에서 사용하는 Dialogue 형식 (로컬라이징 키 사용)
 export interface GameDialogue {
   type: "text" | "choice" | "input" | "condition-router";
@@ -36,12 +37,20 @@ export interface GameDialogue {
       params?: any[];
     }
   >;
-  onSubmitCallbackKey?: string; // InputDialogue용
+  // InputDialogue용 필드 (v3.0)
+  placeholder?: string;
+  maxLength?: number;
+  pattern?: string;
+  onSubmitCallbackKey?: string;
+  // 공통 필드
   isSkippable?: boolean;
+  onTrySkipNextNodeKey?: string; // v3.0: onTrySkip 연결
   onEnterCallbackKey?: string;
   onExitCallbackKey?: string;
   speed?: "slow" | "normal" | "fast";
   shuffle?: boolean;
+  // onShow 이벤트 (v3.0)
+  onShowCallbackKey?: string;
   // ConditionRouterNode용 (v3.0)
   conditions?: Record<
     string,
@@ -235,10 +244,12 @@ function findSceneDialogueNodes(
 
 /**
  * 씬별 노드 그룹화 및 ID 변환 맵을 생성합니다.
+ * STORY-011: ConditionRouterNode도 ID 매핑에 포함
  */
 function buildNodeIdMapping(
   sceneNodes: SceneNodeWrapper[],
   dialogueNodes: EditorNodeWrapper[],
+  conditionRouterNodes: ConditionRouterNodeWrapper[],
   nodes: { [nodeKey: string]: NodeWrapper }
 ): {
   nodeIdMapping: NodeIdMapping;
@@ -277,6 +288,13 @@ function buildNodeIdMapping(
       nodeIdMapping[node.nodeKey] = exportId;
     });
   }
+
+  // STORY-011: ConditionRouterNode ID 매핑 추가
+  // 조건 라우터 노드는 씬과 무관하게 고유 ID 사용
+  conditionRouterNodes.forEach((routerNode, index) => {
+    const exportId = `router_${index}`;
+    nodeIdMapping[routerNode.nodeKey] = exportId;
+  });
 
   return { nodeIdMapping, sceneToNodes, unassignedNodes };
 }
@@ -399,17 +417,17 @@ function buildExportNodes(
       nodeData.choices = choices;
     }
 
-    // InputDialogue 처리 (v3.0)
+    // InputDialogue 처리 (v3.0 - STORY-011 개선)
     if (dialogue.type === "input") {
-      // 입력 필드 속성
+      // 입력 필드 속성 (타입 정의됨)
       if (dialogue.placeholder) {
-        (nodeData as any).placeholder = dialogue.placeholder;
+        nodeData.placeholder = dialogue.placeholder;
       }
       if (dialogue.maxLength) {
-        (nodeData as any).maxLength = dialogue.maxLength;
+        nodeData.maxLength = dialogue.maxLength;
       }
       if (dialogue.pattern) {
-        (nodeData as any).pattern = dialogue.pattern;
+        nodeData.pattern = dialogue.pattern;
       }
 
       // v3.0: nextTarget → Export JSON 변환
@@ -422,15 +440,13 @@ function buildExportNodes(
           // 이벤트 노드로 연결 → 이벤트의 childNodeKey 확인
           const eventNode = eventNodeMap.get(target.targetKey);
           if (eventNode?.childNodeKey) {
-            // 이벤트 뒤에 대화가 있으면 → 그 대화의 onEnterCallbackKey로 설정
-            // (이미 onEnterKey 계산에서 처리됨)
-          } else {
-            // 이벤트만 있으면 → onSubmitCallbackKey로 설정 (게임 엔진에서 처리)
-            (nodeData as any).onSubmitCallbackKey = target.targetKey;
+            // 이벤트 뒤에 대화가 있으면 → 그 대화로 연결
+            nodeData.nextNodeKey = nodeIdMapping[eventNode.childNodeKey] || eventNode.childNodeKey;
           }
+          // 이벤트만 있으면 → onSubmitCallbackKey로 설정 (게임 엔진에서 처리)
+          nodeData.onSubmitCallbackKey = target.targetKey;
         } else if (target.targetType === "condition-router") {
-          // 조건 라우터 → 게임 엔진에서 처리하므로 nextNodeKey로 설정 (임시)
-          // TODO: ConditionRouterNode가 구현되면 별도 처리 필요
+          // 조건 라우터로 연결
           nodeData.nextNodeKey = nodeIdMapping[target.targetKey] || target.targetKey;
         }
       }
@@ -439,6 +455,24 @@ function buildExportNodes(
     // 기타 속성들
     if (dialogue.isSkippable !== undefined) {
       nodeData.isSkippable = dialogue.isSkippable;
+    }
+
+    // v3.0: onTrySkip 연결 처리 (STORY-011)
+    if (dialogue.onTrySkipTarget) {
+      const target = dialogue.onTrySkipTarget;
+      if (target.targetType === "dialogue") {
+        nodeData.onTrySkipNextNodeKey = nodeIdMapping[target.targetKey] || target.targetKey;
+      } else if (target.targetType === "event") {
+        const eventNode = eventNodeMap.get(target.targetKey);
+        if (eventNode?.childNodeKey) {
+          nodeData.onTrySkipNextNodeKey = nodeIdMapping[eventNode.childNodeKey] || eventNode.childNodeKey;
+        }
+      }
+    }
+
+    // v3.0: onShow 이벤트 처리 (STORY-011)
+    if (dialogue.onShow?.eventKey) {
+      nodeData.onShowCallbackKey = dialogue.onShow.eventKey;
     }
 
     // STORY-001: onEnter/onExit 계산 (수동 입력 우선, 없으면 자동 계산)
@@ -600,10 +634,11 @@ export const exportToGameJSON = (
     const { sceneNodes, dialogueNodes, eventNodes, conditionRouterNodes } =
       separateNodesByType(nodes);
 
-    // 2. 씬별 노드 그룹화 및 ID 변환 맵 생성
+    // 2. 씬별 노드 그룹화 및 ID 변환 맵 생성 (STORY-011: conditionRouterNodes 추가)
     const { nodeIdMapping, sceneToNodes, unassignedNodes } = buildNodeIdMapping(
       sceneNodes,
       dialogueNodes,
+      conditionRouterNodes,
       nodes
     );
 
@@ -752,6 +787,7 @@ export const importFromJSON = (
 
 // CSV Export 함수 - 새로운 데이터 구조 지원
 // v3.0 CSV Export 함수 (templateKey/sceneKey 제거)
+// STORY-011: 입력 노드 지원 추가
 export const exportToCSVV3 = (
   nodes: { [nodeKey: string]: NodeWrapper },
   localizationData: LocalizationData = {}
@@ -765,7 +801,7 @@ export const exportToCSVV3 = (
     if (text && !textToKey.has(text)) textToKey.set(text, key);
   });
 
-  // 대화 노드만 필터링하여 CSV 행 생성
+  // 대화 노드(text, choice, input) 필터링하여 CSV 행 생성
   Object.values(nodes)
     .filter(
       (node): node is import("../types/dialogue").EditorNodeWrapper =>
@@ -810,7 +846,7 @@ export const exportToCSVV3 = (
       dialogueRows.push(dialogueRow);
     });
 
-  // LocalizationData를 LocalizationCSVRow로 변환
+  // STORY-011: LocalizationData를 LocalizationCSVRow로 변환 (모든 키 포함 보장)
   Object.entries(localizationData).forEach(([key, text]) => {
     localizationRows.push({
       key,
