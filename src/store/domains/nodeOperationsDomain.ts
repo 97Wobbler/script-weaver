@@ -414,7 +414,9 @@ export class NodeOperationsDomain {
    */
   deleteSelectedNodes(): void {
     const { targetKeys, currentScene } = this._getNodesForDeletion();
-    if (targetKeys.length === 0 || !currentScene) return;
+    if (targetKeys.length === 0 || !currentScene) {
+      return;
+    }
 
     // 새로운 방식: 삭제 후 전체 스캔하여 키 정리
     this._performNodesDeletion(targetKeys);

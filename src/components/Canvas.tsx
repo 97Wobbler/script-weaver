@@ -8,7 +8,7 @@ import ConditionRouterNode from "./nodes/ConditionRouterNode";
 import SceneNode from "./nodes/SceneNode";
 import EventNode from "./nodes/EventNode";
 import { useEditorStore } from "../store/editorStore";
-import type { EditorNodeWrapper, SceneNodeWrapper, EventNodeWrapper, ConditionRouterNodeWrapper } from "../types/dialogue";
+import type { EditorNodeWrapper, SceneNodeWrapper, EventNodeWrapper, ConditionRouterNodeWrapper, NodeWrapper } from "../types/dialogue";
 import { collectNodes } from "../utils/layoutEngine";
 import { convertEventChipToNode } from "../utils/dragDrop";
 import {
@@ -235,6 +235,80 @@ const generateEventEdges = (eventWrappers: EventNodeWrapper[]): Edge[] => {
     }
   });
   return edges;
+};
+
+// 모든 노드 타입에 대해 "우측으로 뻗어나가는" 후손 노드들을 수집
+// - 대화 노드: nextNodeKey, choices[*].nextNodeKey, input.nextTarget, onTrySkipTarget
+// - 씬 노드: scene.startNodeKey
+// - 이벤트 노드: childNodeKey
+// - 조건 노드: router.defaultNextTarget, router.conditions[*].nextTarget
+const collectAllDescendantNodeKeys = (
+  nodesMap: Record<string, NodeWrapper>,
+  rootKeys: string[]
+): Set<string> => {
+  const visited = new Set<string>();
+  const result = new Set<string>();
+  const queue: string[] = [...rootKeys];
+
+  const enqueue = (key: string | undefined | null) => {
+    if (!key) return;
+    if (!nodesMap[key]) return;
+    if (visited.has(key)) return;
+    queue.push(key);
+  };
+
+  while (queue.length > 0) {
+    const currentKey = queue.shift() as string;
+    if (visited.has(currentKey)) continue;
+    visited.add(currentKey);
+    result.add(currentKey);
+
+    const node = nodesMap[currentKey];
+    if (!node) continue;
+
+    if (node.nodeType === "dialogue") {
+      const wrapper = node as EditorNodeWrapper;
+      const dialogue = wrapper.dialogue;
+
+      if (dialogue.type === "text" && dialogue.nextNodeKey) {
+        enqueue(dialogue.nextNodeKey);
+      } else if (dialogue.type === "choice") {
+        Object.values(dialogue.choices || {}).forEach((choice) => {
+          if (choice.nextNodeKey) {
+            enqueue(choice.nextNodeKey);
+          }
+        });
+      } else if (dialogue.type === "input" && dialogue.nextTarget?.targetKey) {
+        enqueue(dialogue.nextTarget.targetKey);
+      }
+
+      // onTrySkipTarget도 "우측"으로 가는 연결로 간주
+      if (dialogue.onTrySkipTarget?.targetKey) {
+        enqueue(dialogue.onTrySkipTarget.targetKey);
+      }
+    } else if (node.nodeType === "scene") {
+      const sceneNode = node as SceneNodeWrapper;
+      enqueue(sceneNode.scene.startNodeKey);
+    } else if (node.nodeType === "event") {
+      const eventNode = node as EventNodeWrapper;
+      enqueue(eventNode.childNodeKey);
+    } else if (node.nodeType === "condition-router") {
+      const conditionNode = node as ConditionRouterNodeWrapper;
+      const router = conditionNode.router;
+
+      if (router.defaultNextTarget?.targetKey) {
+        enqueue(router.defaultNextTarget.targetKey);
+      }
+
+      Object.values(router.conditions || {}).forEach((condition) => {
+        if (condition.nextTarget?.targetKey) {
+          enqueue(condition.nextTarget.targetKey);
+        }
+      });
+    }
+  }
+
+  return result;
 };
 
 type ContextMenuState = {
@@ -891,24 +965,49 @@ export default function Canvas({ onStartSimulation }: CanvasProps = {}) {
           event.preventDefault();
           const safeSelectedNodeKeys = selectedNodeKeys instanceof Set ? selectedNodeKeys : new Set(Array.isArray(selectedNodeKeys) ? selectedNodeKeys : []);
           const targetKeys = safeSelectedNodeKeys.size > 0 ? Array.from(safeSelectedNodeKeys) : selectedNodeKey ? [selectedNodeKey] : [];
-          if (targetKeys.length === 0) return;
+          if (targetKeys.length === 0) {
+            return;
+          }
 
-          // v3.0: dialogue 노드만 필터링하여 수집
           const state = useEditorStore.getState();
-          const dialogueNodesMap = Object.values(state.nodes)
-            .filter(n => n.nodeType === "dialogue")
-            .reduce((acc, n) => ({ ...acc, [n.nodeKey]: n as EditorNodeWrapper }), {} as Record<string, EditorNodeWrapper>);
+          const nodesMap = state.nodes || {};
 
-          // 후손까지 모두 수집
-          const allKeysToDelete = new Set<string>();
-          targetKeys.forEach((rootKey) => {
-            const { nodes } = collectNodes(dialogueNodesMap, { rootNodeId: rootKey, depth: null, includeRoot: true });
-            nodes.forEach((node) => allKeysToDelete.add(node.nodeKey));
-          });
-          if (allKeysToDelete.size === 0) return;
-          // 선택 상태를 일시적으로 allKeysToDelete로 변경 후 삭제
-          selectMultipleNodes(Array.from(allKeysToDelete));
-          deleteSelectedNodes();
+          // 선택된 노드 + 우측으로 뻗어나가는 모든 후손 수집
+          const allKeysToDelete = collectAllDescendantNodeKeys(nodesMap, targetKeys);
+
+          if (allKeysToDelete.size === 0) {
+            return;
+          }
+
+          const keysArray = Array.from(allKeysToDelete);
+
+          // 노드 타입별로 삭제 처리
+          const sceneKeysToDelete = keysArray.filter(key => nodesMap[key]?.nodeType === "scene");
+          const eventKeysToDelete = keysArray.filter(key => nodesMap[key]?.nodeType === "event");
+          const conditionRouterKeysToDelete = keysArray.filter(key => nodesMap[key]?.nodeType === "condition-router");
+          const dialogueKeysToDelete = keysArray.filter(key => nodesMap[key]?.nodeType === "dialogue");
+
+          // 1) 씬 노드 삭제
+          if (sceneKeysToDelete.length > 0) {
+            sceneKeysToDelete.forEach((key) => state.deleteSceneNode(key));
+          }
+
+          // 2) 이벤트 노드 삭제
+          if (eventKeysToDelete.length > 0) {
+            eventKeysToDelete.forEach((key) => state.deleteEventNode(key));
+          }
+
+          // 3) ConditionRouter 노드 삭제
+          if (conditionRouterKeysToDelete.length > 0) {
+            conditionRouterKeysToDelete.forEach((key) => state.deleteConditionRouterNode(key));
+          }
+
+          // 4) 대화 노드 삭제 (후손 포함)
+          if (dialogueKeysToDelete.length > 0) {
+            selectMultipleNodes(dialogueKeysToDelete);
+            deleteSelectedNodes();
+          }
+
           // 토스트 메시지
           const { showToast } = useEditorStore.getState();
           if (showToast) {
@@ -924,7 +1023,9 @@ export default function Canvas({ onStartSimulation }: CanvasProps = {}) {
           event.preventDefault();
           const safeSelectedNodeKeys = selectedNodeKeys instanceof Set ? selectedNodeKeys : new Set(Array.isArray(selectedNodeKeys) ? selectedNodeKeys : []);
           const targetKeys = safeSelectedNodeKeys.size > 0 ? Array.from(safeSelectedNodeKeys) : selectedNodeKey ? [selectedNodeKey] : [];
-          if (targetKeys.length === 0) return;
+          if (targetKeys.length === 0) {
+            return;
+          }
           
           const store = useEditorStore.getState();
           const nodesMap = store.nodes || {};
@@ -1027,11 +1128,26 @@ export default function Canvas({ onStartSimulation }: CanvasProps = {}) {
     }
   };
 
-  // 키보드 이벤트 리스너 등록
+  // 키보드 이벤트 리스너 등록 (capture 단계에서도 처리하여 다른 핸들러보다 먼저 실행)
   useEffect(() => {
-    document.addEventListener("keydown", handleKeyDown);
+    const wrappedHandler = (event: KeyboardEvent) => {
+      // Backspace/Delete 키는 항상 preventDefault (브라우저 기본 동작 방지)
+      if ((event.key === "Delete" || event.key === "Backspace") && !event.ctrlKey && !event.metaKey) {
+        // 텍스트 입력 중이 아닐 때만 preventDefault
+        const activeElement = document.activeElement;
+        const isInputting = activeElement && (activeElement.tagName === "INPUT" || activeElement.tagName === "TEXTAREA" || (activeElement as HTMLElement).contentEditable === "true");
+        if (!isInputting) {
+          event.preventDefault();
+          event.stopPropagation();
+        }
+      }
+      handleKeyDown(event);
+    };
+    
+    // capture 단계에서도 리스너 등록 (다른 핸들러보다 먼저 실행)
+    document.addEventListener("keydown", wrappedHandler, true);
     return () => {
-      document.removeEventListener("keydown", handleKeyDown);
+      document.removeEventListener("keydown", wrappedHandler, true);
     };
   }, [handleKeyDown]);
 
@@ -1081,7 +1197,9 @@ export default function Canvas({ onStartSimulation }: CanvasProps = {}) {
   }, [contextMenu.targetNodeId, clearSelection, setSelectedNode, copySelectedNodes, closeContextMenu]);
 
   const handleContextMenuDelete = useCallback(() => {
-    if (!contextMenu.targetNodeId) return;
+    if (!contextMenu.targetNodeId) {
+      return;
+    }
     const store = useEditorStore.getState();
     const node = store.nodes[contextMenu.targetNodeId];
     if (!node) {
