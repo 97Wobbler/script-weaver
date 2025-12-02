@@ -209,9 +209,29 @@ export class NodeOperationsDomain {
     const nodeKey = this.coreServices.generateNodeKey();
     const position = this.layoutDomain.getNextNodePosition();
 
+    // 기본 조건 2개 생성
+    const timestamp = Date.now();
+    const condition1Key = `condition_${timestamp}_1`;
+    const condition2Key = `condition_${timestamp + 1}_2`;
+
     const router: ConditionRouterNode = {
       type: "condition-router",
-      conditions: {},
+      conditions: {
+        [condition1Key]: {
+          description: "",
+          nextTarget: {
+            targetType: "dialogue",
+            targetKey: "",
+          },
+        },
+        [condition2Key]: {
+          description: "",
+          nextTarget: {
+            targetType: "dialogue",
+            targetKey: "",
+          },
+        },
+      },
       position,
     };
 

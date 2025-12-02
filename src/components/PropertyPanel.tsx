@@ -431,9 +431,7 @@ export default function PropertyPanel() {
                 </button>
               </div>
 
-              {conditionKeys.length === 0 ? (
-                <p className="text-sm text-gray-400 italic">조건이 없습니다. 조건을 추가하세요.</p>
-              ) : (
+              {conditionKeys.length > 0 && (
                 <div className="space-y-3">
                   {conditionKeys.map((conditionKey, index) => {
                     const condition = routerNode.router.conditions[conditionKey];

@@ -81,9 +81,8 @@ export default function ConditionRouterNodeComponent({ data, selected }: NodePro
 			{/* Content */}
 			<div className="p-3 space-y-2">
 				{/* Conditions */}
-				{conditionKeys.length > 0 ? (
+				{conditionKeys.length > 0 && (
 					<div className="space-y-2">
-						<span className="text-xs text-gray-500 uppercase tracking-wide">조건</span>
 						{conditionKeys.map((conditionKey, index) => {
 							const condition = router.conditions[conditionKey];
 							return (
@@ -94,7 +93,7 @@ export default function ConditionRouterNodeComponent({ data, selected }: NodePro
 									onMouseLeave={() => setIsHovering({ ...isHovering, [conditionKey]: false })}
 								>
 								<div className="text-xs text-gray-600">
-									<span className="font-medium">조건 {index + 1}:</span> {condition.description || "(설명 없음)"}
+									{condition.description || "(설명 없음)"}
 								</div>
 
 									{/* 각 조건별 출력 핸들 - 슬롯 중앙 정렬 */}
@@ -119,13 +118,17 @@ export default function ConditionRouterNodeComponent({ data, selected }: NodePro
 							);
 						})}
 					</div>
-				) : (
-					<div className="text-xs text-gray-400 italic">조건이 없습니다. PropertyPanel에서 추가하세요.</div>
 				)}
 
 				{/* Default Next Target 슬롯 (항상 표시) */}
-				<div className="mt-2 pt-2 border-t border-gray-200 relative">
-					<div className="text-xs text-gray-500 uppercase tracking-wide">기본 연결</div>
+				<div 
+					className="p-2 bg-gray-50 rounded border border-gray-200 relative"
+					onMouseEnter={() => setIsHovering({ ...isHovering, default: true })}
+					onMouseLeave={() => setIsHovering({ ...isHovering, default: false })}
+				>
+					<div className="text-xs text-gray-600">
+						<span className="font-medium">기본 연결</span>
+					</div>
 
 					{/* Default Next Target handle - 기본 연결 슬롯 중앙 정렬 */}
 					<Handle

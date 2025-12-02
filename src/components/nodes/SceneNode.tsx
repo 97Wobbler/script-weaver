@@ -74,12 +74,6 @@ export default function SceneNode({ data, selected }: NodeProps<SceneNodeData>) 
           <span className="text-xs text-gray-500 uppercase tracking-wide">씬 키</span>
           <p className="text-sm font-medium text-gray-900 sw-select-text">{sceneKey || "(없음)"}</p>
         </div>
-
-        {/* Description */}
-        <div>
-          <span className="text-xs text-gray-500 uppercase tracking-wide">설명</span>
-          <p className="text-sm text-gray-700 leading-relaxed line-clamp-3 whitespace-pre-wrap sw-select-text">{description || "(설명 없음)"}</p>
-        </div>
       </div>
 
       {/* Connection handles */}
