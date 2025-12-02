@@ -432,20 +432,20 @@ export class NodeOperationsDomain {
 
   /**
    * 선택된 노드들 이동
+   * 모든 노드 타입 지원: dialogue, scene, event, condition-router
    */
   moveSelectedNodes(deltaX: number, deltaY: number): void {
     const state = this.getState();
     const targetKeys = state.selectedNodeKeys.size > 0 ? Array.from(state.selectedNodeKeys) : state.selectedNodeKey ? [state.selectedNodeKey] : [];
 
     targetKeys.forEach((nodeKey: string) => {
-      // v3.0: nodes 맵에서 직접 조회
+      // v3.0: 모든 노드 타입 지원
       const nodeWrapper = state.nodes[nodeKey];
-      if (!nodeWrapper || nodeWrapper.nodeType !== "dialogue") return;
+      if (!nodeWrapper) return;
 
-      const node = nodeWrapper as EditorNodeWrapper;
       this.nodeDomain.moveNode(nodeKey, {
-        x: node.position.x + deltaX,
-        y: node.position.y + deltaY,
+        x: nodeWrapper.position.x + deltaX,
+        y: nodeWrapper.position.y + deltaY,
       });
     });
   }

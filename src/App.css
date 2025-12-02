@@ -183,3 +183,8 @@
 .react-flow__handle[data-disconnectable="true"]:hover {
   background-color: #ef4444 !important; /* red-500 */
 }
+
+/* React Flow 선택 박스 숨기기 */
+.react-flow__nodesselection-rect {
+  display: none !important;
+}

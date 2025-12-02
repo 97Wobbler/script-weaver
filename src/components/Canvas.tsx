@@ -1,5 +1,5 @@
 import React, { useMemo, useCallback, useRef, useEffect } from "react";
-import { ReactFlow, Background, Controls, MiniMap, useNodesState, useEdgesState, BackgroundVariant, type Node, type Edge, type NodeChange, type Connection } from "reactflow";
+import { ReactFlow, Background, Controls, MiniMap, useNodesState, useEdgesState, BackgroundVariant, applyNodeChanges, type Node, type Edge, type NodeChange, type Connection } from "reactflow";
 import "reactflow/dist/style.css";
 import TextNode from "./nodes/TextNode";
 import ChoiceNode from "./nodes/ChoiceNode";
@@ -424,12 +424,17 @@ export default function Canvas({ onStartSimulation }: CanvasProps = {}) {
   // 노드 변경 핸들러 (위치 이동 시 스토어 업데이트)
   const handleNodesChange = useCallback(
     (changes: NodeChange[]) => {
-      changes.forEach((change) => {
+      // 드래그 중인 노드 변경은 무시 (무한 루프 방지)
+      const nonDraggingChanges = changes.filter(change => {
+        if (change.type === "position") {
+          return !change.dragging;
+        }
+        return true;
+      });
+
+      nonDraggingChanges.forEach((change) => {
         if (change.type === "position" && change.position) {
-          // 드래그 중이 아닐 때만 스토어 업데이트 (드래그 완료시)
-          if (!change.dragging) {
-            moveNode(change.id, change.position);
-          }
+          moveNode(change.id, change.position);
         }
         // select 이벤트는 onNodeClick에서 처리하도록 제거
       });
@@ -442,6 +447,9 @@ export default function Canvas({ onStartSimulation }: CanvasProps = {}) {
   // 노드 클릭 핸들러 (다중 선택 지원)
   const handleNodeClick = useCallback(
     (event: React.MouseEvent, node: Node) => {
+      // 무한루프 방지: 내부에서 선택 변경을 트리거한다고 표시
+      isInternalSelectionChangeRef.current = true;
+      
       if (event.ctrlKey || event.metaKey) {
         // Ctrl+클릭: 다중 선택 토글
         toggleNodeSelection(node.id);
@@ -450,6 +458,11 @@ export default function Canvas({ onStartSimulation }: CanvasProps = {}) {
         clearSelection();
         setSelectedNode(node.id);
       }
+      
+      // 다음 이벤트 루프에서 플래그 리셋
+      setTimeout(() => {
+        isInternalSelectionChangeRef.current = false;
+      }, 0);
     },
     [setSelectedNode, toggleNodeSelection, clearSelection]
   );
@@ -463,20 +476,139 @@ export default function Canvas({ onStartSimulation }: CanvasProps = {}) {
     setEdges(reactFlowEdges);
   }, [reactFlowEdges, setEdges]);
 
+  // 드래그 시작 위치 저장용 ref
+  const dragStartPositionsRef = React.useRef<Map<string, { x: number; y: number }>>(new Map());
+  
+  // 무한루프 방지: 우리가 직접 트리거한 선택 변경인지 추적
+  const isInternalSelectionChangeRef = React.useRef(false);
+
+  // 노드 드래그 핸들러 (다중 선택 노드 함께 이동)
+  // 주의: setNodes를 직접 호출하면 무한 루프가 발생할 수 있으므로,
+  // 드래그 중에는 시각적 업데이트만 하고, 실제 위치 저장은 handleNodeDragStop에서 처리
+  const handleNodeDrag = useCallback(
+    (_event: React.MouseEvent, node: Node) => {
+      // 선택된 노드가 여러 개인 경우, 드래그한 노드를 기준으로 다른 선택된 노드들도 함께 이동
+      const safeSelectedNodeKeys = selectedNodeKeys instanceof Set ? selectedNodeKeys : new Set(Array.isArray(selectedNodeKeys) ? selectedNodeKeys : []);
+      
+      if (safeSelectedNodeKeys.size > 1 && safeSelectedNodeKeys.has(node.id)) {
+        // 드래그한 노드의 이동량 계산
+        const startPos = dragStartPositionsRef.current.get(node.id);
+        if (startPos) {
+          const deltaX = node.position.x - startPos.x;
+          const deltaY = node.position.y - startPos.y;
+          
+          // 다른 선택된 노드들도 같은 이동량만큼 이동 (시각적 업데이트만)
+          // React Flow의 applyNodeChanges를 사용하여 안전하게 업데이트
+          const changes: NodeChange[] = [];
+          safeSelectedNodeKeys.forEach((nodeKey) => {
+            if (nodeKey !== node.id) {
+              const otherStartPos = dragStartPositionsRef.current.get(nodeKey);
+              if (otherStartPos) {
+                const otherNode = nodes.find(n => n.id === nodeKey);
+                if (otherNode) {
+                  // 현재 노드 위치와 목표 위치가 다를 때만 업데이트 (불필요한 업데이트 방지)
+                  const targetX = otherStartPos.x + deltaX;
+                  const targetY = otherStartPos.y + deltaY;
+                  if (Math.abs(otherNode.position.x - targetX) > 0.1 || Math.abs(otherNode.position.y - targetY) > 0.1) {
+                    changes.push({
+                      id: nodeKey,
+                      type: "position",
+                      position: { x: targetX, y: targetY },
+                      dragging: true,
+                    });
+                  }
+                }
+              }
+            }
+          });
+          
+          if (changes.length > 0) {
+            // applyNodeChanges를 사용하여 안전하게 업데이트
+            setNodes((nds) => applyNodeChanges(changes, nds));
+          }
+        }
+      }
+    },
+    [selectedNodeKeys, nodes, setNodes]
+  );
+
+  // 노드 드래그 시작 핸들러
+  const handleNodeDragStart = useCallback(
+    (_event: React.MouseEvent, node: Node) => {
+      // 드래그 시작 시 선택 변경을 무시하도록 플래그 설정
+      isInternalSelectionChangeRef.current = true;
+      
+      // 드래그 시작 시점의 위치 저장
+      const safeSelectedNodeKeys = selectedNodeKeys instanceof Set ? selectedNodeKeys : new Set(Array.isArray(selectedNodeKeys) ? selectedNodeKeys : []);
+      
+      if (safeSelectedNodeKeys.size > 1 && safeSelectedNodeKeys.has(node.id)) {
+        const store = useEditorStore.getState();
+        dragStartPositionsRef.current.clear();
+        safeSelectedNodeKeys.forEach((nodeKey) => {
+          const nodeWrapper = store.nodes[nodeKey];
+          if (nodeWrapper) {
+            dragStartPositionsRef.current.set(nodeKey, { ...nodeWrapper.position });
+          }
+        });
+      }
+    },
+    [selectedNodeKeys]
+  );
+
   // 노드 드래그 완료 핸들러 (더 확실한 위치 저장)
   const handleNodeDragStop = useCallback(
     (_event: React.MouseEvent, node: Node) => {
-      // v3.0: 모든 노드 타입 (dialogue, scene, event) 위치 저장
+      // v3.0: 모든 노드 타입 (dialogue, scene, event, condition-router) 위치 저장
       moveNode(node.id, node.position);
+      
+      // 선택된 노드가 여러 개인 경우, 다른 선택된 노드들도 위치 저장
+      const safeSelectedNodeKeys = selectedNodeKeys instanceof Set ? selectedNodeKeys : new Set(Array.isArray(selectedNodeKeys) ? selectedNodeKeys : []);
+      
+      if (safeSelectedNodeKeys.size > 1 && safeSelectedNodeKeys.has(node.id)) {
+        const startPos = dragStartPositionsRef.current.get(node.id);
+        if (startPos) {
+          const deltaX = node.position.x - startPos.x;
+          const deltaY = node.position.y - startPos.y;
+          
+          // 다른 선택된 노드들도 같은 이동량만큼 이동하여 위치 저장
+          safeSelectedNodeKeys.forEach((nodeKey) => {
+            if (nodeKey !== node.id) {
+              const otherStartPos = dragStartPositionsRef.current.get(nodeKey);
+              if (otherStartPos) {
+                moveNode(nodeKey, {
+                  x: otherStartPos.x + deltaX,
+                  y: otherStartPos.y + deltaY,
+                });
+              }
+            }
+          });
+        }
+        
+        // 드래그 완료 후 위치 저장 초기화
+        dragStartPositionsRef.current.clear();
+      }
+      
+      // 드래그 완료 후 선택 변경 플래그 리셋
+      setTimeout(() => {
+        isInternalSelectionChangeRef.current = false;
+      }, 0);
     },
-    [moveNode]
+    [moveNode, selectedNodeKeys]
   );
 
   // 패널 클릭 핸들러 (배경 클릭 시 모든 선택 해제 + 컨텍스트 메뉴 닫기)
   const handlePaneClick = useCallback(() => {
+    // 무한루프 방지: 내부에서 선택 변경을 트리거한다고 표시
+    isInternalSelectionChangeRef.current = true;
+    
     setSelectedNode(undefined);
     clearSelection();
     closeContextMenu();
+    
+    // 다음 이벤트 루프에서 플래그 리셋
+    setTimeout(() => {
+      isInternalSelectionChangeRef.current = false;
+    }, 0);
   }, [setSelectedNode, clearSelection, closeContextMenu]);
 
   // 노드 우클릭 핸들러 (컨텍스트 메뉴 열기)
@@ -1034,8 +1166,45 @@ export default function Canvas({ onStartSimulation }: CanvasProps = {}) {
         onEdgesChange={onEdgesChange}
         onNodeClick={handleNodeClick}
         onNodeDoubleClick={handleNodeDoubleClick}
+        onNodeDrag={handleNodeDrag}
+        onNodeDragStart={handleNodeDragStart}
         onNodeDragStop={handleNodeDragStop}
         onPaneClick={handlePaneClick}
+        onSelectionChange={(params) => {
+          // 무한루프 방지: 내부에서 트리거한 변경이면 무시
+          if (isInternalSelectionChangeRef.current) {
+            return;
+          }
+          
+          // React Flow의 선택 변경을 우리 선택 시스템과 동기화
+          // 무한 루프 방지: 현재 선택 상태와 비교하여 변경이 있을 때만 업데이트
+          const safeSelectedNodeKeys = selectedNodeKeys instanceof Set ? selectedNodeKeys : new Set(Array.isArray(selectedNodeKeys) ? selectedNodeKeys : []);
+          const newSelectedKeys = new Set(params.nodes.map(n => n.id));
+          
+          // 선택 상태가 실제로 변경되었는지 확인
+          const hasChanged = 
+            newSelectedKeys.size !== safeSelectedNodeKeys.size ||
+            Array.from(newSelectedKeys).some(key => !safeSelectedNodeKeys.has(key)) ||
+            Array.from(safeSelectedNodeKeys).some(key => !newSelectedKeys.has(key));
+          
+          if (hasChanged) {
+            // 내부 변경 플래그 설정하여 무한루프 방지
+            isInternalSelectionChangeRef.current = true;
+            
+            if (newSelectedKeys.size > 0) {
+              const nodeKeys = Array.from(newSelectedKeys);
+              selectMultipleNodes(nodeKeys);
+            } else {
+              clearSelection();
+            }
+            
+            // 다음 이벤트 루프에서 플래그 리셋
+            setTimeout(() => {
+              isInternalSelectionChangeRef.current = false;
+            }, 0);
+          }
+        }}
+        selectionOnDrag={false}
         onConnect={handleConnect}
         onNodeContextMenu={handleNodeContextMenu}
         onPaneContextMenu={handlePaneContextMenu}
