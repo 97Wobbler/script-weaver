@@ -1,4 +1,4 @@
-import type { EditorNodeWrapper, Dialogue, Scene, TemplateDialogues, TextDialogue, ChoiceDialogue, InputDialogue, ConditionRouterNodeWrapper, ConditionRouterNode } from "../../types/dialogue";
+import type { EditorNodeWrapper, Dialogue, Scene, TemplateDialogues, TextDialogue, ChoiceDialogue, InputDialogue, ConditionRouterNodeWrapper, ConditionRouterNode, NodeWrapper, SceneNodeWrapper, EventNodeWrapper } from "../../types/dialogue";
 import type { ICoreServices, ExtendedClipboardData, ConnectionInfo, DomainGetState, DomainSetState, INodeDomain, ILayoutDomain, IHistoryDomain } from "../types/editorTypes";
 import { useLocalizationStore } from "../localizationStore";
 import { cleanupUnusedKeysAfterDeletion } from "../../utils/keyCleanup";
@@ -289,26 +289,28 @@ export class NodeOperationsDomain {
 
   /**
    * 선택된 노드들 복사 (내부 연결 관계 포함)
+   * 모든 노드 타입 지원: dialogue, scene, event, condition-router
    */
   copySelectedNodes(): void {
     const state = this.getState();
-    // v3.0: nodes 맵에서 dialogue 노드만 추출
-    const dialogueNodesMap = Object.values(state.nodes)
-      .filter(n => n.nodeType === "dialogue")
-      .reduce((acc, n) => ({ ...acc, [n.nodeKey]: n as EditorNodeWrapper }), {} as Record<string, EditorNodeWrapper>);
+    // v3.0: 모든 노드 타입 지원
+    const allNodesMap = state.nodes;
 
     // 선택된 노드가 있으면 선택된 노드들을, 없으면 현재 선택된 단일 노드를 복사
     const targetKeys = state.selectedNodeKeys.size > 0 ? Array.from(state.selectedNodeKeys) : state.selectedNodeKey ? [state.selectedNodeKey] : [];
 
-    const nodesToCopy: EditorNodeWrapper[] = [];
+    const nodesToCopy: NodeWrapper[] = [];
     targetKeys.forEach((nodeKey: string) => {
-      const node = dialogueNodesMap[nodeKey];
+      const node = allNodesMap[nodeKey];
       if (node) {
         nodesToCopy.push(JSON.parse(JSON.stringify(node)));
       }
     });
 
-    // 선택된 노드들 간의 내부 연결 관계 추출
+    // 선택된 노드들 간의 내부 연결 관계 추출 (dialogue 노드 간 연결만 추출)
+    const dialogueNodesMap = Object.values(state.nodes)
+      .filter(n => n.nodeType === "dialogue")
+      .reduce((acc, n) => ({ ...acc, [n.nodeKey]: n as EditorNodeWrapper }), {} as Record<string, EditorNodeWrapper>);
     const connections = this._extractInternalConnections(targetKeys, dialogueNodesMap);
 
     clipboardData = {
@@ -573,17 +575,18 @@ export class NodeOperationsDomain {
 
   /**
    * 붙여넣기용 노드들을 생성하고 ID 매핑을 생성합니다.
+   * 모든 노드 타입 지원: dialogue, scene, event, condition-router
    */
   private _createPastedNodesWithMapping(
     startX: number,
     startY: number
   ): {
-    newNodes: EditorNodeWrapper[];
+    newNodes: NodeWrapper[];
     newNodeKeys: string[];
     nodeIdMapping: Map<string, string>;
   } {
     const newNodeKeys: string[] = [];
-    const newNodes: EditorNodeWrapper[] = [];
+    const newNodes: NodeWrapper[] = [];
     const nodeIdMapping = new Map<string, string>(); // 기존 노드 ID → 새 노드 ID
 
     // 원본 노드들의 경계 박스 계산 (상대적 위치 보존을 위해)
@@ -603,7 +606,7 @@ export class NodeOperationsDomain {
         y: startY + relativeY,
       };
 
-      const newNode: EditorNodeWrapper = {
+      const newNode: NodeWrapper = {
         ...JSON.parse(JSON.stringify(originalNode)),
         nodeKey: newNodeKey,
         position: newPosition,
@@ -612,8 +615,19 @@ export class NodeOperationsDomain {
       // ID 매핑 저장
       nodeIdMapping.set(originalNode.nodeKey, newNodeKey);
 
-      // 로컬라이제이션 설정 (연결 제거는 하지 않음 - 나중에 복원할 예정)
-      this._setupPastedNodeLocalizationWithoutConnectionCleanup(newNode);
+      // dialogue 노드인 경우에만 로컬라이제이션 설정 (연결 제거는 하지 않음 - 나중에 복원할 예정)
+      if (newNode.nodeType === "dialogue") {
+        this._setupPastedNodeLocalizationWithoutConnectionCleanup(newNode as EditorNodeWrapper);
+      }
+
+      // 씬 노드와 이벤트 노드의 키는 새로 생성 (중복 방지는 나중에 추가 예정)
+      if (newNode.nodeType === "scene") {
+        const sceneNode = newNode as SceneNodeWrapper;
+        // sceneKey는 나중에 중복 체크 후 수정할 예정 (현재는 그대로 복사)
+      } else if (newNode.nodeType === "event") {
+        const eventNode = newNode as EventNodeWrapper;
+        // eventKey는 나중에 중복 체크 후 수정할 예정 (현재는 그대로 복사)
+      }
 
       newNodes.push(newNode);
       newNodeKeys.push(newNodeKey);

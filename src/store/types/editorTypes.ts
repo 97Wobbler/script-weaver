@@ -859,7 +859,7 @@ export interface ConnectionInfo {
  * 확장된 클립보드 데이터 타입
  */
 export interface ExtendedClipboardData {
-  nodes: EditorNodeWrapper[];
+  nodes: NodeWrapper[]; // 모든 노드 타입 지원 (dialogue, scene, event, condition-router)
   connections: ConnectionInfo[];
 }
 
