@@ -425,7 +425,7 @@ export default function PropertyPanel() {
                 <h4 className="text-md font-medium text-gray-900">조건</h4>
                 <button
                   onClick={handleAddCondition}
-                  className="px-3 py-1 text-sm bg-orange-500 text-white rounded-md hover:bg-orange-600 transition-colors"
+                  className="px-3 py-1 text-sm bg-[var(--sw-color-primary)] text-white rounded-md hover:bg-[var(--sw-color-primary-strong)] transition-colors"
                 >
                   + 조건 추가
                 </button>
@@ -457,7 +457,7 @@ export default function PropertyPanel() {
                             onChange={(e) => handleUpdateConditionDescription(conditionKey, e.target.value)}
                             placeholder="예: 입력값이 '정답'과 일치하면, player.level > 10이면"
                             rows={2}
-                            className="w-full px-2 py-1 text-sm border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-orange-500 resize-none"
+                            className="w-full px-2 py-1 text-sm border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-[var(--sw-color-primary)] resize-none"
                           />
                         </div>
 
@@ -526,8 +526,8 @@ export default function PropertyPanel() {
               <input type="text" value={localTextState.speakerText} onChange={(e) => handleLocalSpeakerChange(e.target.value)} onBlur={commitSpeakerText} onKeyDown={handleSpeakerKeyDown} onCompositionStart={handleSpeakerCompositionStart} onCompositionEnd={handleSpeakerCompositionEnd} placeholder="화자명을 입력하세요" className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent" />
             </div>
             <div>
-              <label className="block text sm font-medium text-gray-700 mb-1">{dialogueNode.dialogue.type === "choice" ? "선택지 질문" : dialogueNode.dialogue.type === "input" ? "입력 안내 문구" : "대화 내용"}</label>
-              <textarea value={localTextState.contentText} onChange={(e) => handleLocalContentTextChange(e.target.value)} onBlur={commitContentText} onKeyDown={handleContentKeyDown} onCompositionStart={handleContentCompositionStart} onCompositionEnd={handleContentCompositionEnd} placeholder={dialogueNode.dialogue.type === "choice" ? "선택지 질문을 입력하세요" : dialogueNode.dialogue.type === "input" ? "입력 안내 문구를 입력하세요" : "대화 내용을 입력하세요"} rows={3} className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none" />
+              <label className="block text sm font-medium text-gray-700 mb-1">대사</label>
+              <textarea value={localTextState.contentText} onChange={(e) => handleLocalContentTextChange(e.target.value)} onBlur={commitContentText} onKeyDown={handleContentKeyDown} onCompositionStart={handleContentCompositionStart} onCompositionEnd={handleContentCompositionEnd} placeholder="대사를 입력하세요" rows={3} className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none" />
             </div>
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">출력 속도</label>
@@ -562,23 +562,49 @@ export default function PropertyPanel() {
             )}
           </div>
           {dialogueNode.dialogue.type === "choice" && (
-            <div className="space-y-4">
+            <div className="space-y-4 pt-4 border-t border-gray-200">
               <div className="flex items-center justify-between">
                 <h4 className="text-md font-medium text-gray-900">선택지</h4>
-                <button onClick={handleAddChoice} className="px-3 py-1 text-sm bg-green-50 text-green-700 border border-green-200 rounded-md hover:bg-green-100 transition-colors">+ 추가</button>
+                <button onClick={handleAddChoice} className="px-3 py-1 text-sm bg-[var(--sw-color-primary)] text-white rounded-md hover:bg-[var(--sw-color-primary-strong)] transition-colors">
+                  + 선택지 추가
+                </button>
               </div>
-              <div className="space-y-3">
-                {Object.entries(dialogueNode.dialogue.choices).map(([choiceKey, choice]) => (
-                  <div key={choiceKey} className="p-3 border border-gray-200 rounded-md">
-                    <div className="flex justify_between items-start mb-2">
-                      <span className="text-sm font-medium text-gray-700">{choiceKey}</span>
-                      <button onClick={() => handleRemoveChoice(choiceKey)} className="text-red-500 hover:text-red-700 text-sm">삭제</button>
+
+              {Object.keys(dialogueNode.dialogue.choices).length === 0 ? (
+                <p className="text-sm text-gray-400 italic">선택지가 없습니다. 선택지를 추가하세요.</p>
+              ) : (
+                <div className="space-y-3">
+                  {Object.entries(dialogueNode.dialogue.choices).map(([choiceKey], index) => (
+                    <div key={choiceKey} className="p-3 border border-gray-200 rounded-md bg-gray-50">
+                      <div className="flex items-center justify-between mb-2">
+                        <span className="text-sm font-medium text-gray-700">선택지 {index + 1}</span>
+                        <button
+                          onClick={() => handleRemoveChoice(choiceKey)}
+                          className="px-2 py-1 text-xs text-red-600 hover:text-red-800 hover:bg-red-50 rounded transition-colors"
+                        >
+                          삭제
+                        </button>
+                      </div>
+
+                      {/* 선택지 텍스트 입력 */}
+                      <div>
+                        <label className="block text-xs text-gray-600 mb-1">선택지 텍스트</label>
+                        <input
+                          type="text"
+                          value={localTextState.choiceTexts[choiceKey] || ""}
+                          onChange={(e) => handleLocalChoiceTextChange(choiceKey, e.target.value)}
+                          onBlur={() => commitChoiceText(choiceKey)}
+                          onKeyDown={handleChoiceKeyDown(choiceKey)}
+                          onCompositionStart={handleChoiceCompositionStart(choiceKey)}
+                          onCompositionEnd={handleChoiceCompositionEnd(choiceKey)}
+                          placeholder="선택지 텍스트를 입력하세요"
+                          className="w-full px-2 py-1 text-sm border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-[var(--sw-color-primary)]"
+                        />
+                      </div>
                     </div>
-                    <input type="text" value={localTextState.choiceTexts[choiceKey] || ""} onChange={(e) => handleLocalChoiceTextChange(choiceKey, e.target.value)} onBlur={() => commitChoiceText(choiceKey)} onKeyDown={handleChoiceKeyDown(choiceKey)} onCompositionStart={handleChoiceCompositionStart(choiceKey)} onCompositionEnd={handleChoiceCompositionEnd(choiceKey)} placeholder="선택지 텍스트" className="w-full px-2 py-1 text-sm border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-blue-500" />
-                    <div className="mt-2 text-xs text-gray-500">다음 노드: {(choice as any).nextNodeKey || "미연결"}</div>
-                  </div>
-                ))}
-              </div>
+                  ))}
+                </div>
+              )}
             </div>
           )}
           {dialogueNode.dialogue.type === "input" && (

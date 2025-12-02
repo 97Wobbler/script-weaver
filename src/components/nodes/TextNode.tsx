@@ -106,9 +106,9 @@ export default function TextNode({ data, selected }: NodeProps<TextNodeData>) {
 
 				{/* Content Text - 실제 텍스트 */}
 				<div>
-					<span className="text-xs text-gray-500 uppercase tracking-wide">내용</span>
+					<span className="text-xs text-gray-500 uppercase tracking-wide">대사</span>
 					<p className="text-sm text-gray-700 leading-relaxed line-clamp-3 whitespace-pre-wrap sw-select-text">
-            {dialogue.contentText || "(내용 없음)"}
+            {dialogue.contentText || "(대사 없음)"}
           </p>
 				</div>
 
