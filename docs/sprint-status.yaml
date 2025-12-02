@@ -140,7 +140,7 @@ development_status:
   # Epic 9: Export/Import 및 데이터 무결성
   epic-9: in-progress
   STORY-011-Export-스키마-재정의: done
-  STORY-014-씬-이벤트-키-중복-방지: drafted
+  STORY-014-씬-이벤트-키-중복-방지: done
   epic-9-retrospective: optional
 
   # Epic 10: 리팩터링 및 품질 개선

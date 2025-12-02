@@ -1,0 +1,103 @@
+<story-context id="bmad/bmm/workflows/4-implementation/story-context/template" v="1.0">
+  <metadata>
+    <epicId>9</epicId>
+    <storyId>9.2</storyId>
+    <title>씬/이벤트 노드 키 중복 방지 및 자동 재명명</title>
+    <status>drafted</status>
+    <generatedAt>2025-12-02</generatedAt>
+    <generator>BMAD Story Context Workflow</generator>
+    <sourceStoryPath>docs/stories/STORY-014-씬-이벤트-키-중복-방지.md</sourceStoryPath>
+  </metadata>
+
+  <story>
+    <asA>기획자</asA>
+    <iWant>씬 노드와 이벤트 노드를 복사/붙여넣기 할 때 sceneKey/eventKey가 자동으로 중복되지 않도록 재명명</iWant>
+    <soThat>Export/Import 및 런타임에서 키 충돌이 발생하지 않고 데이터 무결성을 보장</soThat>
+    <tasks>
+1. 현재 복사/붙여넣기 로직 분석
+2. 키 중복 감지 및 재명명 규칙 설계
+3. 씬/이벤트 복사/붙여넣기 로직에 재명명 적용
+4. Export/Import 시 중복 키 검출 전략 정리
+5. 회귀 테스트 (기존 복사/붙여넣기 플로우)
+    </tasks>
+  </story>
+
+  <acceptanceCriteria>
+- [ ] 씬 노드를 복사/붙여넣기 해도 `sceneKey`가 항상 유일하게 유지된다.
+- [ ] 이벤트 노드를 복사/붙여넣기 해도 `eventKey`가 항상 유일하게 유지된다.
+- [ ] 동일 템플릿 내에서 `sceneKey`/`eventKey` 중복이 발생하지 않는다.
+- [ ] 중복 키가 있는 기존 프로젝트를 열었을 때, 사용자가 상황을 인지하거나 자동으로 정리되는 전략이 정의되어 있다.
+  </acceptanceCriteria>
+
+  <artifacts>
+    <docs>
+      <doc path="docs/01-product/prd.md" title="PRD - 웹 기반 Dialogue Editor" section="G-02 씬/이벤트 노드 시스템" snippet="씬 노드와 이벤트 노드 시스템이 v2.0에서 추가되었으며, 단일 캔버스에서 시각화 가능. onEnter/onExit는 플로우 차트 연결 관계 기반 자동 계산." />
+      <doc path="docs/02-architecture/architecture.md" title="Architecture Document" section="컴포넌트 구조" snippet="도메인 레이어에 NodeOperationsDomain이 복사/붙여넣기 로직을 담당. 상태 관리는 Zustand 기반 EditorStore와 LocalizationStore로 분리." />
+      <doc path="docs/02-architecture/data-model.md" title="Data Model" section="SceneNode와 EventNode" snippet="SceneNode는 sceneKey를, EventNode는 eventKey를 고유 식별자로 사용. 동일 템플릿 내에서 유일해야 함." />
+      <doc path="docs/epics.md" title="Epic 및 스토리 정의" section="Epic 9: Export/Import 및 데이터 무결성" snippet="v3.0 노드 타입을 반영한 Export 스키마 재정의 및 데이터 무결성 보장이 목표. STORY-011에서 Export 스키마 재정의 완료." />
+    </docs>
+    <code>
+      <artifact path="src/store/domains/nodeOperationsDomain.ts" kind="domain" symbol="pasteNodes" lines="331-379" reason="노드 붙여넣기 메인 로직. 현재 sceneKey와 eventKey는 그대로 복사됨 (주석: '나중에 중복 체크 후 수정할 예정')." />
+      <artifact path="src/store/domains/nodeOperationsDomain.ts" kind="domain" symbol="_createPastedNodesWithMapping" lines="590-638" reason="붙여넣을 노드 생성 및 ID 매핑. 625-632줄에서 sceneKey와 eventKey가 그대로 복사되는 부분이 명시됨." />
+      <artifact path="src/store/domains/nodeOperationsDomain.ts" kind="domain" symbol="copySelectedNodes" lines="294-326" reason="선택된 노드 복사 로직. 모든 노드 타입(dialogue, scene, event, condition-router) 지원." />
+      <artifact path="src/store/editorStore.ts" kind="store" symbol="createSceneNode" lines="348-411" reason="씬 노드 생성 시 sceneKey 자동 생성 로직. 기존 sceneKey 목록을 조회하여 중복 방지하는 패턴 참고 가능." />
+      <artifact path="src/store/editorStore.ts" kind="store" symbol="createEventNode" lines="523-586" reason="이벤트 노드 생성 시 eventKey 자동 생성 로직. 기존 eventKey 목록을 조회하여 중복 방지하는 패턴 참고 가능." />
+      <artifact path="src/utils/importExport.ts" kind="utility" symbol="exportToGameDialogue" lines="242-400" reason="Export 로직. sceneKey를 사용하여 씬별 노드 그룹화. 중복 키 검증 로직 추가 필요." />
+      <artifact path="src/utils/importExport.ts" kind="utility" symbol="importFromJSON" lines="700-900" reason="Import 로직. 중복 키 감지 및 처리 전략 추가 필요." />
+      <artifact path="src/types/dialogue.ts" kind="type" symbol="SceneNodeWrapper" lines="140-160" reason="SceneNodeWrapper 타입 정의. scene.key 필드가 sceneKey를 저장." />
+      <artifact path="src/types/dialogue.ts" kind="type" symbol="EventNodeWrapper" lines="160-175" reason="EventNodeWrapper 타입 정의. event.eventKey 필드가 eventKey를 저장." />
+    </code>
+    <dependencies>
+      <node>
+        <package name="react" version="^19.1.0" />
+        <package name="react-dom" version="^19.1.0" />
+        <package name="zustand" version="^5.0.5" />
+        <package name="reactflow" version="^11.11.4" />
+        <package name="zod" version="^3.25.51" />
+      </node>
+    </dependencies>
+  </artifacts>
+
+  <constraints>
+- **도메인 분리**: NodeOperationsDomain에서 복사/붙여넣기 로직 관리
+- **히스토리 관리**: 모든 키 변경은 히스토리에 기록되어야 함 (Undo/Redo 지원)
+- **로컬라이징 연동**: sceneKey/eventKey 변경 시 LocalizationStore와의 동기화 고려 불필요 (키는 게임 엔진용 식별자)
+- **기존 동작 유지**: dialogue 노드의 복사/붙여넣기 동작은 변경하지 않음
+- **Export 형식**: v3.0 Export 형식 (scenes/nodes 분리 구조) 유지
+- **타입 안전성**: TypeScript 타입 정의 준수 (SceneNodeWrapper, EventNodeWrapper)
+- **성능**: 중복 체크는 O(n) 이하로 유지 (현재 노드 수 제한: 100개)
+  </constraints>
+
+  <interfaces>
+    <interface name="NodeOperationsDomain.pasteNodes" kind="method" signature="pasteNodes(position?: { x: number; y: number }): void" path="src/store/domains/nodeOperationsDomain.ts" />
+    <interface name="NodeOperationsDomain._createPastedNodesWithMapping" kind="private method" signature="_createPastedNodesWithMapping(startX: number, startY: number): { newNodes: NodeWrapper[], newNodeKeys: string[], nodeIdMapping: Map&lt;string, string&gt; }" path="src/store/domains/nodeOperationsDomain.ts" />
+    <interface name="CoreServices.generateNodeKey" kind="method" signature="generateNodeKey(): string" path="src/store/services/coreServices.ts" />
+    <interface name="EditorStore.createSceneNode" kind="method" signature="createSceneNode(sceneKey: string, description: string): string" path="src/store/editorStore.ts" />
+    <interface name="EditorStore.createEventNode" kind="method" signature="createEventNode(eventKey: string, description?: string): string" path="src/store/editorStore.ts" />
+  </interfaces>
+
+  <tests>
+    <standards>
+테스트 프레임워크: Vitest 4.0.8, Playwright 1.56.1
+E2E 테스트: tests/e2e/ 디렉토리
+단위 테스트: tests/unit/ 디렉토리
+통합 테스트: tests/integration/ 디렉토리
+테스트 파일 네이밍: STORY-XXX-E2E-XXX.spec.ts 형식
+    </standards>
+    <locations>
+tests/e2e/
+tests/unit/
+tests/integration/
+    </locations>
+    <ideas>
+- E2E: 씬 노드 복사/붙여넣기 시 sceneKey 자동 재명명 검증
+- E2E: 이벤트 노드 복사/붙여넣기 시 eventKey 자동 재명명 검증
+- E2E: 다중 씬/이벤트 노드 동시 복사/붙여넣기 시 모든 키 중복 방지 검증
+- E2E: Export 시 중복 키 경고 또는 자동 정정 검증
+- E2E: Import 시 중복 키 감지 및 경고 검증
+- Unit: _generateUniqueSceneKey 헬퍼 함수 테스트 (중복 감지 및 재명명 로직)
+- Unit: _generateUniqueEventKey 헬퍼 함수 테스트 (중복 감지 및 재명명 로직)
+- Integration: pasteNodes → Export → Import 플로우에서 키 무결성 검증
+    </ideas>
+  </tests>
+</story-context>

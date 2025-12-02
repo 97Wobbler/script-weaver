@@ -625,6 +625,64 @@ function buildConditionRouterExportNodes(
 }
 
 // STORY-000: 게임에서 사용할 최종 JSON 형식 생성 (새 구조: scenes/nodes 분리)
+/**
+ * STORY-014: 씬/이벤트 노드 키 중복 검증
+ * 중복된 sceneKey나 eventKey가 있으면 경고를 반환합니다.
+ */
+function validateUniqueKeys(
+  sceneNodes: SceneNodeWrapper[],
+  eventNodes: EventNodeWrapper[]
+): { hasDuplicates: boolean; warnings: string[] } {
+  const warnings: string[] = [];
+  const sceneKeys = new Map<string, string[]>(); // sceneKey -> nodeKey[]
+  const eventKeys = new Map<string, string[]>(); // eventKey -> nodeKey[]
+
+  // sceneKey 중복 체크
+  sceneNodes.forEach((node) => {
+    const sceneKey = node.scene?.key;
+    if (sceneKey) {
+      if (!sceneKeys.has(sceneKey)) {
+        sceneKeys.set(sceneKey, []);
+      }
+      sceneKeys.get(sceneKey)!.push(node.nodeKey);
+    }
+  });
+
+  // eventKey 중복 체크
+  eventNodes.forEach((node) => {
+    const eventKey = node.event?.eventKey;
+    if (eventKey) {
+      if (!eventKeys.has(eventKey)) {
+        eventKeys.set(eventKey, []);
+      }
+      eventKeys.get(eventKey)!.push(node.nodeKey);
+    }
+  });
+
+  // 중복된 sceneKey 경고
+  sceneKeys.forEach((nodeKeys, sceneKey) => {
+    if (nodeKeys.length > 1) {
+      warnings.push(
+        `씬 키 중복: "${sceneKey}"가 ${nodeKeys.length}개 노드에서 사용됨 (${nodeKeys.join(", ")})`
+      );
+    }
+  });
+
+  // 중복된 eventKey 경고
+  eventKeys.forEach((nodeKeys, eventKey) => {
+    if (nodeKeys.length > 1) {
+      warnings.push(
+        `이벤트 키 중복: "${eventKey}"가 ${nodeKeys.length}개 노드에서 사용됨 (${nodeKeys.join(", ")})`
+      );
+    }
+  });
+
+  return {
+    hasDuplicates: warnings.length > 0,
+    warnings,
+  };
+}
+
 export const exportToGameJSON = (
   nodes: { [nodeKey: string]: NodeWrapper },
   localizationData?: LocalizationData
@@ -633,6 +691,13 @@ export const exportToGameJSON = (
     // 1. 노드 타입별 분리
     const { sceneNodes, dialogueNodes, eventNodes, conditionRouterNodes } =
       separateNodesByType(nodes);
+
+    // STORY-014: 씬/이벤트 노드 키 중복 검증
+    const keyValidation = validateUniqueKeys(sceneNodes, eventNodes);
+    if (keyValidation.hasDuplicates) {
+      console.warn("⚠️ Export 시 중복 키 감지:", keyValidation.warnings);
+      // 경고만 출력하고 계속 진행 (자동 정정은 붙여넣기 시점에만 수행)
+    }
 
     // 2. 씬별 노드 그룹화 및 ID 변환 맵 생성 (STORY-011: conditionRouterNodes 추가)
     const { nodeIdMapping, sceneToNodes, unassignedNodes } = buildNodeIdMapping(

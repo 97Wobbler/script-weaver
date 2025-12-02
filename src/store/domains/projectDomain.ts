@@ -215,8 +215,62 @@ export const createProjectDomain = (
     importFromJSON: (jsonString: string) => {
       const importResult = importFromJSONUtil(jsonString);
 
-      // v3.0 형식인 경우
+      // STORY-014: v3.0 형식인 경우 중복 키 검증
       if (importResult.nodes) {
+        // 씬/이벤트 노드 키 중복 검증
+        const sceneNodes: import("../types/dialogue").SceneNodeWrapper[] = [];
+        const eventNodes: import("../types/dialogue").EventNodeWrapper[] = [];
+        
+        Object.values(importResult.nodes).forEach((node) => {
+          if (node.nodeType === "scene") {
+            sceneNodes.push(node as import("../types/dialogue").SceneNodeWrapper);
+          } else if (node.nodeType === "event") {
+            eventNodes.push(node as import("../types/dialogue").EventNodeWrapper);
+          }
+        });
+
+        // 중복 키 검증 (간단한 버전 - 경고만 출력)
+        const sceneKeys = new Map<string, string[]>();
+        const eventKeys = new Map<string, string[]>();
+        
+        sceneNodes.forEach((node) => {
+          const sceneKey = node.scene?.key;
+          if (sceneKey) {
+            if (!sceneKeys.has(sceneKey)) {
+              sceneKeys.set(sceneKey, []);
+            }
+            sceneKeys.get(sceneKey)!.push(node.nodeKey);
+          }
+        });
+
+        eventNodes.forEach((node) => {
+          const eventKey = node.event?.eventKey;
+          if (eventKey) {
+            if (!eventKeys.has(eventKey)) {
+              eventKeys.set(eventKey, []);
+            }
+            eventKeys.get(eventKey)!.push(node.nodeKey);
+          }
+        });
+
+        // 중복 키 경고 출력
+        const warnings: string[] = [];
+        sceneKeys.forEach((nodeKeys, sceneKey) => {
+          if (nodeKeys.length > 1) {
+            warnings.push(`씬 키 중복: "${sceneKey}"가 ${nodeKeys.length}개 노드에서 사용됨`);
+          }
+        });
+        eventKeys.forEach((nodeKeys, eventKey) => {
+          if (nodeKeys.length > 1) {
+            warnings.push(`이벤트 키 중복: "${eventKey}"가 ${nodeKeys.length}개 노드에서 사용됨`);
+          }
+        });
+
+        if (warnings.length > 0) {
+          console.warn("⚠️ Import 시 중복 키 감지:", warnings);
+          // 경고만 출력하고 계속 진행 (자동 정정은 붙여넣기 시점에만 수행)
+        }
+
         set({
           nodes: importResult.nodes,
           templateName: importResult.templateName || "Untitled Project",

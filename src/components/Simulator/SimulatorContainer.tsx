@@ -1019,7 +1019,7 @@ export default function SimulatorContainer({ startNodeKey, onClose }: SimulatorC
       logHistory(`경고: 알 수 없는 노드 타입: ${startNode.nodeType}`);
       onClose();
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+     
   }, [startNodeKey, nodes, logHistory, onClose, handleConditionRouter, showDialogue]); // 초기 로드 시에만 실행
 
   // 스낵바 확인 핸들러

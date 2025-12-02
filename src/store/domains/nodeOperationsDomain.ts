@@ -622,13 +622,23 @@ export class NodeOperationsDomain {
         this._setupPastedNodeLocalizationWithoutConnectionCleanup(newNode as EditorNodeWrapper);
       }
 
-      // 씬 노드와 이벤트 노드의 키는 새로 생성 (중복 방지는 나중에 추가 예정)
+      // STORY-014: 씬 노드와 이벤트 노드의 키 중복 방지 및 자동 재명명
       if (newNode.nodeType === "scene") {
         const sceneNode = newNode as SceneNodeWrapper;
-        // sceneKey는 나중에 중복 체크 후 수정할 예정 (현재는 그대로 복사)
+        const originalSceneKey = sceneNode.scene?.key || "";
+        const uniqueSceneKey = this._generateUniqueSceneKey(originalSceneKey, newNodes);
+        sceneNode.scene = {
+          ...sceneNode.scene,
+          key: uniqueSceneKey,
+        };
       } else if (newNode.nodeType === "event") {
         const eventNode = newNode as EventNodeWrapper;
-        // eventKey는 나중에 중복 체크 후 수정할 예정 (현재는 그대로 복사)
+        const originalEventKey = eventNode.event?.eventKey || "";
+        const uniqueEventKey = this._generateUniqueEventKey(originalEventKey, newNodes);
+        eventNode.event = {
+          ...eventNode.event,
+          eventKey: uniqueEventKey,
+        };
       }
 
       newNodes.push(newNode);
@@ -662,6 +672,132 @@ export class NodeOperationsDomain {
     // 히스토리 추가 (통합 히스토리)
     this.coreServices.pushToHistory(`${targetKeys.length}개 노드 삭제`);
     this.updateLocalizationStoreRef();
+  }
+
+  // STORY-014: 씬/이벤트 노드 키 중복 방지 헬퍼 메서드
+
+  /**
+   * 유일한 sceneKey를 생성합니다.
+   * 기존 노드와 붙여넣을 노드 목록에서 중복을 체크하고, 필요시 숫자 suffix를 추가합니다.
+   * 
+   * 규칙:
+   * - 원본 키가 유일하면 그대로 사용
+   * - 중복이 있으면 `originalKey_1`, `originalKey_2` 형식으로 재명명
+   * - 원본 키가 비어있으면 `scene_01`, `scene_02` 형식으로 생성
+   */
+  private _generateUniqueSceneKey(originalKey: string, pastedNodes: NodeWrapper[]): string {
+    const state = this.getState();
+    
+    // 기존 노드들에서 sceneKey 목록 수집
+    const existingSceneKeys = new Set<string>();
+    Object.values(state.nodes).forEach((node) => {
+      if (node.nodeType === "scene") {
+        const sceneNode = node as SceneNodeWrapper;
+        if (sceneNode.scene?.key) {
+          existingSceneKeys.add(sceneNode.scene.key);
+        }
+      }
+    });
+
+    // 붙여넣을 노드들에서도 sceneKey 수집 (현재 노드 제외)
+    pastedNodes.forEach((node) => {
+      if (node.nodeType === "scene") {
+        const sceneNode = node as SceneNodeWrapper;
+        if (sceneNode.scene?.key && sceneNode.scene.key !== originalKey) {
+          existingSceneKeys.add(sceneNode.scene.key);
+        }
+      }
+    });
+
+    // 원본 키가 비어있거나 scene_XX 형식이면 자동 생성
+    if (!originalKey || originalKey.match(/^scene_\d+$/)) {
+      const sceneNumbers: number[] = [];
+      existingSceneKeys.forEach((key) => {
+        const match = key.match(/^scene_(\d+)$/);
+        if (match) {
+          sceneNumbers.push(parseInt(match[1], 10));
+        }
+      });
+      const nextNumber = sceneNumbers.length > 0 ? Math.max(...sceneNumbers) + 1 : 1;
+      return `scene_${String(nextNumber).padStart(2, "0")}`;
+    }
+
+    // 원본 키가 유일하면 그대로 사용
+    if (!existingSceneKeys.has(originalKey)) {
+      return originalKey;
+    }
+
+    // 중복이 있으면 숫자 suffix 추가
+    let suffix = 1;
+    let candidateKey = `${originalKey}_${suffix}`;
+    while (existingSceneKeys.has(candidateKey)) {
+      suffix++;
+      candidateKey = `${originalKey}_${suffix}`;
+    }
+
+    return candidateKey;
+  }
+
+  /**
+   * 유일한 eventKey를 생성합니다.
+   * 기존 노드와 붙여넣을 노드 목록에서 중복을 체크하고, 필요시 숫자 suffix를 추가합니다.
+   * 
+   * 규칙:
+   * - 원본 키가 유일하면 그대로 사용
+   * - 중복이 있으면 `originalKey_1`, `originalKey_2` 형식으로 재명명
+   * - 원본 키가 비어있으면 `event_01`, `event_02` 형식으로 생성
+   */
+  private _generateUniqueEventKey(originalKey: string, pastedNodes: NodeWrapper[]): string {
+    const state = this.getState();
+    
+    // 기존 노드들에서 eventKey 목록 수집
+    const existingEventKeys = new Set<string>();
+    Object.values(state.nodes).forEach((node) => {
+      if (node.nodeType === "event") {
+        const eventNode = node as EventNodeWrapper;
+        if (eventNode.event?.eventKey) {
+          existingEventKeys.add(eventNode.event.eventKey);
+        }
+      }
+    });
+
+    // 붙여넣을 노드들에서도 eventKey 수집 (현재 노드 제외)
+    pastedNodes.forEach((node) => {
+      if (node.nodeType === "event") {
+        const eventNode = node as EventNodeWrapper;
+        if (eventNode.event?.eventKey && eventNode.event.eventKey !== originalKey) {
+          existingEventKeys.add(eventNode.event.eventKey);
+        }
+      }
+    });
+
+    // 원본 키가 비어있거나 event_XX 형식이면 자동 생성
+    if (!originalKey || originalKey.match(/^event_\d+$/)) {
+      const eventNumbers: number[] = [];
+      existingEventKeys.forEach((key) => {
+        const match = key.match(/^event_(\d+)$/);
+        if (match) {
+          eventNumbers.push(parseInt(match[1], 10));
+        }
+      });
+      const nextNumber = eventNumbers.length > 0 ? Math.max(...eventNumbers) + 1 : 1;
+      return `event_${String(nextNumber).padStart(2, "0")}`;
+    }
+
+    // 원본 키가 유일하면 그대로 사용
+    if (!existingEventKeys.has(originalKey)) {
+      return originalKey;
+    }
+
+    // 중복이 있으면 숫자 suffix 추가
+    let suffix = 1;
+    let candidateKey = `${originalKey}_${suffix}`;
+    while (existingEventKeys.has(candidateKey)) {
+      suffix++;
+      candidateKey = `${originalKey}_${suffix}`;
+    }
+
+    return candidateKey;
   }
 
   // 유틸리티 헬퍼들
