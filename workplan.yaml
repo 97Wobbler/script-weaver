@@ -279,7 +279,7 @@ tasks:
     name: "End node data model and export semantics"
     blocked_by: [E9-01]
     human_gate: approve
-    done: false
+    done: true
     category: feat
     spec: |
       Prepare BMAD STORY-019 with a small design gate.
