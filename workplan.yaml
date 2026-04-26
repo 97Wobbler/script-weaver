@@ -140,7 +140,7 @@ tasks:
     name: "Scene and event key uniqueness on paste and import"
     blocked_by: [E9-01]
     human_gate: null
-    done: false
+    done: true
     category: feat
     spec: |
       Implement BMAD STORY-014.

@@ -1,7 +1,8 @@
-import type { EditorNodeWrapper, Dialogue, Scene, TemplateDialogues, TextDialogue, ChoiceDialogue, InputDialogue, ConditionRouterNodeWrapper, ConditionRouterNode, NodeWrapper, SceneNodeWrapper, EventNodeWrapper } from "../../types/dialogue";
+import type { EditorNodeWrapper, Dialogue, Scene, TemplateDialogues, TextDialogue, ChoiceDialogue, InputDialogue, ConditionRouterNodeWrapper, ConditionRouterNode, NodeWrapper } from "../../types/dialogue";
 import type { ICoreServices, ExtendedClipboardData, ConnectionInfo, DomainGetState, DomainSetState, INodeDomain, ILayoutDomain, IHistoryDomain } from "../types/editorTypes";
 import { useLocalizationStore } from "../localizationStore";
 import { cleanupUnusedKeysAfterDeletion } from "../../utils/keyCleanup";
+import { ensureUniqueSceneEventKeys } from "../../utils/sceneEventKeyUniqueness";
 
 // 확장된 클립보드 데이터 (모듈 레벨)
 let clipboardData: ExtendedClipboardData = { nodes: [], connections: [] };
@@ -622,19 +623,20 @@ export class NodeOperationsDomain {
         this._setupPastedNodeLocalizationWithoutConnectionCleanup(newNode as EditorNodeWrapper);
       }
 
-      // 씬 노드와 이벤트 노드의 키는 새로 생성 (중복 방지는 나중에 추가 예정)
-      if (newNode.nodeType === "scene") {
-        const sceneNode = newNode as SceneNodeWrapper;
-        // sceneKey는 나중에 중복 체크 후 수정할 예정 (현재는 그대로 복사)
-      } else if (newNode.nodeType === "event") {
-        const eventNode = newNode as EventNodeWrapper;
-        // eventKey는 나중에 중복 체크 후 수정할 예정 (현재는 그대로 복사)
-      }
-
       newNodes.push(newNode);
       newNodeKeys.push(newNodeKey);
     });
-    return { newNodes, newNodeKeys, nodeIdMapping };
+
+    const uniquenessResult = ensureUniqueSceneEventKeys(
+      newNodes.reduce((acc, node) => ({ ...acc, [node.nodeKey]: node }), {} as Record<string, NodeWrapper>),
+      this.getState().nodes
+    );
+
+    uniquenessResult.warnings.forEach((warning) => {
+      console.warn(`[ScriptWeaver:paste] ${warning}`);
+    });
+
+    return { newNodes: Object.values(uniquenessResult.nodes), newNodeKeys, nodeIdMapping };
   }
 
   // 삭제 관련 헬퍼들

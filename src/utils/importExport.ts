@@ -16,6 +16,10 @@ import {
   ScriptWeaverExportV3Schema,
 } from "../schemas/dialogue";
 import { calculateOnEnterKey, calculateOnExitKey } from "./eventCalculations";
+import {
+  ensureUniqueSceneEventKeys,
+  warnSceneEventKeyDuplicates,
+} from "./sceneEventKeyUniqueness";
 
 // STORY-000: 새로운 Export 형식 타입 정의
 // 게임 엔진에서 사용하는 Dialogue 형식 (로컬라이징 키 사용)
@@ -105,6 +109,8 @@ export const exportToJSONV3 = (
   localizationData?: LocalizationData
 ): string => {
   try {
+    warnSceneEventKeyDuplicates(nodes, "export");
+
     const totalNodes = Object.keys(nodes).length;
 
     const exportData: ScriptWeaverExportV3 = {
@@ -701,10 +707,17 @@ export const importFromJSON = (
     // v3.0 형식 확인 (nodes 기반)
     if (parsed.version === "3.0.0" && parsed.nodes) {
       const validated = ScriptWeaverExportV3Schema.parse(parsed);
+      const uniquenessResult = ensureUniqueSceneEventKeys(
+        validated.nodes as { [nodeKey: string]: NodeWrapper }
+      );
+      uniquenessResult.warnings.forEach((warning) => {
+        console.warn(`[ScriptWeaver:import] ${warning}`);
+      });
+
       return {
         templateData: {}, // v3.0은 templateData 사용 안함
         localizationData: validated.localizationData || {},
-        nodes: validated.nodes as { [nodeKey: string]: NodeWrapper },
+        nodes: uniquenessResult.nodes,
         templateName: validated.templateName || "Untitled Project",
         needsMigration: false,
       };
