@@ -481,17 +481,313 @@ CSV export는 현재 세 갈래다.
 - DB는 source of truth, CDN/API artifact는 publish 결과물로 분리하는 모델이 가장 안전하다.
 - `metadata.localizeKeys`는 localizer 초기화에 쓰이므로 서버 publish 단계에서 반드시 생성/검증해야 한다.
 
+## Prism Debate 보강: 플래너/개발자 실제 업무 중심 아이디에이션
+
+2026-04-26에 다음 4개 관점으로 Prism debate를 진행했다.
+
+- 호환성 아키텍트
+- zep-quiz 런타임 담당
+- script-weaver 제품/도구 담당
+- 운영/배포 담당
+
+토론의 공통 수렴점은 명확했다. `zep-quiz-script` 런타임을 먼저 크게 바꾸기보다, `script-weaver`가 기존 CDN JSON 계약을 안전하게 재생산하고, `zep-script-resources`가 이를 검증/배포/롤백하는 허브가 되는 순서가 가장 현실적이다. 런타임 확장은 `Legacy+`처럼 작은 기능부터 제한적으로 열고, `{ scenes, nodes }` 신규 스키마 직접 로딩은 검증된 뒤 후순위로 둔다.
+
+### 넓게 나온 아이디어 풀
+
+아이디어는 크게 6개 묶음으로 정리된다.
+
+1. `script-weaver` 제작 UX
+   - ZEP Quiz 템플릿 프로젝트 모드
+   - planner-safe node palette
+   - compatibility profile selector: `Legacy ZEP Quiz`, `Legacy+`, `Future scenes/nodes`, `Google Sheets CSV`
+   - scene skeleton 자동 생성
+   - choice matrix/table view
+   - widget budget preview: 선택지 개수, 긴 텍스트, 좌/우 캐릭터 이미지, input 제약 표시
+
+2. `script-weaver` export/검증
+   - `exportToZepQuizJSON()` legacy exporter
+   - export compatibility inspector
+   - legacy degrade preview diff
+   - unsupported node lint
+   - scene starter guardrail
+   - callback contract board
+   - localization set builder
+   - handoff packet export
+
+3. 기존 데이터 마이그레이션
+   - legacy dialogue importer: `res/dialogues/{templateKey}.json`을 Script Weaver 프로젝트로 가져오기
+   - Google Sheets compatible export: 기존 `dialogues`, `choices` 시트 헤더와 정확히 맞는 CSV/TSV 출력
+   - golden fixture contract tests: 기존 샘플 JSON과 Script Weaver export shape 비교
+
+4. `zep-script-resources` 운영 파이프라인
+   - Script Weaver 산출물을 정식 입력으로 받는 import script
+   - `validate-dialogues` gate
+   - release manifest
+   - immutable artifact + stable alias 이중 배포
+   - staging namespace
+   - production promote command
+   - graph snapshot QA report
+   - localization completeness gate
+
+5. `zep-quiz-script`의 작고 안전한 런타임 보강
+   - DialogueLoader normalize layer
+   - runtime fallback loader
+   - callback manifest/registry
+   - dev preview loader override
+   - input auto-next는 opt-in으로만 지원
+   - end node는 런타임 타입 추가보다 export degrade 우선
+   - onShow는 초기에 onEnter로 다운그레이드 가능한 경우만 허용
+
+6. 장기 서버/DB 모델
+   - 서버는 초기에는 runtime API가 아니라 artifact producer로만 도입
+   - DB revision은 source of truth, CDN artifact는 publish 결과물
+   - 최종 런타임 계약은 계속 `{ content, metadata }` 또는 명시 versioned artifact로 고정
+
+### 실제 사용 가능성이 높은 유즈케이스로 좁히기
+
+토론 후 실제 도입 가능성이 높은 유즈케이스는 아래 5개로 좁히는 것이 좋다.
+
+#### Use Case 1. 신규 ZEP Quiz 템플릿 대화 작성
+
+대상: 기획자가 새 템플릿의 NPC 시작/종료 대화를 작성하고, 개발자가 바로 CDN JSON을 받을 때.
+
+작업 흐름:
+
+1. 기획자가 `script-weaver`에서 `ZEP Quiz Legacy` 프로젝트를 만든다.
+2. templateKey와 sceneKey를 설정한다.
+3. text/choice/input 중심으로 대화를 작성한다.
+4. readiness checklist를 통과한다.
+5. `{templateKey}.json`, localization CSV, callback report를 handoff packet으로 내보낸다.
+6. 개발자가 `zep-script-resources`에서 검증 후 staging/production artifact로 승격한다.
+
+필요 작업:
+
+- `script-weaver`
+  - ZEP Quiz project mode
+  - `exportToZepQuizJSON()`
+  - unsupported feature export gate
+  - localizeKeys 자동 수집
+  - handoff packet 또는 최소 JSON + localization CSV + validation report 다운로드
+- `zep-script-resources`
+  - Script Weaver legacy JSON import/validate script
+  - `res/dialogues/{templateKey}.json` 생성 또는 복사 경로
+  - validation report 출력
+- `zep-quiz-script`
+  - 초기에는 변경 없음
+  - 선택적으로 dev/staging CDN base override
+
+#### Use Case 2. 기존 Google Sheets 경로를 유지한 점진 전환
+
+대상: 팀이 아직 Google Sheets 기반 검수/번역/운영 습관을 유지해야 할 때.
+
+작업 흐름:
+
+1. 기획자가 Script Weaver로 그래프를 만든다.
+2. `Google Sheets compatible export`로 `dialogues`/`choices` 시트 헤더와 맞는 CSV/TSV를 얻는다.
+3. 기존 Google Sheets에 붙여 넣는다.
+4. `zep-script-resources/scripts/exportDialogueData.js`로 기존처럼 JSON을 생성한다.
+
+필요 작업:
+
+- `script-weaver`
+  - 기존 `dialogues` 시트 헤더 기반 export
+  - 기존 `choices` 시트 헤더 기반 export
+  - 현재 일반 Dialogue CSV와 명확히 분리된 UI 라벨
+- `zep-script-resources`
+  - 기존 script 유지
+  - 시트 헤더 drift 검증
+- `zep-quiz-script`
+  - 변경 없음
+
+이 유즈케이스는 가장 보수적인 전환 경로다. 단, 직접 JSON 출력의 장점은 줄어들기 때문에 장기 목표가 아니라 bridge로만 보는 편이 맞다.
+
+#### Use Case 3. 기존 CDN 대화 JSON을 Script Weaver로 가져와 수정
+
+대상: 이미 운영 중인 `res/dialogues/{templateKey}.json`을 기획자가 직접 수정/검수하고 싶을 때.
+
+작업 흐름:
+
+1. 개발자가 기존 `zep-script-resources/res/dialogues/{templateKey}.json`을 Script Weaver로 가져온다.
+2. Script Weaver가 scene node와 dialogue node로 복원한다.
+3. localization 원문은 별도 CSV 또는 localize dump를 함께 가져온다.
+4. 기획자가 그래프로 수정한다.
+5. legacy JSON으로 다시 내보내고 golden fixture diff를 확인한다.
+
+필요 작업:
+
+- `script-weaver`
+  - legacy `{ content, metadata }` importer
+  - localization CSV import와 key 매칭
+  - round-trip export diff
+- `zep-script-resources`
+  - 대표 fixture 제공
+  - import/export round-trip 테스트 데이터 유지
+- `zep-quiz-script`
+  - 변경 없음
+
+이 유즈케이스는 도입 효과가 크다. 신규 템플릿보다 기존 콘텐츠 유지보수에서 Script Weaver의 가치를 빨리 증명할 수 있다.
+
+#### Use Case 4. 콜백 요구사항을 개발자 작업 목록으로 자동 생성
+
+대상: 기획자가 선택지/입력/시작/종료 콜백을 지정하지만, 개발자가 어떤 callback을 구현해야 하는지 놓치기 쉬운 경우.
+
+작업 흐름:
+
+1. 기획자가 Script Weaver에서 callback key를 입력한다.
+2. callback board가 `onEnter`, `onExit`, `onSkip`, `onSelect`, `onSubmit` 별 사용 위치를 모은다.
+3. export 시 callback contract markdown/json을 생성한다.
+4. 개발자가 템플릿 코드의 `DialogueCallback` 등록과 대조한다.
+5. `zep-script-resources` validation이 callback registry에 없는 key를 막는다.
+
+필요 작업:
+
+- `script-weaver`
+  - callback contract board/report
+  - params 예시 입력 또는 표시
+  - unknown callback warning
+- `zep-quiz-script`
+  - callback manifest 수동 작성 또는 코드 기반 추출
+  - optional: `DialogueCallback.registerBulk()` 같은 얇은 등록 API
+- `zep-script-resources`
+  - `callback-registry.json`
+  - callback registry validation
+
+이 유즈케이스는 개발자 체감 가치가 높다. 대화 데이터는 맞는데 런타임 콜백이 없어 조용히 동작하지 않는 문제를 줄인다.
+
+#### Use Case 5. staging 검수와 안전한 production 승격
+
+대상: 기획자가 만든 대화를 실제 위젯에서 확인하고, 개발자가 검증된 산출물만 production CDN에 올리고 싶을 때.
+
+작업 흐름:
+
+1. Script Weaver 산출물을 `zep-script-resources`로 가져온다.
+2. validation gate를 통과하면 releaseId가 붙은 immutable artifact를 만든다.
+3. staging namespace에 올려 실제 zep-quiz-script dev/staging 빌드에서 검수한다.
+4. 문제가 없으면 stable alias `dialogues/{templateKey}.json`으로 promote한다.
+5. 문제 발생 시 이전 releaseId로 rollback한다.
+
+필요 작업:
+
+- `script-weaver`
+  - validation report에 release readiness 정보 포함
+- `zep-script-resources`
+  - release manifest
+  - immutable release output
+  - promote command
+  - rollback 가능한 stable alias 관리
+  - graph snapshot QA report
+- `zep-quiz-script`
+  - dev/staging CDN base override
+  - optional: runtime fallback loader
+
+이 유즈케이스는 서버/DB 없이도 운영 안정성을 크게 올린다.
+
+### 우선순위 재정렬
+
+토론 결과를 반영하면 구현 순서는 다음처럼 재정렬하는 것이 더 현실적이다.
+
+#### Phase 1. Local Handoff MVP
+
+목표: 기획자가 Script Weaver로 만들고, 개발자가 기존 런타임에서 바로 쓸 JSON과 localization 준비물을 받는다.
+
+1. `script-weaver`: `exportToZepQuizJSON()` 추가
+2. `script-weaver`: ZEP Quiz legacy compatibility validator 추가
+3. `script-weaver`: localizeKeys + localization CSV + callback usage report 생성
+4. `script-weaver`: `projectDomain.exportToCSV()`가 v3 nodes를 보도록 수정
+5. `zep-script-resources`: Script Weaver JSON validation script 추가
+
+이 단계에서는 `zep-quiz-script`를 바꾸지 않는다.
+
+#### Phase 2. 기존 운영 파이프라인과 연결
+
+목표: 개발자가 검증/스테이징/승격을 반복 가능하게 한다.
+
+1. `zep-script-resources`: Script Weaver bundle/import script
+2. `zep-script-resources`: golden fixture contract tests
+3. `zep-script-resources`: release manifest
+4. `zep-script-resources`: staging output과 production promote command
+5. `script-weaver`: Google Sheets compatible export 추가
+
+#### Phase 3. 개발자 편의와 런타임 안전장치
+
+목표: 콜백 누락, preview 어려움, 배포 실패를 줄인다.
+
+1. `zep-quiz-script`: dev/staging CDN base override
+2. `zep-quiz-script`: runtime fallback loader
+3. `zep-quiz-script`: callback manifest 또는 registry 추출/관리
+4. `script-weaver`: callback catalog autocomplete/validation
+5. `script-weaver`: legacy importer 추가
+
+#### Phase 4. 제한적 런타임 확장
+
+목표: 실제 수요가 확인된 script-weaver 기능만 `Legacy+`로 승격한다.
+
+1. `zep-quiz-script`: input placeholder/maxLength/pattern 표시 지원
+2. `zep-quiz-script`: input auto-next opt-in 정책 검토
+3. `zep-quiz-script`: `{ scenes, nodes }` normalize reader를 canary templateKey로 실험
+4. `script-weaver`: Legacy+ profile 추가
+
+`condition-router`, `onShow`, metadata dispatcher는 실제 기획 케이스가 쌓이기 전까지 기본 지원 대상에서 제외하는 것이 안전하다.
+
+### 레포별 작업 목록
+
+#### script-weaver
+
+- ZEP Quiz project mode
+- compatibility profile selector
+- planner-safe node palette
+- `exportToZepQuizJSON(nodes, localizationData, options)`
+- legacy compatibility validator
+- localizeKeys builder
+- localization CSV skeleton/missing report
+- callback contract board/report
+- handoff packet export
+- Google Sheets compatible `dialogues`/`choices` export
+- legacy `{ content, metadata }` importer
+- choice matrix/table view
+- scene starter guardrail
+- v3 `exportToCSVV3()` 연결 수정
+
+#### zep-script-resources
+
+- Script Weaver JSON/bundle import script
+- `validate-dialogues` command
+- schema/reference/localizeKeys/callback validation
+- golden fixture contract tests
+- callback registry
+- release manifest
+- staging namespace output
+- immutable release artifact
+- production promote/rollback command
+- graph snapshot QA report
+- localization handoff bundle
+
+#### zep-quiz-script
+
+- 초기 MVP에서는 변경 없음
+- dev/staging CDN base override
+- runtime fallback loader
+- optional `DialogueLoader.normalizeDialogueData()`
+- callback manifest/registry 추출 또는 수동 manifest 관리
+- optional `DialogueCallback.registerBulk()`
+- input submit auto-next opt-in 검토
+- input placeholder/maxLength/pattern widget support
+- scene startNodeKey 우선 지원은 신규 `{ scenes, nodes }` reader 도입 시 검토
+
+### 토론 후 수정된 판단
+
+기존 보고서의 결론은 유지하되, 실행 방향은 더 좁혀야 한다.
+
+- 첫 산출물은 "새 런타임 스키마"가 아니라 "기존 런타임 JSON을 안정적으로 만드는 제작/검증 도구"여야 한다.
+- 서버/DB는 지금 바로 런타임 API로 붙이지 말고, artifact producer와 approval store로만 설계해야 한다.
+- `zep-script-resources`는 단순 Google Sheets 변환 레포가 아니라 Script Weaver 산출물을 검증하고 배포 가능한 release artifact로 만드는 허브가 되는 편이 자연스럽다.
+- 기획자 도입 성공의 핵심은 그래프 기능 자체보다 `templateKey`, `sceneKey`, callback, localization, unsupported feature를 실수하지 않게 막는 UX다.
+- 개발자 도입 성공의 핵심은 JSON 파일 하나보다 callback report, localization set, validation report가 함께 나오는 handoff packet이다.
+
 ## 권장 구현 순서
 
-1. `script-weaver`에 `exportToZepQuizJSON()` 추가
-2. `projectDomain.exportToCSV()`가 `exportToCSVV3()`를 쓰도록 수정
-3. `ZEP Quiz JSON 복사/다운로드` UI 추가
-4. zep-quiz legacy JSON fixture를 만들고 기존 `zep-script-resources/res/dialogues/*.json` 샘플과 schema 비교 테스트 추가
-5. `condition-router`, `end`, `onShow`, `onTrySkip`, `input nextTarget`의 레거시 export degradation rule 문서화
-6. 필요할 때만 zep-quiz 런타임을 `{ scenes, nodes }` 신규 스키마로 확장
-7. 서버/DB화는 exporter가 안정된 뒤 publish/versioning 레이어로 분리해 진행
+최종 권장 순서는 위 Prism Debate 보강 섹션의 Phase 1-4를 따른다. 핵심은 `script-weaver`의 local handoff MVP를 먼저 만들고, 그 다음 `zep-script-resources`를 검증/배포 허브로 확장한 뒤, 마지막에 실제 수요가 확인된 기능만 `zep-quiz-script` 런타임으로 승격하는 것이다.
 
 ## 결론
 
-단기 목표가 기존 `zep-quiz-script`와의 호환성이라면 `zep-quiz-script`를 새 스키마에 맞춰 크게 바꾸기보다 `script-weaver`에서 기존 CDN JSON 구조를 직접 출력하는 것이 가장 작고 안전하다. 장기적으로는 `script-weaver`의 `{ scenes, nodes }`가 더 명확한 구조이므로, zep-quiz 런타임이 legacy와 v3 game JSON을 모두 읽는 전환기를 두고 마이그레이션하는 전략이 적절하다.
-
+단기 목표가 기존 `zep-quiz-script`와의 호환성이라면 `zep-quiz-script`를 새 스키마에 맞춰 크게 바꾸기보다 `script-weaver`에서 기존 CDN JSON 구조를 직접 출력하는 것이 가장 작고 안전하다. Prism debate 이후의 보강 결론은 이 판단을 더 좁힌다. 첫 성공 기준은 "기획자가 Script Weaver로 만들고 개발자가 기존 런타임에 바로 올릴 수 있는 JSON, localization set, callback report를 받는 것"이어야 한다. 장기적으로는 `script-weaver`의 `{ scenes, nodes }`가 더 명확한 구조이므로, zep-quiz 런타임이 legacy와 v3 game JSON을 모두 읽는 전환기를 두고 마이그레이션하는 전략이 적절하다.
