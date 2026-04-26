@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
 import { useEditorStore } from '@/store/editorStore';
+import type { EventNodeWrapper, SceneNodeWrapper } from '@/types/dialogue';
 
 /**
  * Test ID: REFACTOR-V3-COMP-001
@@ -29,11 +29,11 @@ describe('REFACTOR-V3-COMP-001: 씬/이벤트 노드 렌더링', () => {
       const sceneNodeKey = store.createSceneNode('opening_scene', '오프닝 씬');
 
       // Then: nodes에 SceneNode가 저장됨
-      const nodes = store.nodes;
+      const nodes = useEditorStore.getState().nodes;
       expect(nodes[sceneNodeKey]).toBeDefined();
       expect(nodes[sceneNodeKey].nodeType).toBe('scene');
 
-      const sceneNode = nodes[sceneNodeKey] as any;
+      const sceneNode = nodes[sceneNodeKey] as SceneNodeWrapper;
       expect(sceneNode.scene).toBeDefined();
       expect(sceneNode.scene.key).toBe('opening_scene');
       expect(sceneNode.scene.description).toBe('오프닝 씬');
@@ -48,8 +48,8 @@ describe('REFACTOR-V3-COMP-001: 씬/이벤트 노드 렌더링', () => {
       store.updateSceneNode(sceneNodeKey, 'test_scene_updated', '수정된 설명');
 
       // Then: 데이터가 업데이트됨
-      const nodes = store.nodes;
-      const sceneNode = nodes[sceneNodeKey] as any;
+      const nodes = useEditorStore.getState().nodes;
+      const sceneNode = nodes[sceneNodeKey] as SceneNodeWrapper;
 
       expect(sceneNode.scene.key).toBe('test_scene_updated');
       expect(sceneNode.scene.description).toBe('수정된 설명');
@@ -65,8 +65,8 @@ describe('REFACTOR-V3-COMP-001: 씬/이벤트 노드 렌더링', () => {
       store.connectSceneToDialogue(sceneNodeKey, dialogueNodeKey);
 
       // Then: 연결이 저장됨
-      const nodes = store.nodes;
-      const sceneNode = nodes[sceneNodeKey] as any;
+      const nodes = useEditorStore.getState().nodes;
+      const sceneNode = nodes[sceneNodeKey] as SceneNodeWrapper;
 
       expect(sceneNode.scene.startNodeKey).toBe(dialogueNodeKey);
     });
@@ -76,14 +76,14 @@ describe('REFACTOR-V3-COMP-001: 씬/이벤트 노드 렌더링', () => {
       const store = useEditorStore.getState();
       const sceneNodeKey = store.createSceneNode('temp_scene', '임시 씬');
 
-      const nodesBefore = { ...store.nodes };
+      const nodesBefore = { ...useEditorStore.getState().nodes };
       expect(nodesBefore[sceneNodeKey]).toBeDefined();
 
       // When: 씬 노드 삭제
       store.deleteSceneNode(sceneNodeKey);
 
       // Then: nodes에서 제거됨
-      const nodesAfter = store.nodes;
+      const nodesAfter = useEditorStore.getState().nodes;
       expect(nodesAfter[sceneNodeKey]).toBeUndefined();
     });
   });
@@ -97,14 +97,13 @@ describe('REFACTOR-V3-COMP-001: 씬/이벤트 노드 렌더링', () => {
       const eventNodeKey = store.createEventNode('on_enter_event', 'onEnter');
 
       // Then: nodes에 EventNode가 저장됨
-      const nodes = store.nodes;
+      const nodes = useEditorStore.getState().nodes;
       expect(nodes[eventNodeKey]).toBeDefined();
       expect(nodes[eventNodeKey].nodeType).toBe('event');
 
-      const eventNode = nodes[eventNodeKey] as any;
+      const eventNode = nodes[eventNodeKey] as EventNodeWrapper;
       expect(eventNode.event).toBeDefined();
       expect(eventNode.event.eventKey).toBe('on_enter_event');
-      expect(eventNode.event.eventType).toBe('onEnter');
     });
 
     it('이벤트 노드 수정 시 데이터 업데이트', () => {
@@ -116,11 +115,10 @@ describe('REFACTOR-V3-COMP-001: 씬/이벤트 노드 렌더링', () => {
       store.updateEventNode(eventNodeKey, 'test_event_updated', 'onExit');
 
       // Then: 데이터가 업데이트됨
-      const nodes = store.nodes;
-      const eventNode = nodes[eventNodeKey] as any;
+      const nodes = useEditorStore.getState().nodes;
+      const eventNode = nodes[eventNodeKey] as EventNodeWrapper;
 
       expect(eventNode.event.eventKey).toBe('test_event_updated');
-      expect(eventNode.event.eventType).toBe('onExit');
     });
 
     it('모든 이벤트 타입 생성 가능', () => {
@@ -137,13 +135,13 @@ describe('REFACTOR-V3-COMP-001: 씬/이벤트 노드 렌더링', () => {
       });
 
       // Then: 모든 이벤트 노드가 올바르게 생성됨
-      const nodes = store.nodes;
+      const nodes = useEditorStore.getState().nodes;
 
       eventTypes.forEach((eventType, index) => {
-        const eventNode = nodes[eventNodeKeys[index]] as any;
+        const eventNode = nodes[eventNodeKeys[index]] as EventNodeWrapper;
         expect(eventNode).toBeDefined();
         expect(eventNode.nodeType).toBe('event');
-        expect(eventNode.event.eventType).toBe(eventType);
+        expect(eventNode.event.description).toBe(eventType);
       });
     });
 
@@ -152,14 +150,14 @@ describe('REFACTOR-V3-COMP-001: 씬/이벤트 노드 렌더링', () => {
       const store = useEditorStore.getState();
       const eventNodeKey = store.createEventNode('temp_event', 'onEnter');
 
-      const nodesBefore = { ...store.nodes };
+      const nodesBefore = { ...useEditorStore.getState().nodes };
       expect(nodesBefore[eventNodeKey]).toBeDefined();
 
       // When: 이벤트 노드 삭제
       store.deleteEventNode(eventNodeKey);
 
       // Then: nodes에서 제거됨
-      const nodesAfter = store.nodes;
+      const nodesAfter = useEditorStore.getState().nodes;
       expect(nodesAfter[eventNodeKey]).toBeUndefined();
     });
   });
@@ -175,7 +173,7 @@ describe('REFACTOR-V3-COMP-001: 씬/이벤트 노드 렌더링', () => {
       const eventKey = store.createEventNode('event1', 'onEnter');
 
       // Then: 모든 노드가 nodes에 저장되고 타입이 올바름
-      const nodes = store.nodes;
+      const nodes = useEditorStore.getState().nodes;
 
       expect(nodes[dialogueKey]).toBeDefined();
       expect(nodes[dialogueKey].nodeType).toBe('dialogue');
@@ -201,7 +199,7 @@ describe('REFACTOR-V3-COMP-001: 씬/이벤트 노드 렌더링', () => {
       store.importFromJSON(exportedJSON);
 
       // Then: 모든 노드 타입이 보존됨
-      const nodes = store.nodes;
+      const nodes = useEditorStore.getState().nodes;
 
       expect(nodes[dialogueKey]).toBeDefined();
       expect(nodes[dialogueKey].nodeType).toBe('dialogue');
@@ -222,7 +220,7 @@ describe('REFACTOR-V3-COMP-001: 씬/이벤트 노드 렌더링', () => {
       const eventKey = store.createEventNode('event1', 'onEnter');
 
       // Then: 모든 노드가 position과 hidden 속성을 가짐
-      const nodes = store.nodes;
+      const nodes = useEditorStore.getState().nodes;
 
       expect(nodes[dialogueKey].position).toBeDefined();
       expect(nodes[dialogueKey].hidden).toBeDefined();

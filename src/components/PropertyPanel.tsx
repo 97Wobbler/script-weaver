@@ -1,21 +1,44 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useEditorStore } from "../store/editorStore";
-import { DialogueSpeed } from "../types/dialogue";
-
-interface LocalTextState {
-  speakerText: string;
-  contentText: string;
-  choiceTexts: Record<string, string>;
-}
+import type {
+  ConditionRouterNodeWrapper,
+  Dialogue,
+  EditorNodeWrapper,
+  EventNodeWrapper,
+  SceneNodeWrapper,
+} from "../types/dialogue";
+import PanelFrame from "./PropertyPanel/PanelFrame";
+import EmptyPanel from "./PropertyPanel/EmptyPanel";
+import UnsupportedPanel from "./PropertyPanel/UnsupportedPanel";
+import ScenePanel from "./PropertyPanel/ScenePanel";
+import EventPanel from "./PropertyPanel/EventPanel";
+import ConditionRouterPanel from "./PropertyPanel/ConditionRouterPanel";
+import DialoguePanel from "./PropertyPanel/DialoguePanel";
+import type {
+  CompositionState,
+  DialogueSpeedOption,
+  DialogueTypeOption,
+  LocalTextState,
+  PanelFrameProps,
+} from "./PropertyPanel/types";
 
 export default function PropertyPanel() {
   const panelRef = useRef<HTMLElement>(null);
   const [panelWidth, setPanelWidth] = useState(320);
   const [isResizing, setIsResizing] = useState(false);
+  const [localTextState, setLocalTextState] = useState<LocalTextState>({
+    speakerText: "",
+    contentText: "",
+    choiceTexts: {},
+  });
+  const [isComposing, setIsComposing] = useState<CompositionState>({
+    speaker: false,
+    content: false,
+    choices: {},
+  });
 
   const {
     selectedNodeKey,
-    // selectedNodeKeys,
     nodes,
     updateNodeText,
     updateChoiceText,
@@ -28,27 +51,17 @@ export default function PropertyPanel() {
     updateEventNode,
   } = useEditorStore();
 
+  const selectedNode = selectedNodeKey ? nodes[selectedNodeKey] : undefined;
+  const isDialogueNode = selectedNode?.nodeType === "dialogue";
 
-  const [localTextState, setLocalTextState] = useState<LocalTextState>({
-    speakerText: "",
-    contentText: "",
-    choiceTexts: {},
-  });
-
-  const [isComposing, setIsComposing] = useState({
-    speaker: false,
-    content: false,
-    choices: {} as Record<string, boolean>,
-  });
-
-  const handleResizeStart = (e: React.MouseEvent) => {
-    e.preventDefault();
+  const handleResizeStart = (event: React.MouseEvent) => {
+    event.preventDefault();
     setIsResizing(true);
   };
 
-  const handleResizeMove = React.useCallback((e: MouseEvent) => {
+  const handleResizeMove = React.useCallback((event: MouseEvent) => {
     if (!isResizing || !panelRef.current) return;
-    const newWidth = window.innerWidth - e.clientX;
+    const newWidth = window.innerWidth - event.clientX;
     const clampedWidth = Math.max(320, Math.min(640, newWidth));
     setPanelWidth(clampedWidth);
   }, [isResizing]);
@@ -58,36 +71,42 @@ export default function PropertyPanel() {
   };
 
   useEffect(() => {
-    if (isResizing) {
-      document.addEventListener('mousemove', handleResizeMove);
-      document.addEventListener('mouseup', handleResizeEnd);
-      return () => {
-        document.removeEventListener('mousemove', handleResizeMove);
-        document.removeEventListener('mouseup', handleResizeEnd);
-      };
-    }
+    if (!isResizing) return undefined;
+
+    document.addEventListener("mousemove", handleResizeMove);
+    document.addEventListener("mouseup", handleResizeEnd);
+    return () => {
+      document.removeEventListener("mousemove", handleResizeMove);
+      document.removeEventListener("mouseup", handleResizeEnd);
+    };
   }, [isResizing, handleResizeMove]);
 
-  // v3.0: nodes 통합 구조 사용 (templateData는 deprecated)
-  const selectedNode = selectedNodeKey ? nodes[selectedNodeKey] : undefined;
-
-  // 다중 선택 처리는 현재 패널에서 사용하지 않음
-  // PropertyPanel은 dialogue 노드만 지원 (scene, event 노드는 별도 패널에서 처리)
-  const isDialogueNode = selectedNode?.nodeType === 'dialogue';
-
   useEffect(() => {
-    if (selectedNode && isDialogueNode && 'dialogue' in selectedNode) {
-      const newLocalState = {
+    if (selectedNode && isDialogueNode) {
+      setLocalTextState({
         speakerText: selectedNode.dialogue.speakerText || "",
         contentText: selectedNode.dialogue.contentText || "",
         choiceTexts:
-          selectedNode.dialogue.type === "choice" ? Object.fromEntries(Object.entries(selectedNode.dialogue.choices).map(([key, choice]) => [key, (choice as any).choiceText])) : {},
-      };
-      setLocalTextState(newLocalState);
-    } else {
-      setLocalTextState({ speakerText: "", contentText: "", choiceTexts: {} });
+          selectedNode.dialogue.type === "choice"
+            ? Object.fromEntries(
+                Object.entries(selectedNode.dialogue.choices).map(([key, choice]) => [
+                  key,
+                  choice.choiceText,
+                ])
+              )
+            : {},
+      });
+      return;
     }
+
+    setLocalTextState({ speakerText: "", contentText: "", choiceTexts: {} });
   }, [selectedNode, isDialogueNode]);
+
+  const panelFrameProps: PanelFrameProps = {
+    panelRef,
+    panelWidth,
+    onResizeStart: handleResizeStart,
+  };
 
   const handleLocalSpeakerChange = (value: string) => {
     setLocalTextState((prev) => ({ ...prev, speakerText: value }));
@@ -98,40 +117,43 @@ export default function PropertyPanel() {
   };
 
   const handleLocalChoiceTextChange = (choiceKey: string, choiceText: string) => {
-    setLocalTextState((prev) => ({ ...prev, choiceTexts: { ...prev.choiceTexts, [choiceKey]: choiceText } }));
+    setLocalTextState((prev) => ({
+      ...prev,
+      choiceTexts: { ...prev.choiceTexts, [choiceKey]: choiceText },
+    }));
   };
 
   const handleAddEventChip = () => {
-    if (!selectedNodeKey || !selectedNode || selectedNode.nodeType !== 'dialogue') return;
-    const node = selectedNode as import('../types/dialogue').EditorNodeWrapper;
+    if (!selectedNodeKey || !selectedNode || selectedNode.nodeType !== "dialogue") return;
     const chipId = `chip_${Date.now()}`;
     const eventKey = `event_${Date.now()}`;
-    const updatedDialogue = { ...node.dialogue, onShow: { chipId, eventKey } };
-    updateDialogue(selectedNodeKey, updatedDialogue);
+    updateDialogue(selectedNodeKey, {
+      ...selectedNode.dialogue,
+      onShow: { chipId, eventKey },
+    });
     pushToHistoryWithTextEdit(`onShow 이벤트 칩 추가: ${eventKey}`);
   };
 
   const handleRemoveEventChip = () => {
-    if (!selectedNodeKey || !selectedNode || selectedNode.nodeType !== 'dialogue') return;
-    const node = selectedNode as import('../types/dialogue').EditorNodeWrapper;
-    const updatedDialogue = { ...node.dialogue, onShow: undefined };
-    updateDialogue(selectedNodeKey, updatedDialogue);
+    if (!selectedNodeKey || !selectedNode || selectedNode.nodeType !== "dialogue") return;
+    updateDialogue(selectedNodeKey, { ...selectedNode.dialogue, onShow: undefined });
     pushToHistoryWithTextEdit("onShow 이벤트 칩 삭제");
   };
 
   const handleEventKeyChange = (eventKey: string) => {
-    if (!selectedNodeKey || !selectedNode || selectedNode.nodeType !== 'dialogue') return;
-    const node = selectedNode as import('../types/dialogue').EditorNodeWrapper;
-    if (!node.dialogue.onShow) return;
-    const updatedDialogue = { ...node.dialogue, onShow: { ...node.dialogue.onShow, eventKey } };
-    updateDialogue(selectedNodeKey, updatedDialogue);
+    if (!selectedNodeKey || !selectedNode || selectedNode.nodeType !== "dialogue") return;
+    if (!selectedNode.dialogue.onShow) return;
+    updateDialogue(selectedNodeKey, {
+      ...selectedNode.dialogue,
+      onShow: { ...selectedNode.dialogue.onShow, eventKey },
+    });
   };
 
   const commitSpeakerText = () => {
     if (!selectedNodeKey || isComposing.speaker) return;
     const trimmedText = localTextState.speakerText.trim();
-    const node = selectedNode?.nodeType === 'dialogue' ? selectedNode as import('../types/dialogue').EditorNodeWrapper : null;
-    const currentSpeakerText = node?.dialogue.speakerText || "";
+    const dialogueNode = selectedNode?.nodeType === "dialogue" ? selectedNode : null;
+    const currentSpeakerText = dialogueNode?.dialogue.speakerText || "";
     if (trimmedText === currentSpeakerText) return;
     updateNodeText(selectedNodeKey, trimmedText, undefined);
     pushToHistoryWithTextEdit(`화자 텍스트 수정: "${trimmedText}"`);
@@ -140,8 +162,8 @@ export default function PropertyPanel() {
   const commitContentText = () => {
     if (!selectedNodeKey || isComposing.content) return;
     const trimmedText = localTextState.contentText.trim();
-    const node = selectedNode?.nodeType === 'dialogue' ? selectedNode as import('../types/dialogue').EditorNodeWrapper : null;
-    const currentContentText = node?.dialogue.contentText || "";
+    const dialogueNode = selectedNode?.nodeType === "dialogue" ? selectedNode : null;
+    const currentContentText = dialogueNode?.dialogue.contentText || "";
     if (trimmedText === currentContentText) return;
     updateNodeText(selectedNodeKey, undefined, trimmedText);
     pushToHistoryWithTextEdit(`대사 텍스트 수정: "${trimmedText}"`);
@@ -150,8 +172,11 @@ export default function PropertyPanel() {
   const commitChoiceText = (choiceKey: string) => {
     if (!selectedNodeKey || isComposing.choices[choiceKey]) return;
     const trimmedText = localTextState.choiceTexts[choiceKey]?.trim() || "";
-    const node = selectedNode?.nodeType === 'dialogue' ? selectedNode as import('../types/dialogue').EditorNodeWrapper : null;
-    const currentChoice = node?.dialogue.type === "choice" ? node.dialogue.choices[choiceKey] : null;
+    const dialogueNode = selectedNode?.nodeType === "dialogue" ? selectedNode : null;
+    const currentChoice =
+      dialogueNode?.dialogue.type === "choice"
+        ? dialogueNode.dialogue.choices[choiceKey]
+        : null;
     const currentChoiceText = currentChoice?.choiceText || "";
     if (trimmedText === currentChoiceText) return;
     updateChoiceText(selectedNodeKey, choiceKey, trimmedText);
@@ -162,526 +187,121 @@ export default function PropertyPanel() {
   const handleSpeakerCompositionEnd = () => setIsComposing((prev) => ({ ...prev, speaker: false }));
   const handleContentCompositionStart = () => setIsComposing((prev) => ({ ...prev, content: true }));
   const handleContentCompositionEnd = () => setIsComposing((prev) => ({ ...prev, content: false }));
-  const handleChoiceCompositionStart = (choiceKey: string) => () => setIsComposing((prev) => ({ ...prev, choices: { ...prev.choices, [choiceKey]: true } }));
-  const handleChoiceCompositionEnd = (choiceKey: string) => () => setIsComposing((prev) => ({ ...prev, choices: { ...prev.choices, [choiceKey]: false } }));
+  const handleChoiceCompositionStart = (choiceKey: string) => () =>
+    setIsComposing((prev) => ({ ...prev, choices: { ...prev.choices, [choiceKey]: true } }));
+  const handleChoiceCompositionEnd = (choiceKey: string) => () =>
+    setIsComposing((prev) => ({ ...prev, choices: { ...prev.choices, [choiceKey]: false } }));
 
-  const handleSpeakerKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === "Enter" && !isComposing.speaker) {
-      e.preventDefault();
-      commitSpeakerText();
-      (e.target as HTMLInputElement).blur();
-    }
+  const handleSpeakerKeyDown = (event: React.KeyboardEvent) => {
+    if (event.key !== "Enter" || isComposing.speaker) return;
+    event.preventDefault();
+    commitSpeakerText();
+    (event.target as HTMLInputElement).blur();
   };
 
-  const handleContentKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === "Enter" && !e.shiftKey && !isComposing.content) {
-      e.preventDefault();
-      commitContentText();
-      (e.target as HTMLTextAreaElement).blur();
-    }
+  const handleContentKeyDown = (event: React.KeyboardEvent) => {
+    if (event.key !== "Enter" || event.shiftKey || isComposing.content) return;
+    event.preventDefault();
+    commitContentText();
+    (event.target as HTMLTextAreaElement).blur();
   };
 
-  const handleChoiceKeyDown = (choiceKey: string) => (e: React.KeyboardEvent) => {
-    if (e.key === "Enter" && !isComposing.choices[choiceKey]) {
-      e.preventDefault();
-      commitChoiceText(choiceKey);
-      (e.target as HTMLInputElement).blur();
-    }
+  const handleChoiceKeyDown = (choiceKey: string) => (event: React.KeyboardEvent) => {
+    if (event.key !== "Enter" || isComposing.choices[choiceKey]) return;
+    event.preventDefault();
+    commitChoiceText(choiceKey);
+    (event.target as HTMLInputElement).blur();
   };
 
-  const handleSpeedChange = (value: keyof typeof DialogueSpeed) => {
+  const handleSpeedChange = (value: DialogueSpeedOption) => {
     if (!selectedNodeKey) return;
     updateDialogue(selectedNodeKey, { speed: value });
   };
 
   const handleAddChoice = () => {
-    if (!selectedNodeKey || !selectedNode || selectedNode.nodeType !== 'dialogue') return;
-    const node = selectedNode as import('../types/dialogue').EditorNodeWrapper;
-    if (node.dialogue.type !== "choice") return;
-    const choiceKey = `choice_${Date.now()}`;
-    addChoice(selectedNodeKey, choiceKey, "", "");
+    if (!selectedNodeKey || !selectedNode || selectedNode.nodeType !== "dialogue") return;
+    if (selectedNode.dialogue.type !== "choice") return;
+    addChoice(selectedNodeKey, `choice_${Date.now()}`, "", "");
   };
 
   const handleRemoveChoice = (choiceKey: string) => {
-    if (!selectedNodeKey || !selectedNode || selectedNode.nodeType !== 'dialogue') return;
-    const node = selectedNode as import('../types/dialogue').EditorNodeWrapper;
-    if (node.dialogue.type !== "choice") return;
+    if (!selectedNodeKey || !selectedNode || selectedNode.nodeType !== "dialogue") return;
+    if (selectedNode.dialogue.type !== "choice") return;
     removeChoice(selectedNodeKey, choiceKey);
   };
 
-  const sceneNode = selectedNodeKey ? (useEditorStore.getState() as { sceneNodes?: Record<string, { scene: { key: string; description: string } }> }).sceneNodes?.[selectedNodeKey] : null;
-  if (sceneNode) {
-    if (!selectedNodeKey) return <></>;
-    return (
-      <aside
-        ref={panelRef}
-        className="flex flex-col relative"
-        style={{ width: `${panelWidth}px`, backgroundColor: "var(--sw-color-panel)", borderLeft: "1px solid var(--sw-color-border-subtle)" }}
-      >
-        <div className="absolute left-0 top-0 bottom-0 w-1 cursor-ew-resize hover:bg-blue-200 transition-colors z-10" onMouseDown={handleResizeStart} />
-        <div className="flex-1 p-4 space-y-4">
-          <div>
-            <h3 className="text-lg font-semibold text-gray-900 mb-4">씬 노드 편집</h3>
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">씬 키</label>
-            <input type="text" value={sceneNode.scene.key} onChange={(e) => updateSceneNode(selectedNodeKey!, e.target.value, sceneNode.scene.description)} className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-transparent" placeholder="씬 키를 입력하세요" />
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">설명</label>
-            <textarea value={sceneNode.scene.description} onChange={(e) => updateSceneNode(selectedNodeKey!, sceneNode.scene.key, e.target.value)} className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-transparent resize-none" placeholder="씬 설명을 입력하세요" rows={3} />
-          </div>
-          <div className="pt-4 border-t border-gray-200">
-            <p className="text-xs text-gray-500">씬 노드는 대화의 시작점을 나타냅니다.</p>
-          </div>
-        </div>
-      </aside>
-    );
-  }
+  const handleConditionRouterUpdate = (nodeKey: string, node: ConditionRouterNodeWrapper) => {
+    useEditorStore.getState().updateNode(nodeKey, node);
+  };
+
+  const handleUpdateDialogue = (nodeKey: string, dialogue: Partial<Dialogue>) => {
+    updateDialogue(nodeKey, dialogue);
+  };
 
   if (!selectedNode) {
+    return <EmptyPanel {...panelFrameProps} />;
+  }
+
+  if (selectedNode.nodeType === "scene") {
     return (
-      <aside
-        ref={panelRef}
-        className="flex flex-col relative"
-        style={{ width: `${panelWidth}px`, backgroundColor: "var(--sw-color-panel)", borderLeft: "1px solid var(--sw-color-border-subtle)" }}
-      >
-        <div className="absolute left-0 top-0 bottom-0 w-1 cursor-ew-resize hover:bg-blue-200 transition-colors z-10" onMouseDown={handleResizeStart} />
-        <div className="flex-1 flex items-center justify-center p-4">
-          <div className="text-center text-gray-500">
-            <svg className="w-16 h-16 mx-auto mb-4 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-            </svg>
-            <p className="text-sm">노드를 선택하면<br />속성을 편집할 수 있습니다</p>
-          </div>
-        </div>
-      </aside>
+      <PanelFrame {...panelFrameProps}>
+        <ScenePanel node={selectedNode as SceneNodeWrapper} onUpdate={updateSceneNode} />
+      </PanelFrame>
     );
   }
 
-  // 씬 노드 렌더링
-  if (selectedNode.nodeType === 'scene' && 'scene' in selectedNode) {
-    const sceneNode = selectedNode as import('../types/dialogue').SceneNodeWrapper;
+  if (selectedNode.nodeType === "event") {
     return (
-      <aside
-        ref={panelRef}
-        className="flex flex-col relative"
-        style={{ width: `${panelWidth}px`, backgroundColor: "var(--sw-color-panel)", borderLeft: "1px solid var(--sw-color-border-subtle)" }}
-      >
-        <div className="absolute left-0 top-0 bottom-0 w-1 cursor-ew-resize hover:bg-blue-200 transition-colors z-10" onMouseDown={handleResizeStart} />
-        <div className="flex-1 overflow-y-auto p-4 min-h-0">
-          <div className="space-y-6">
-            <div>
-              <h3 className="text-lg font-semibold text-gray-900 mb-2">씬 노드</h3>
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">씬 이름 (Scene Key)</label>
-              <input
-                type="text"
-                value={sceneNode.scene.key}
-                onChange={(e) => updateSceneNode(selectedNode.nodeKey, e.target.value, sceneNode.scene.description || '')}
-                placeholder="씬 이름을 입력하세요"
-                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">씬 설명</label>
-              <textarea
-                value={sceneNode.scene.description || ''}
-                onChange={(e) => updateSceneNode(selectedNode.nodeKey, sceneNode.scene.key, e.target.value)}
-                placeholder="씬 설명을 입력하세요"
-                rows={3}
-                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none"
-              />
-            </div>
-          </div>
-        </div>
-      </aside>
+      <PanelFrame {...panelFrameProps}>
+        <EventPanel node={selectedNode as EventNodeWrapper} onUpdate={updateEventNode} />
+      </PanelFrame>
     );
   }
 
-  // 이벤트 노드 렌더링
-  if (selectedNode.nodeType === 'event' && 'event' in selectedNode) {
-    const eventNode = selectedNode as import('../types/dialogue').EventNodeWrapper;
+  if (selectedNode.nodeType === "condition-router") {
     return (
-      <aside
-        ref={panelRef}
-        className="flex flex-col relative"
-        style={{ width: `${panelWidth}px`, backgroundColor: "var(--sw-color-panel)", borderLeft: "1px solid var(--sw-color-border-subtle)" }}
-      >
-        <div className="absolute left-0 top-0 bottom-0 w-1 cursor-ew-resize hover:bg-blue-200 transition-colors z-10" onMouseDown={handleResizeStart} />
-        <div className="flex-1 overflow-y-auto p-4 min-h-0">
-          <div className="space-y-6">
-            <div>
-              <h3 className="text-lg font-semibold text-gray-900 mb-2">이벤트 노드</h3>
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">이벤트 키 (Event Key)</label>
-              <input
-                type="text"
-                value={eventNode.event.eventKey}
-                onChange={(e) => {
-                  updateEventNode(selectedNode.nodeKey, e.target.value, eventNode.event.description);
-                }}
-                placeholder="이벤트 키를 입력하세요"
-                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">이벤트 설명</label>
-              <textarea
-                value={eventNode.event.description || ''}
-                onChange={(e) => {
-                  updateEventNode(selectedNode.nodeKey, eventNode.event.eventKey, e.target.value);
-                }}
-                placeholder="기획자용 이벤트 설명 (주석)"
-                rows={3}
-                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none"
-              />
-              <p className="mt-1 text-xs text-gray-500">
-                이벤트 타입(onEnter/onShow/onTrySkip/onExit)은 노드 연결에 따라 자동 결정됩니다.
-              </p>
-            </div>
-          </div>
-        </div>
-      </aside>
+      <PanelFrame {...panelFrameProps}>
+        <ConditionRouterPanel
+          node={selectedNode as ConditionRouterNodeWrapper}
+          onUpdate={handleConditionRouterUpdate}
+        />
+      </PanelFrame>
     );
   }
 
-  // ConditionRouterNode 렌더링 (v3.0)
-  if (selectedNode.nodeType === 'condition-router' && 'router' in selectedNode) {
-    const routerNode = selectedNode as import('../types/dialogue').ConditionRouterNodeWrapper;
-    const conditionKeys = Object.keys(routerNode.router.conditions);
-
-    const handleAddCondition = () => {
-      if (!selectedNodeKey) return;
-      const newConditionKey = `condition_${Date.now()}`;
-      const updatedRouter = {
-        ...routerNode.router,
-        conditions: {
-          ...routerNode.router.conditions,
-          [newConditionKey]: {
-            description: "",
-            nextTarget: {
-              targetType: "dialogue" as const,
-              targetKey: "",
-            },
-          },
-        },
-      };
-      const updatedNode = {
-        ...routerNode,
-        router: updatedRouter,
-      };
-      useEditorStore.getState().updateNode(selectedNodeKey, updatedNode);
-    };
-
-    const handleRemoveCondition = (conditionKey: string) => {
-      if (!selectedNodeKey) return;
-      const updatedConditions = { ...routerNode.router.conditions };
-      delete updatedConditions[conditionKey];
-      const updatedRouter = {
-        ...routerNode.router,
-        conditions: updatedConditions,
-      };
-      const updatedNode = {
-        ...routerNode,
-        router: updatedRouter,
-      };
-      useEditorStore.getState().updateNode(selectedNodeKey, updatedNode);
-    };
-
-    const handleUpdateConditionDescription = (conditionKey: string, description: string) => {
-      if (!selectedNodeKey) return;
-      const updatedRouter = {
-        ...routerNode.router,
-        conditions: {
-          ...routerNode.router.conditions,
-          [conditionKey]: {
-            ...routerNode.router.conditions[conditionKey],
-            description,
-          },
-        },
-      };
-      const updatedNode = {
-        ...routerNode,
-        router: updatedRouter,
-      };
-      useEditorStore.getState().updateNode(selectedNodeKey, updatedNode);
-    };
-
-    return (
-      <aside ref={panelRef} className="bg-white border-l border-gray-200 flex flex-col relative" style={{ width: `${panelWidth}px` }}>
-        <div className="absolute left-0 top-0 bottom-0 w-1 cursor-ew-resize hover:bg-blue-200 transition-colors z-10" onMouseDown={handleResizeStart} />
-        <div className="flex-1 overflow-y-auto p-4 min-h-0">
-          <div className="space-y-6">
-            <div>
-              <h3 className="text-lg font-semibold text-gray-900 mb-2">조건 노드</h3>
-            </div>
-
-            {/* Conditions 관리 */}
-            <div className="space-y-4">
-              <div className="flex items-center justify-between">
-                <h4 className="text-md font-medium text-gray-900">조건</h4>
-                <button
-                  onClick={handleAddCondition}
-                  className="px-3 py-1 text-sm bg-[var(--sw-color-primary)] text-white rounded-md hover:bg-[var(--sw-color-primary-strong)] transition-colors"
-                >
-                  + 조건 추가
-                </button>
-              </div>
-
-              {conditionKeys.length > 0 && (
-                <div className="space-y-3">
-                  {conditionKeys.map((conditionKey, index) => {
-                    const condition = routerNode.router.conditions[conditionKey];
-                    return (
-                      <div key={conditionKey} className="p-3 border border-gray-200 rounded-md bg-gray-50">
-                        <div className="flex items-center justify-between mb-2">
-                          <span className="text-sm font-medium text-gray-700">조건 {index + 1}</span>
-                          <button
-                            onClick={() => handleRemoveCondition(conditionKey)}
-                            className="px-2 py-1 text-xs text-red-600 hover:text-red-800 hover:bg-red-50 rounded transition-colors"
-                          >
-                            삭제
-                          </button>
-                        </div>
-
-                        {/* Description 입력 */}
-                        <div className="mb-2">
-                          <label className="block text-xs text-gray-600 mb-1">설명 (기획자용 메모)</label>
-                          <textarea
-                            value={condition.description}
-                            onChange={(e) => handleUpdateConditionDescription(conditionKey, e.target.value)}
-                            placeholder="예: 입력값이 '정답'과 일치하면, player.level > 10이면"
-                            rows={2}
-                            className="w-full px-2 py-1 text-sm border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-[var(--sw-color-primary)] resize-none"
-                          />
-                        </div>
-
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-
-
-            <div className="pt-4 border-t border-gray-200">
-              <p className="text-xs text-gray-500">
-                조건 노드는 입력값 또는 플레이어 상태를 기반으로 조건부 분기를 수행합니다.
-                기획자는 각 조건에 메모만 작성하고, 실제 조건 판별 로직은 개발자가 구현합니다.
-              </p>
-            </div>
-          </div>
-        </div>
-      </aside>
-    );
+  if (selectedNode.nodeType !== "dialogue") {
+    return <UnsupportedPanel {...panelFrameProps} />;
   }
-
-  // dialogue 노드가 아니면 지원 안함 메시지
-  if (selectedNode.nodeType !== 'dialogue' || !('dialogue' in selectedNode)) {
-    return (
-      <aside ref={panelRef} className="bg-white border-l border-gray-200 flex flex-col relative" style={{ width: `${panelWidth}px` }}>
-        <div className="absolute left-0 top-0 bottom-0 w-1 cursor-ew-resize hover:bg-blue-200 transition-colors z-10" onMouseDown={handleResizeStart} />
-        <div className="flex-1 flex items-center justify-center p-4">
-          <div className="text-center text-gray-500">
-            <p className="text-sm">이 노드 타입은<br />PropertyPanel에서 지원하지 않습니다</p>
-          </div>
-        </div>
-      </aside>
-    );
-  }
-
-  // TypeScript 타입 좁히기: 이 시점부터 selectedNode는 EditorNodeWrapper
-  const dialogueNode = selectedNode as import('../types/dialogue').EditorNodeWrapper;
-  const currentSpeed = dialogueNode.dialogue.speed || "NORMAL";
 
   return (
-    <aside
-      ref={panelRef}
-      className="flex flex-col relative"
-      style={{ width: `${panelWidth}px`, backgroundColor: "var(--sw-color-panel)", borderLeft: "1px solid var(--sw-color-border-subtle)" }}
-    >
-      <div className="absolute left-0 top-0 bottom-0 w-1 cursor-ew-resize hover:bg-blue-200 transition-colors z-10" onMouseDown={handleResizeStart} />
-      <div className="flex-1 overflow-y-auto p-4 min-h-0">
-        <div className="space-y-6">
-          <div>
-            <h3 className="text-lg font-semibold text-gray-900 mb-2">노드 속성</h3>
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">노드 타입</label>
-            <select value={dialogueNode.dialogue.type} onChange={(e) => convertNodeType(selectedNode.nodeKey, e.target.value as "text" | "choice" | "input")} className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent">
-              <option value="text">텍스트 노드</option>
-              <option value="choice">선택지 노드</option>
-              <option value="input">입력 노드</option>
-            </select>
-            <p className="mt-1 text-xs text-gray-500">노드 타입을 변경하면 일부 정보가 손실될 수 있습니다</p>
-          </div>
-          <div className="space-y-4">
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">화자 (Speaker)</label>
-              <input type="text" value={localTextState.speakerText} onChange={(e) => handleLocalSpeakerChange(e.target.value)} onBlur={commitSpeakerText} onKeyDown={handleSpeakerKeyDown} onCompositionStart={handleSpeakerCompositionStart} onCompositionEnd={handleSpeakerCompositionEnd} placeholder="화자명을 입력하세요" className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent" />
-            </div>
-            <div>
-              <label className="block text sm font-medium text-gray-700 mb-1">대사</label>
-              <textarea value={localTextState.contentText} onChange={(e) => handleLocalContentTextChange(e.target.value)} onBlur={commitContentText} onKeyDown={handleContentKeyDown} onCompositionStart={handleContentCompositionStart} onCompositionEnd={handleContentCompositionEnd} placeholder="대사를 입력하세요" rows={3} className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none" />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">출력 속도</label>
-              <select value={currentSpeed} onChange={(e) => handleSpeedChange(e.target.value as keyof typeof DialogueSpeed)} className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent">
-                <option value="SLOW">느림</option>
-                <option value="NORMAL">보통</option>
-                <option value="FAST">빠름</option>
-              </select>
-            </div>
-            {(dialogueNode.dialogue.type === "text" || dialogueNode.dialogue.type === "choice") && (
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">onShow 이벤트</label>
-                <div className="space-y-2">
-                  {dialogueNode.dialogue.onShow ? (
-                    <div className="p-3 border border-gray-200 rounded-md bg-gray-50">
-                      <div className="flex items-center justify-between mb-2">
-                        <span className="text-sm font-medium text-gray-700">이벤트 칩</span>
-                        <button onClick={handleRemoveEventChip} className="px-2 py-1 text-xs bg-red-50 text-red-600 border border-red-200 rounded hover:bg-red-100">삭제</button>
-                      </div>
-                      <div className="space-y-2">
-                        <div>
-                          <label className="block text-xs text-gray-600 mb-1">이벤트 키</label>
-                          <input type="text" value={dialogueNode.dialogue.onShow.eventKey} onChange={(e) => handleEventKeyChange(e.target.value)} placeholder="이벤트 키를 입력하세요" className="w-full px-2 py-1 text-sm border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-blue-500" />
-                        </div>
-                      </div>
-                    </div>
-                  ) : (
-                    <button onClick={handleAddEventChip} className="w-full px-3 py-2 text-sm bg-gray-50 text-gray-700 border border-gray-300 rounded-md hover:bg-gray-100 transition-colors">+ onShow 이벤트 칩 추가</button>
-                  )}
-                </div>
-              </div>
-            )}
-          </div>
-          {dialogueNode.dialogue.type === "choice" && (
-            <div className="space-y-4 pt-4 border-t border-gray-200">
-              <div className="flex items-center justify-between">
-                <h4 className="text-md font-medium text-gray-900">선택지</h4>
-                <button onClick={handleAddChoice} className="px-3 py-1 text-sm bg-[var(--sw-color-primary)] text-white rounded-md hover:bg-[var(--sw-color-primary-strong)] transition-colors">
-                  + 선택지 추가
-                </button>
-              </div>
-
-              {Object.keys(dialogueNode.dialogue.choices).length === 0 ? (
-                <p className="text-sm text-gray-400 italic">선택지가 없습니다. 선택지를 추가하세요.</p>
-              ) : (
-                <div className="space-y-3">
-                  {Object.entries(dialogueNode.dialogue.choices).map(([choiceKey], index) => (
-                    <div key={choiceKey} className="p-3 border border-gray-200 rounded-md bg-gray-50">
-                      <div className="flex items-center justify-between mb-2">
-                        <span className="text-sm font-medium text-gray-700">선택지 {index + 1}</span>
-                        <button
-                          onClick={() => handleRemoveChoice(choiceKey)}
-                          className="px-2 py-1 text-xs text-red-600 hover:text-red-800 hover:bg-red-50 rounded transition-colors"
-                        >
-                          삭제
-                        </button>
-                      </div>
-
-                      {/* 선택지 텍스트 입력 */}
-                      <div>
-                        <label className="block text-xs text-gray-600 mb-1">선택지 텍스트</label>
-                        <input
-                          type="text"
-                          value={localTextState.choiceTexts[choiceKey] || ""}
-                          onChange={(e) => handleLocalChoiceTextChange(choiceKey, e.target.value)}
-                          onBlur={() => commitChoiceText(choiceKey)}
-                          onKeyDown={handleChoiceKeyDown(choiceKey)}
-                          onCompositionStart={handleChoiceCompositionStart(choiceKey)}
-                          onCompositionEnd={handleChoiceCompositionEnd(choiceKey)}
-                          placeholder="선택지 텍스트를 입력하세요"
-                          className="w-full px-2 py-1 text-sm border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-[var(--sw-color-primary)]"
-                        />
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
-          {dialogueNode.dialogue.type === "input" && (
-            <div className="space-y-4 pt-4 border-t border-gray-200">
-              <h4 className="text-md font-medium text-gray-900">입력 필드 속성</h4>
-              
-              {/* Placeholder */}
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Placeholder</label>
-                <input
-                  type="text"
-                  value={dialogueNode.dialogue.placeholder || ""}
-                  onChange={(e) => {
-                    updateDialogue(selectedNode.nodeKey, {
-                      placeholder: e.target.value || undefined,
-                    } as any);
-                  }}
-                  placeholder="입력 필드 placeholder 텍스트"
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent"
-                />
-              </div>
-
-              {/* MaxLength */}
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">최대 입력 길이 (MaxLength)</label>
-                <input
-                  type="number"
-                  min="1"
-                  value={dialogueNode.dialogue.maxLength || ""}
-                  onChange={(e) => {
-                    const value = e.target.value ? parseInt(e.target.value, 10) : undefined;
-                    updateDialogue(selectedNode.nodeKey, {
-                      maxLength: value && value > 0 ? value : undefined,
-                    } as any);
-                  }}
-                  placeholder="최대 입력 길이"
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent"
-                />
-              </div>
-
-              {/* Pattern (정규식) */}
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">정규식 패턴 (Pattern)</label>
-                <input
-                  type="text"
-                  value={dialogueNode.dialogue.pattern || ""}
-                  onChange={(e) => {
-                    const pattern = e.target.value || undefined;
-                    // 정규식 패턴 실시간 검증
-                    if (pattern) {
-                      try {
-                        new RegExp(pattern);
-                      } catch {
-                        // 유효하지 않은 정규식이지만 사용자가 입력 중일 수 있으므로 경고만 표시
-                        console.warn("유효하지 않은 정규식 패턴:", pattern);
-                      }
-                    }
-                    updateDialogue(selectedNode.nodeKey, {
-                      pattern,
-                    } as any);
-                  }}
-                  placeholder="예: ^[A-Za-z]+$"
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent font-mono text-sm"
-                />
-                {dialogueNode.dialogue.pattern && (() => {
-                  try {
-                    new RegExp(dialogueNode.dialogue.pattern!);
-                    return <p className="mt-1 text-xs text-green-600">✓ 유효한 정규식 패턴입니다</p>;
-                  } catch {
-                    return <p className="mt-1 text-xs text-red-600">✗ 유효하지 않은 정규식 패턴입니다</p>;
-                  }
-                })()}
-                <p className="mt-1 text-xs text-gray-500">정규식 패턴을 입력하세요. 예: ^[0-9]+$ (숫자만 허용)</p>
-              </div>
-
-            </div>
-          )}
-        </div>
-      </div>
-    </aside>
+    <PanelFrame {...panelFrameProps}>
+      <DialoguePanel
+        node={selectedNode as EditorNodeWrapper}
+        localTextState={localTextState}
+        onTypeChange={(nodeKey: string, targetType: DialogueTypeOption) => convertNodeType(nodeKey, targetType)}
+        onSpeakerTextChange={handleLocalSpeakerChange}
+        onContentTextChange={handleLocalContentTextChange}
+        onCommitSpeakerText={commitSpeakerText}
+        onCommitContentText={commitContentText}
+        onSpeakerKeyDown={handleSpeakerKeyDown}
+        onContentKeyDown={handleContentKeyDown}
+        onSpeakerCompositionStart={handleSpeakerCompositionStart}
+        onSpeakerCompositionEnd={handleSpeakerCompositionEnd}
+        onContentCompositionStart={handleContentCompositionStart}
+        onContentCompositionEnd={handleContentCompositionEnd}
+        onSpeedChange={handleSpeedChange}
+        onAddEventChip={handleAddEventChip}
+        onRemoveEventChip={handleRemoveEventChip}
+        onEventKeyChange={handleEventKeyChange}
+        onAddChoice={handleAddChoice}
+        onRemoveChoice={handleRemoveChoice}
+        onChoiceTextChange={handleLocalChoiceTextChange}
+        onCommitChoiceText={commitChoiceText}
+        onChoiceKeyDown={handleChoiceKeyDown}
+        onChoiceCompositionStart={handleChoiceCompositionStart}
+        onChoiceCompositionEnd={handleChoiceCompositionEnd}
+        onUpdateDialogue={handleUpdateDialogue}
+      />
+    </PanelFrame>
   );
 }

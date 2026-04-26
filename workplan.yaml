@@ -240,7 +240,7 @@ tasks:
     name: "PropertyPanel node-type panel split"
     blocked_by: [E10-04]
     human_gate: null
-    done: false
+    done: true
     category: refactor
     spec: |
       Execute the first approved slice of BMAD STORY-012.
