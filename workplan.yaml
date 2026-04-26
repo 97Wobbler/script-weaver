@@ -69,7 +69,7 @@ tasks:
     name: "Localization tab search, filters, and immediate sync"
     blocked_by: [E8-02]
     human_gate: null
-    done: false
+    done: true
     category: feat
     spec: |
       Implement the automatic subset of STORY-010.

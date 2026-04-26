@@ -13,16 +13,87 @@ interface EditableRow {
   originalText: string;
 }
 
+export type LocalizationKeyType = "all" | "speaker" | "text" | "choice" | "other";
+export type LocalizationUsageFilter = "all" | "used" | "unused";
+export type LocalizationEntry = [string, string];
+
+export interface LocalizationFilterOptions {
+  searchTerm: string;
+  keyType: LocalizationKeyType;
+  emptyOnly: boolean;
+  usage: LocalizationUsageFilter;
+}
+
+export const getLocalizationKeyType = (key: string): Exclude<LocalizationKeyType, "all"> => {
+  if (/(^|_)npc_\d+$/.test(key)) return "speaker";
+  if (/(^|_)line_\d+$/.test(key)) return "text";
+  if (/(^|_)choice_\d+$/.test(key)) return "choice";
+  return "other";
+};
+
+export const filterLocalizationEntries = (
+  entries: LocalizationEntry[],
+  filters: LocalizationFilterOptions,
+  getUsageCount: (key: string) => number = () => 0
+): LocalizationEntry[] => {
+  const query = filters.searchTerm.trim().toLowerCase();
+
+  return entries.filter(([key, text]) => {
+    const value = text || "";
+
+    if (query && !key.toLowerCase().includes(query) && !value.toLowerCase().includes(query)) {
+      return false;
+    }
+
+    if (filters.keyType !== "all" && getLocalizationKeyType(key) !== filters.keyType) {
+      return false;
+    }
+
+    if (filters.emptyOnly && value.trim().length > 0) {
+      return false;
+    }
+
+    const usageCount = getUsageCount(key);
+    if (filters.usage === "used" && usageCount === 0) {
+      return false;
+    }
+    if (filters.usage === "unused" && usageCount > 0) {
+      return false;
+    }
+
+    return true;
+  });
+};
+
 export default function LocalizationTab({ showToast }: LocalizationTabProps) {
   const [editingRows, setEditingRows] = useState<Record<string, EditableRow>>(
     {}
   );
-  const { localizationData, setText, syncFromEditor } = useLocalizationStore();
+  const [filters, setFilters] = useState<LocalizationFilterOptions>({
+    searchTerm: "",
+    keyType: "all",
+    emptyOnly: false,
+    usage: "all",
+  });
+  const { localizationData, bulkUpdateText, getKeyUsageCount, syncFromEditor } =
+    useLocalizationStore();
 
   // 탭 진입 시 자동 동기화
   useEffect(() => {
     syncFromEditor();
   }, [syncFromEditor]);
+
+  useEffect(() => {
+    setEditingRows((prev) => {
+      const nextRows = { ...prev };
+      Object.keys(nextRows).forEach((key) => {
+        if (!(key in localizationData)) {
+          delete nextRows[key];
+        }
+      });
+      return nextRows;
+    });
+  }, [localizationData]);
 
   const cancelAllEditing = React.useCallback(() => {
     setEditingRows({});
@@ -87,8 +158,7 @@ export default function LocalizationTab({ showToast }: LocalizationTabProps) {
     }
 
     try {
-      // 텍스트만 업데이트 (키는 변경하지 않음)
-      setText(key, newText);
+      bulkUpdateText(key, newText);
       stopEditing(key);
       showToast("텍스트가 업데이트되었습니다.", "success");
     } catch (error) {
@@ -103,13 +173,19 @@ export default function LocalizationTab({ showToast }: LocalizationTabProps) {
 
   // 로컬라이제이션 데이터
   const localizationEntries = Object.entries(localizationData || {});
+  const filteredEntries = filterLocalizationEntries(
+    localizationEntries,
+    filters,
+    getKeyUsageCount
+  );
 
   // 통계 계산
   const stats = {
     total: localizationEntries.length,
-    speaker: localizationEntries.filter(([key]) => key.includes("npc_")).length,
-    text: localizationEntries.filter(([key]) => key.includes("line_")).length,
-    choice: localizationEntries.filter(([key]) => key.includes("choice_"))
+    visible: filteredEntries.length,
+    speaker: localizationEntries.filter(([key]) => getLocalizationKeyType(key) === "speaker").length,
+    text: localizationEntries.filter(([key]) => getLocalizationKeyType(key) === "text").length,
+    choice: localizationEntries.filter(([key]) => getLocalizationKeyType(key) === "choice")
       .length,
   };
 
@@ -122,9 +198,65 @@ export default function LocalizationTab({ showToast }: LocalizationTabProps) {
             {/* 통계 */}
             <div className="flex items-center space-x-4 text-sm text-gray-600">
               <span>전체: {stats.total}</span>
+              <span>표시: {stats.visible}</span>
               <span>화자: {stats.speaker}</span>
               <span>텍스트: {stats.text}</span>
               <span>선택지: {stats.choice}</span>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                type="search"
+                value={filters.searchTerm}
+                onChange={(e) =>
+                  setFilters((prev) => ({ ...prev, searchTerm: e.target.value }))
+                }
+                className="w-64 px-3 py-2 text-sm border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-blue-500"
+                placeholder="키 또는 텍스트 검색"
+              />
+              <select
+                value={filters.keyType}
+                onChange={(e) =>
+                  setFilters((prev) => ({
+                    ...prev,
+                    keyType: e.target.value as LocalizationKeyType,
+                  }))
+                }
+                className="px-3 py-2 text-sm border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-blue-500"
+              >
+                <option value="all">모든 키</option>
+                <option value="speaker">화자</option>
+                <option value="text">텍스트</option>
+                <option value="choice">선택지</option>
+                <option value="other">기타</option>
+              </select>
+              <select
+                value={filters.usage}
+                onChange={(e) =>
+                  setFilters((prev) => ({
+                    ...prev,
+                    usage: e.target.value as LocalizationUsageFilter,
+                  }))
+                }
+                className="px-3 py-2 text-sm border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-blue-500"
+              >
+                <option value="all">사용 여부 전체</option>
+                <option value="used">사용 중</option>
+                <option value="unused">미사용</option>
+              </select>
+              <label className="inline-flex items-center gap-2 text-sm text-gray-700">
+                <input
+                  type="checkbox"
+                  checked={filters.emptyOnly}
+                  onChange={(e) =>
+                    setFilters((prev) => ({
+                      ...prev,
+                      emptyOnly: e.target.checked,
+                    }))
+                  }
+                  className="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                />
+                빈 값만
+              </label>
             </div>
           </div>
 
@@ -158,17 +290,25 @@ export default function LocalizationTab({ showToast }: LocalizationTabProps) {
                     에디터에서 노드를 추가하면 키가 자동으로 생성됩니다.
                   </p>
                 </div>
+              ) : filteredEntries.length === 0 ? (
+                <div className="text-center py-8 text-gray-500">
+                  <p>조건에 맞는 로컬라이제이션 데이터가 없습니다.</p>
+                </div>
               ) : (
                 <table className="min-w-full divide-y divide-gray-200">
                   <tbody className="bg-white divide-y divide-gray-200">
-                    {localizationEntries.map(([key, text]) => {
+                    {filteredEntries.map(([key, text]) => {
                       const isEditing = editingRows[key]?.isEditing;
                       const editingRow = editingRows[key];
+                      const usageCount = getKeyUsageCount(key);
 
                       return (
                         <tr key={key} className="hover:bg-gray-50">
                           <td className="px-4 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
-                            {key}
+                            <div>{key}</div>
+                            <div className="mt-1 text-xs font-normal text-gray-500">
+                              사용 {usageCount}곳
+                            </div>
                           </td>
                           <td className="px-4 py-4 text-sm text-gray-900">
                             {isEditing ? (

@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import type { TemplateDialogues, EditorNodeWrapper } from "../types/dialogue";
+import type { ChoiceDialogue, EditorNodeWrapper, NodeWrapper, TemplateDialogues } from "../types/dialogue";
 import { runLocalizationSync } from "./services/localizationSync";
 
 // 로컬라이제이션 데이터 타입
@@ -35,7 +35,8 @@ type EditorStateView = {
   /** @deprecated v3.0에서 제거됨 - 하위 호환성 유지 */
   currentScene?: string;
   // v3.0: 새로운 통합 nodes 맵
-  nodes?: Record<string, unknown>;
+  nodes?: Record<string, NodeWrapper>;
+  updateNode?: (nodeKey: string, updates: Partial<NodeWrapper>) => void;
 };
 
 interface LocalizationStore {
@@ -154,6 +155,55 @@ const createScopedKey = (
   }, 0);
 
   return `${keyPrefix}${maxId + 1}`;
+};
+
+const createLocalizationDialogueUpdate = (
+  nodeWrapper: NodeWrapper,
+  key: string,
+  newText: string
+): Partial<NodeWrapper> | undefined => {
+  if (nodeWrapper.nodeType !== "dialogue") return undefined;
+
+  const dialogue = nodeWrapper.dialogue;
+  let nextDialogue = dialogue;
+  let changed = false;
+
+  if (dialogue.speakerKeyRef === key && dialogue.speakerText !== newText) {
+    nextDialogue = { ...nextDialogue, speakerText: newText };
+    changed = true;
+  }
+
+  if (dialogue.textKeyRef === key && dialogue.contentText !== newText) {
+    nextDialogue = { ...nextDialogue, contentText: newText };
+    changed = true;
+  }
+
+  if (dialogue.type === "choice") {
+    let choices = dialogue.choices;
+    let choicesChanged = false;
+
+    Object.entries(dialogue.choices).forEach(([choiceKey, choice]) => {
+      if (choice.textKeyRef !== key || choice.choiceText === newText) return;
+      choices = {
+        ...choices,
+        [choiceKey]: {
+          ...choice,
+          choiceText: newText,
+        },
+      };
+      choicesChanged = true;
+    });
+
+    if (choicesChanged) {
+      nextDialogue = {
+        ...nextDialogue,
+        choices,
+      } as ChoiceDialogue;
+      changed = true;
+    }
+  }
+
+  return changed ? { dialogue: nextDialogue } as Partial<NodeWrapper> : undefined;
 };
 
 export const useLocalizationStore = create<LocalizationStore>()(
@@ -389,7 +439,16 @@ export const useLocalizationStore = create<LocalizationStore>()(
 
       bulkUpdateText: (key, newText) => {
         get().setText(key, newText);
-        // TODO: EditorStore와 연동하여 해당 키를 사용하는 모든 노드 업데이트
+
+        const editorState = resolveEditorState(get().editorStoreRef);
+        if (!editorState?.nodes || typeof editorState.updateNode !== "function") return;
+
+        Object.entries(editorState.nodes).forEach(([nodeKey, nodeWrapper]) => {
+          const updates = createLocalizationDialogueUpdate(nodeWrapper, key, newText);
+          if (updates) {
+            editorState.updateNode?.(nodeKey, updates);
+          }
+        });
       },
 
       getAllKeys: () => {
