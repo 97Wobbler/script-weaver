@@ -3,18 +3,85 @@ import { z } from "zod";
 // 열거형 스키마
 export const DialogueSpeedSchema = z.enum(["SLOW", "NORMAL", "FAST"]);
 
+const isJsonValue = (value: unknown): boolean => {
+  if (value === null || typeof value === "string" || typeof value === "boolean") {
+    return true;
+  }
+
+  if (typeof value === "number") {
+    return Number.isFinite(value);
+  }
+
+  if (Array.isArray(value)) {
+    return value.every(isJsonValue);
+  }
+
+  if (value === null || typeof value !== "object" || Array.isArray(value)) {
+    return false;
+  }
+
+  if (Object.getPrototypeOf(value) !== Object.prototype) {
+    return false;
+  }
+
+  return Object.values(value).every(isJsonValue);
+};
+
+const isPlainJsonObject = (value: unknown): value is Record<string, unknown> => {
+  return (
+    value !== null &&
+    typeof value === "object" &&
+    !Array.isArray(value) &&
+    Object.getPrototypeOf(value) === Object.prototype &&
+    Object.values(value).every(isJsonValue)
+  );
+};
+
+export const DialogueMetadataEntrySchema = z
+  .object({
+    type: z.string().refine((value) => value.trim().length > 0, {
+      message: "metadata.type must not be empty",
+    }),
+    key: z.string().refine((value) => value.trim().length > 0, {
+      message: "metadata.key must not be empty",
+    }),
+    params: z.unknown().refine(isPlainJsonObject, {
+      message: "metadata.params must be a plain JSON object",
+    }).optional(),
+  })
+  .passthrough();
+
 // v3.0: 통합 타겟 타입 스키마
 export const DialogueTargetSchema = z.object({
-  targetType: z.enum(["event", "dialogue", "condition-router"]),
+  targetType: z.enum(["event", "dialogue", "condition-router", "end"]),
   targetKey: z.string(),
   description: z.string().optional(),
-});
+}).passthrough();
 
 // 액션 스키마
 export const DialogueActionSchema = z.object({
   nextNodeKey: z.string().optional(),
   callbackKey: z.string().optional(),
-});
+}).passthrough();
+
+export const OnShowChipSchema = z.object({
+  chipId: z.string(),
+  eventKey: z.string(),
+}).passthrough();
+
+const OnShowListSchema = z.preprocess((value) => {
+  if (value === null || value === undefined) return undefined;
+  const chips = Array.isArray(value) ? value : [value];
+  const validChips = chips.filter(
+    (chip) =>
+      chip &&
+      typeof chip === "object" &&
+      !Array.isArray(chip) &&
+      typeof (chip as { chipId?: unknown }).chipId === "string" &&
+      typeof (chip as { eventKey?: unknown }).eventKey === "string"
+  );
+  return validChips.length > 0 ? validChips : undefined;
+}, z.array(OnShowChipSchema).optional());
 
 // 기본 대화 스키마
 export const BaseDialogueSchema = z.object({
@@ -29,15 +96,11 @@ export const BaseDialogueSchema = z.object({
   isSkippable: z.boolean().optional(),
   onTrySkipTarget: DialogueTargetSchema.optional(),
   // onShow 이벤트 칩 (텍스트/선택지 공통)
-  onShow: z
-    .object({
-      chipId: z.string(),
-      eventKey: z.string(),
-    })
-    .optional(),
+  onShow: OnShowListSchema,
   // v3.0: 글자 출력 속도 (모든 노드에서 사용 가능)
   speed: DialogueSpeedSchema.optional(),
-});
+  metadata: z.array(DialogueMetadataEntrySchema).optional(),
+}).passthrough();
 
 // 텍스트 노드 스키마
 export const TextDialogueSchema = BaseDialogueSchema.extend({
@@ -57,7 +120,7 @@ export const ChoiceDialogueSchema = BaseDialogueSchema.extend({
         textKeyRef: z.string().optional(),
         nextNodeKey: z.string(),
         onSelectedCallbackKey: z.string().optional(),
-      })
+      }).passthrough()
     )
     .optional()
     .default({}),
@@ -94,7 +157,18 @@ export const ConditionRouterNodeSchema = z.object({
     x: z.number(),
     y: z.number(),
   }),
-});
+}).passthrough();
+
+export const SceneMetaSchema = z.object({
+  key: z.string(),
+  description: z.string().optional(),
+  startNodeKey: z.string().optional(),
+}).passthrough();
+
+export const EventActionSchema = z.object({
+  eventKey: z.string(),
+  description: z.string().optional(),
+}).passthrough();
 
 // ConditionRouterNode 래퍼 스키마
 export const ConditionRouterNodeWrapperSchema = z.object({
@@ -106,17 +180,83 @@ export const ConditionRouterNodeWrapperSchema = z.object({
     y: z.number(),
   }),
   hidden: z.boolean().optional(),
-});
+}).passthrough();
+
+export const EndNodeSchema = z.object({
+  type: z.literal("end"),
+  label: z.string().optional(),
+  description: z.string().optional(),
+}).passthrough();
+
+export const EndNodeWrapperSchema = z.object({
+  nodeKey: z.string(),
+  nodeType: z.literal("end"),
+  end: EndNodeSchema,
+  position: z.object({
+    x: z.number(),
+    y: z.number(),
+  }),
+  hidden: z.boolean().optional(),
+}).passthrough();
 
 // 에디터 노드 래퍼 스키마
 export const EditorNodeWrapperSchema = z.object({
   nodeKey: z.string(),
+  nodeType: z.literal("dialogue"),
   dialogue: DialogueSchema,
   position: z.object({
     x: z.number(),
     y: z.number(),
   }),
-});
+  hidden: z.boolean().optional(),
+}).passthrough();
+
+export const SceneNodeWrapperSchema = z.object({
+  nodeKey: z.string(),
+  nodeType: z.literal("scene"),
+  scene: SceneMetaSchema,
+  position: z.object({
+    x: z.number(),
+    y: z.number(),
+  }),
+  hidden: z.boolean().optional(),
+}).passthrough();
+
+export const EventNodeWrapperSchema = z.object({
+  nodeKey: z.string(),
+  nodeType: z.literal("event"),
+  event: EventActionSchema,
+  childNodeKey: z.string().optional(),
+  position: z.object({
+    x: z.number(),
+    y: z.number(),
+  }),
+  hidden: z.boolean().optional(),
+}).passthrough();
+
+export const NodeWrapperSchema = z.discriminatedUnion("nodeType", [
+  EditorNodeWrapperSchema,
+  SceneNodeWrapperSchema,
+  EventNodeWrapperSchema,
+  ConditionRouterNodeWrapperSchema,
+  EndNodeWrapperSchema,
+]);
+
+export const NodeMapSchema = z.record(z.string(), NodeWrapperSchema);
+
+export const LocalizationDataSchema = z.record(z.string(), z.string());
+
+export const ScriptWeaverExportV3Schema = z.object({
+  version: z.string(),
+  templateName: z.string().optional(),
+  nodes: NodeMapSchema,
+  localizationData: LocalizationDataSchema.optional().default({}),
+  metadata: z.object({
+    exportedAt: z.string(),
+    totalNodes: z.number(),
+    totalKeys: z.number(),
+  }).passthrough().optional(),
+}).passthrough();
 
 // 씬 스키마 - nodeKey를 키로 사용하는 Record 구조
 export const SceneSchema = z.record(
@@ -214,6 +354,10 @@ export const ValidationResultSchema = z.object({
 // 타입 추론
 export type DialogueSchemaType = z.infer<typeof DialogueSchema>;
 export type EditorNodeWrapperSchemaType = z.infer<typeof EditorNodeWrapperSchema>;
+export type SceneNodeWrapperSchemaType = z.infer<typeof SceneNodeWrapperSchema>;
+export type EventNodeWrapperSchemaType = z.infer<typeof EventNodeWrapperSchema>;
+export type ConditionRouterNodeWrapperSchemaType = z.infer<typeof ConditionRouterNodeWrapperSchema>;
+export type NodeWrapperSchemaType = z.infer<typeof NodeWrapperSchema>;
 export type SceneSchemaType = z.infer<typeof SceneSchema>;
 export type TemplateDialoguesSchemaType = z.infer<typeof TemplateDialoguesSchema>;
 export type EditorStateSchemaType = z.infer<typeof EditorStateSchema>;

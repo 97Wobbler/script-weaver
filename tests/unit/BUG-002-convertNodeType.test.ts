@@ -57,6 +57,22 @@ describe('BUG-002: convertNodeType - Dialogue 3종 타입 변환', () => {
       expect(Object.keys(choiceDialogue.choices).length).toBeGreaterThanOrEqual(1);
     });
 
+    it('Text → Choice: 기존 nextNodeKey를 첫 번째 선택지 연결로 보존', () => {
+      let store = useEditorStore.getState();
+      const textNodeKey = store.createTextNode('테스트 내용', '테스트 화자');
+      const targetNodeKey = store.createTextNode('다음 내용', '다음 화자');
+      store = useEditorStore.getState();
+      store.connectNodes(textNodeKey, targetNodeKey);
+
+      store = useEditorStore.getState();
+      store.convertNodeType(textNodeKey, 'choice');
+      store = useEditorStore.getState();
+
+      const convertedNode = getDialogueNode(textNodeKey);
+      const choiceDialogue = convertedNode?.dialogue as ChoiceDialogue;
+      expect(choiceDialogue.choices.choice_1.nextNodeKey).toBe(targetNodeKey);
+    });
+
     it('Text → Input: 공통 필드 보존 및 입력 속성 생성', () => {
       // Given: Text 노드 생성
       let store = useEditorStore.getState();
@@ -125,6 +141,25 @@ describe('BUG-002: convertNodeType - Dialogue 3종 타입 변환', () => {
       expect(inputDialogue.contentText).toBe('선택 내용');
       // 입력 속성 기본값 확인
       expect(inputDialogue.maxLength).toBe(100);
+    });
+
+    it('Choice → Input: 첫 번째 선택지 연결을 nextTarget으로 보존', () => {
+      let store = useEditorStore.getState();
+      const choiceNodeKey = store.createChoiceNode('선택 내용', '선택 화자');
+      const targetNodeKey = store.createTextNode('다음 내용', '다음 화자');
+      store = useEditorStore.getState();
+      store.connectNodes(choiceNodeKey, targetNodeKey, 'choice_1');
+
+      store = useEditorStore.getState();
+      store.convertNodeType(choiceNodeKey, 'input');
+      store = useEditorStore.getState();
+
+      const convertedNode = getDialogueNode(choiceNodeKey);
+      const inputDialogue = convertedNode?.dialogue as InputDialogue;
+      expect(inputDialogue.nextTarget).toEqual({
+        targetType: 'dialogue',
+        targetKey: targetNodeKey,
+      });
     });
   });
 

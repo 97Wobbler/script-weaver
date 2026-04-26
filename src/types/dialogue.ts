@@ -7,9 +7,17 @@ export const DialogueSpeed = {
 
 export type DialogueSpeed = (typeof DialogueSpeed)[keyof typeof DialogueSpeed];
 
+export type DialogueMetadataType = "emotion" | "camera" | "sfx" | (string & {});
+
+export interface DialogueMetadataEntry {
+  type: DialogueMetadataType;
+  key: string;
+  params?: Record<string, unknown>;
+}
+
 // v3.0: 통합 타겟 타입 (모든 노드의 "다음으로 가는 곳"을 통일)
 export interface DialogueTarget {
-  targetType: "event" | "dialogue" | "condition-router";
+  targetType: "event" | "dialogue" | "condition-router" | "end";
   targetKey: string;
   description?: string; // 기획자용 메모
 }
@@ -18,6 +26,11 @@ export interface DialogueTarget {
 export interface DialogueAction {
   nextNodeKey?: string;
   callbackKey?: string;
+}
+
+export interface OnShowChip {
+  chipId: string;
+  eventKey: string;
 }
 
 // 기본 대화 구조 (모든 노드가 공유) - 컨텐츠-키 분리 아키텍처 적용
@@ -36,9 +49,11 @@ export interface BaseDialogue {
   // v3.0: onTrySkip 연결 대상 (DialogueTarget 타입 사용)
   onTrySkipTarget?: DialogueTarget;
   // onShow 이벤트 칩 (텍스트/선택지 공통)
-  onShow?: { chipId: string; eventKey: string };
+  onShow?: OnShowChip[];
   // v3.0: 글자 출력 속도 (모든 노드에서 사용 가능)
   speed?: DialogueSpeed;
+  // STORY-021: dialogue-level presentation/runtime cue metadata
+  metadata?: DialogueMetadataEntry[];
 }
 
 // 텍스트 노드 (단순 텍스트 표시 후 자동 진행)
@@ -112,10 +127,17 @@ export interface ConditionRouterNode {
   position: { x: number; y: number }; // 캔버스 좌표
 }
 
+// v3.1: 명시적 종료 노드
+export interface EndNode {
+  type: "end";
+  label?: string;
+  description?: string;
+}
+
 // 기본 노드 래퍼 (모든 노드의 공통 속성)
 export interface BaseNodeWrapper {
   nodeKey: string;
-  nodeType: "dialogue" | "scene" | "event" | "condition-router";
+  nodeType: "dialogue" | "scene" | "event" | "condition-router" | "end";
   position: { x: number; y: number };
   hidden?: boolean;
 }
@@ -145,8 +167,13 @@ export interface ConditionRouterNodeWrapper extends BaseNodeWrapper {
   router: ConditionRouterNode;
 }
 
+export interface EndNodeWrapper extends BaseNodeWrapper {
+  nodeType: "end";
+  end: EndNode;
+}
+
 // 노드 유니온 타입 (타입 가드용)
-export type NodeWrapper = EditorNodeWrapper | SceneNodeWrapper | EventNodeWrapper | ConditionRouterNodeWrapper;
+export type NodeWrapper = EditorNodeWrapper | SceneNodeWrapper | EventNodeWrapper | ConditionRouterNodeWrapper | EndNodeWrapper;
 
 // ===== 레거시 타입 (하위 호환성 - 추후 제거 예정) =====
 /** @deprecated v3.0에서 제거됨. NodeWrapper 사용 권장 */

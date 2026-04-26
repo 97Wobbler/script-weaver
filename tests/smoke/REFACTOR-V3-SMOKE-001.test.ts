@@ -60,4 +60,13 @@ describe('REFACTOR-V3-SMOKE-001: 노드 생성 가능 여부', () => {
     expect(key2).not.toBe(key3);
     expect(key1).not.toBe(key3);
   });
+
+  it('should create an end node successfully', () => {
+    let store = useEditorStore.getState();
+    const nodeKey = store.createEndNode('End');
+    store = useEditorStore.getState();
+
+    expect(nodeKey).toBeDefined();
+    expect(store.nodes[nodeKey].nodeType).toBe('end');
+  });
 });

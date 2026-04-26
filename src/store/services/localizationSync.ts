@@ -2,7 +2,7 @@ import type { TemplateDialogues, EditorNodeWrapper } from "../../types/dialogue"
 
 export interface LocalizationSyncInput {
   templateData: TemplateDialogues;
-  sceneNodes?: Record<string, { scene?: { key?: string; startNodeKey?: string } }>;
+  sceneNodes?: Record<string, { nodeKey?: string; scene?: { key?: string; startNodeKey?: string } }>;
   templateName?: string;
   currentTemplate: string;
   currentScene: string;
@@ -11,6 +11,18 @@ export interface LocalizationSyncInput {
 export interface LocalizationSyncResult {
   localizationData: Record<string, string>;
 }
+
+const normalizeKeySegment = (value: string | undefined): string | undefined => {
+  const normalized = (value || "")
+    .trim()
+    .toLowerCase()
+    .replace(/[\s./-]+/g, "_")
+    .replace(/[^a-z0-9_]/g, "")
+    .replace(/_+/g, "_")
+    .replace(/^_+|_+$/g, "");
+
+  return normalized || undefined;
+};
 
 export function runLocalizationSync(input: LocalizationSyncInput): LocalizationSyncResult {
   const { templateData, sceneNodes = {}, templateName } = input;
@@ -23,28 +35,27 @@ export function runLocalizationSync(input: LocalizationSyncInput): LocalizationS
   const choiceIdByScene: Record<string, Record<string, number>> = {};
 
   const getTemplatePrefix = (templateKey: string): string => {
-    const t = (templateName || "").trim();
-    return t ? t : templateKey;
+    return normalizeKeySegment(templateName) || normalizeKeySegment(templateKey) || "default";
   };
 
   const getSpeakerKey = (templatePrefix: string): string => {
     const nextId = (speakerIdByTemplate[templatePrefix] || 0) + 1;
     speakerIdByTemplate[templatePrefix] = nextId;
-    return `${templatePrefix}_npc${nextId}`;
+    return `${templatePrefix}_npc_${nextId}`;
   };
 
   const getLineKey = (templatePrefix: string, scenePrefix: string): string => {
     lineIdByScene[templatePrefix] = lineIdByScene[templatePrefix] || {};
     const nextId = (lineIdByScene[templatePrefix][scenePrefix] || 0) + 1;
     lineIdByScene[templatePrefix][scenePrefix] = nextId;
-    return `${templatePrefix}_${scenePrefix}_line${nextId}`;
+    return `${templatePrefix}_${scenePrefix}_line_${nextId}`;
   };
 
   const getChoiceKey = (templatePrefix: string, scenePrefix: string): string => {
     choiceIdByScene[templatePrefix] = choiceIdByScene[templatePrefix] || {};
     const nextId = (choiceIdByScene[templatePrefix][scenePrefix] || 0) + 1;
     choiceIdByScene[templatePrefix][scenePrefix] = nextId;
-    return `${templatePrefix}_${scenePrefix}_choice${nextId}`;
+    return `${templatePrefix}_${scenePrefix}_choice_${nextId}`;
   };
 
   const assign = (text: string | undefined, factory: () => string) => {
@@ -72,27 +83,11 @@ export function runLocalizationSync(input: LocalizationSyncInput): LocalizationS
     // 씬 노드 매칭: 우선 scene.key로, 실패 시 nodeKey로도 시도 (일부 프로젝트에서 sceneKey를 노드키로 사용)
     let matchedSceneNode = Object.values(sceneNodes || {}).find((sn) => sn?.scene?.key === sceneKey);
     if (!matchedSceneNode) {
-      matchedSceneNode = Object.values(sceneNodes || {}).find((sn: any) => (sn && sn.nodeKey) === sceneKey) as any;
+      matchedSceneNode = Object.values(sceneNodes || {}).find((sn) => sn?.nodeKey === sceneKey);
     }
     const scenePrefixByNode = matchedSceneNode?.scene?.key;
     const startNodeKey = matchedSceneNode?.scene?.startNodeKey;
-    
-    // 디버깅 로그
-    console.log('=== LocalizationSync Debug ===');
-    console.log('templateKey:', templateKey);
-    console.log('sceneKey:', sceneKey);
-    console.log('templatePrefix:', templatePrefix);
-    console.log('matchedSceneNode:', matchedSceneNode);
-    console.log('scenePrefixByNode:', scenePrefixByNode);
-    console.log('startNodeKey:', startNodeKey);
-    try {
-      const summary = Object.entries(sceneNodes || {}).map(([k, v]: any) => ({ nodeKey: k, sceneKey: v?.scene?.key, startNodeKey: v?.scene?.startNodeKey }));
-      console.log('sceneNodes summary:', JSON.stringify(summary));
-      console.log('scene size:', Object.keys(scene || {}).length, 'keys:', Object.keys(scene || {}));
-    } catch {
-      console.log('sceneNodes summary (fallback):', Object.keys(sceneNodes || {}));
-    }
-    
+
     // 폴백 제거: 각 씬은 자신의 데이터만 처리한다.
 
 
@@ -109,9 +104,11 @@ export function runLocalizationSync(input: LocalizationSyncInput): LocalizationS
       allKeys.forEach((k) => {
         const d = scene[k]?.dialogue;
         if (!d) return;
-        if (d.type === "text" && (d as any).nextNodeKey && scene[(d as any).nextNodeKey]) hasIncoming.add((d as any).nextNodeKey);
-        if (d.type === "choice" && (d as any).choices) {
-          Object.values((d as any).choices).forEach((c: any) => {
+        if (d.type === "text" && d.nextNodeKey && scene[d.nextNodeKey]) {
+          hasIncoming.add(d.nextNodeKey);
+        }
+        if (d.type === "choice" && d.choices) {
+          Object.values(d.choices).forEach((c) => {
             if (c?.nextNodeKey && scene[c.nextNodeKey]) hasIncoming.add(c.nextNodeKey);
           });
         }
@@ -138,11 +135,10 @@ export function runLocalizationSync(input: LocalizationSyncInput): LocalizationS
       }
       const d = wrap.dialogue;
       // 씬 키 예외 처리: scenePrefixByNode가 있으면 사용, 없으면 sceneKey 사용, 둘 다 없으면 "main" 사용
-      const scenePrefix = (scenePrefixByNode && scenePrefixByNode.trim()) 
-        ? scenePrefixByNode.trim() 
-        : (sceneKey && sceneKey.trim()) 
-          ? sceneKey.trim() 
-          : "main";
+      const scenePrefix =
+        normalizeKeySegment(scenePrefixByNode) ||
+        normalizeKeySegment(sceneKey) ||
+        "main";
       
       if (d.speakerText) {
         const speakerKey = getSpeakerKey(templatePrefix);
@@ -182,5 +178,3 @@ export function runLocalizationSync(input: LocalizationSyncInput): LocalizationS
 
   return { localizationData: next };
 }
-
-

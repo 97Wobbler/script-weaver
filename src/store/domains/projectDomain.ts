@@ -2,7 +2,7 @@ import type { EditorState, TemplateDialogues, ValidationResult } from "../../typ
 import type { IEditorStore, ICoreServices } from "../types/editorTypes";
 import { exportToJSONV3, exportToGameJSON as exportToGameJSONUtil, exportToCSV as exportToCSVUtil, importFromJSON as importFromJSONUtil, validateTemplateData } from "../../utils/importExport";
 import { useLocalizationStore } from "../localizationStore";
-import { migrateTemplateData, needsMigration } from "../../utils/migration";
+import { migrateTemplateData, needsMigration, templateDataToNodes } from "../../utils/migration";
 
 /**
  * Project Domain - 프로젝트 및 데이터 관리
@@ -213,6 +213,7 @@ export const createProjectDomain = (
 
     importFromJSON: (jsonString: string) => {
       const importResult = importFromJSONUtil(jsonString);
+      const localizationStore = useLocalizationStore.getState();
 
       // v3.0 형식인 경우
       if (importResult.nodes) {
@@ -236,35 +237,53 @@ export const createProjectDomain = (
           historyIndex: 0,
           isUndoRedoInProgress: false,
         });
+
+        localizationStore.importLocalizationData(importResult.localizationData);
       } else {
         // v2.0 또는 레거시 형식
+        let templateData = importResult.templateData;
+        let localizationData = importResult.localizationData;
+        let historyAction = "JSON 파일 Import";
+
+        if (importResult.needsMigration) {
+          const migrationResult = migrateTemplateData(
+            importResult.templateData as any,
+            importResult.localizationData
+          );
+
+          if (!migrationResult.result.success) {
+            throw new Error(`마이그레이션 실패: ${migrationResult.result.errors.join(", ")}`);
+          }
+
+          templateData = migrationResult.migratedData;
+          localizationData = migrationResult.localizationData;
+          historyAction = "JSON 파일 Import (legacy migrated)";
+        }
+
+        const nodes = templateDataToNodes(templateData);
+
         set({
-          templateData: importResult.templateData,
-          currentTemplate: Object.keys(importResult.templateData)[0] || "default",
+          nodes,
+          templateName: importResult.templateName || "Untitled Project",
+          templateData,
+          currentTemplate: Object.keys(templateData)[0] || "default",
           currentScene: "main",
           selectedNodeKey: undefined,
           selectedNodeKeys: new Set<string>(),
           // 히스토리 초기화
           history: [
             {
-              templateData: JSON.parse(JSON.stringify(importResult.templateData)),
-              localizationData: useLocalizationStore.getState().exportLocalizationData(),
+              templateData: JSON.parse(JSON.stringify(templateData)),
+              localizationData,
               timestamp: Date.now(),
-              action: "JSON 파일 Import",
+              action: historyAction,
             },
           ],
           historyIndex: 0,
           isUndoRedoInProgress: false,
         });
-      }
 
-      // LocalizationStore 업데이트
-      const localizationStore = useLocalizationStore.getState();
-      localizationStore.importLocalizationData(importResult.localizationData);
-
-      // 마이그레이션이 필요한 경우 실행
-      if (importResult.needsMigration) {
-        get().migrateToNewArchitecture();
+        localizationStore.importLocalizationData(localizationData);
       }
 
       return importResult;

@@ -8,18 +8,27 @@ import type {
   SceneNodeWrapper,
   EventNodeWrapper,
   ConditionRouterNodeWrapper,
+  EndNodeWrapper,
+  DialogueMetadataEntry,
 } from "../types/dialogue";
 import type { LocalizationData } from "../store/localizationStore";
 import {
   TemplateDialoguesSchema,
   FlexibleTemplateDialoguesSchema,
+  ScriptWeaverExportV3Schema,
 } from "../schemas/dialogue";
 import { calculateOnEnterKey, calculateOnExitKey } from "./eventCalculations";
+import {
+  ensureUniqueSceneEventKeys,
+  warnSceneEventKeyDuplicates,
+} from "./sceneEventKeyUniqueness";
 
 // STORY-000: 새로운 Export 형식 타입 정의
 // 게임 엔진에서 사용하는 Dialogue 형식 (로컬라이징 키 사용)
 export interface GameDialogue {
-  type: "text" | "choice" | "input" | "condition-router";
+  type: "text" | "choice" | "input" | "condition-router" | "end";
+  label?: string;
+  description?: string;
   speakerKey?: string; // Export 시에는 speakerKeyRef → speakerKey
   textKey?: string; // Export 시에는 textKeyRef → textKey
   characterImages?: {
@@ -33,15 +42,19 @@ export interface GameDialogue {
       textKey: string;
       nextNodeKey?: string;
       onSelectCallbackKey?: string;
-      params?: any[];
+      params?: unknown[];
     }
   >;
   onSubmitCallbackKey?: string; // InputDialogue용
+  placeholder?: string;
+  maxLength?: number;
+  pattern?: string;
   isSkippable?: boolean;
   onEnterCallbackKey?: string;
   onExitCallbackKey?: string;
   speed?: "slow" | "normal" | "fast";
   shuffle?: boolean;
+  metadata?: DialogueMetadataEntry[];
   // ConditionRouterNode용 (v3.0)
   conditions?: Record<
     string,
@@ -104,6 +117,8 @@ export const exportToJSONV3 = (
   localizationData?: LocalizationData
 ): string => {
   try {
+    warnSceneEventKeyDuplicates(nodes, "export");
+
     const totalNodes = Object.keys(nodes).length;
 
     const exportData: ScriptWeaverExportV3 = {
@@ -175,11 +190,13 @@ function separateNodesByType(nodes: { [nodeKey: string]: NodeWrapper }): {
   dialogueNodes: EditorNodeWrapper[];
   eventNodes: EventNodeWrapper[];
   conditionRouterNodes: ConditionRouterNodeWrapper[];
+  endNodes: EndNodeWrapper[];
 } {
   const sceneNodes: SceneNodeWrapper[] = [];
   const dialogueNodes: EditorNodeWrapper[] = [];
   const eventNodes: EventNodeWrapper[] = [];
   const conditionRouterNodes: ConditionRouterNodeWrapper[] = [];
+  const endNodes: EndNodeWrapper[] = [];
 
   Object.values(nodes).forEach((node) => {
     if (node.nodeType === "scene") {
@@ -190,10 +207,12 @@ function separateNodesByType(nodes: { [nodeKey: string]: NodeWrapper }): {
       eventNodes.push(node as EventNodeWrapper);
     } else if (node.nodeType === "condition-router") {
       conditionRouterNodes.push(node as ConditionRouterNodeWrapper);
+    } else if (node.nodeType === "end") {
+      endNodes.push(node as EndNodeWrapper);
     }
   });
 
-  return { sceneNodes, dialogueNodes, eventNodes, conditionRouterNodes };
+  return { sceneNodes, dialogueNodes, eventNodes, conditionRouterNodes, endNodes };
 }
 
 /**
@@ -247,6 +266,12 @@ function buildNodeIdMapping(
 } {
   const nodeIdMapping: NodeIdMapping = {};
   const sceneToNodes: Record<string, EditorNodeWrapper[]> = {};
+
+  Object.values(nodes).forEach((node) => {
+    if (node.nodeType === "end") {
+      nodeIdMapping[node.nodeKey] = node.nodeKey;
+    }
+  });
 
   // 각 씬에 속한 노드 찾기 (startNodeKey부터 BFS로 탐색)
   sceneNodes.forEach((sceneNode) => {
@@ -364,7 +389,7 @@ function buildExportNodes(
           textKey: string;
           nextNodeKey?: string;
           onSelectCallbackKey?: string;
-          params?: any[];
+          params?: unknown[];
         }
       > = {};
       Object.entries(dialogue.choices).forEach(([choiceKey, choice]) => {
@@ -372,7 +397,7 @@ function buildExportNodes(
           textKey: string;
           nextNodeKey?: string;
           onSelectCallbackKey?: string;
-          params?: any[];
+          params?: unknown[];
         } = {
           textKey: choice.textKeyRef || "", // textKeyRef가 없으면 빈 문자열
         };
@@ -390,8 +415,9 @@ function buildExportNodes(
           choiceObj.onSelectCallbackKey = choice.onSelectedCallbackKey;
         }
 
-        if ((choice as any).params) {
-          choiceObj.params = (choice as any).params;
+        const choiceWithParams = choice as typeof choice & { params?: unknown[] };
+        if (choiceWithParams.params) {
+          choiceObj.params = choiceWithParams.params;
         }
 
         choices[choiceKey] = choiceObj;
@@ -403,19 +429,19 @@ function buildExportNodes(
     if (dialogue.type === "input") {
       // 입력 필드 속성
       if (dialogue.placeholder) {
-        (nodeData as any).placeholder = dialogue.placeholder;
+        nodeData.placeholder = dialogue.placeholder;
       }
       if (dialogue.maxLength) {
-        (nodeData as any).maxLength = dialogue.maxLength;
+        nodeData.maxLength = dialogue.maxLength;
       }
       if (dialogue.pattern) {
-        (nodeData as any).pattern = dialogue.pattern;
+        nodeData.pattern = dialogue.pattern;
       }
 
       // v3.0: nextTarget → Export JSON 변환
       if (dialogue.nextTarget) {
         const target = dialogue.nextTarget;
-        if (target.targetType === "dialogue") {
+        if (target.targetType === "dialogue" || target.targetType === "end") {
           // 대화 노드로 연결 → nextNodeKey로 변환
           nodeData.nextNodeKey = nodeIdMapping[target.targetKey] || target.targetKey;
         } else if (target.targetType === "event") {
@@ -426,7 +452,7 @@ function buildExportNodes(
             // (이미 onEnterKey 계산에서 처리됨)
           } else {
             // 이벤트만 있으면 → onSubmitCallbackKey로 설정 (게임 엔진에서 처리)
-            (nodeData as any).onSubmitCallbackKey = target.targetKey;
+            nodeData.onSubmitCallbackKey = target.targetKey;
           }
         } else if (target.targetType === "condition-router") {
           // 조건 라우터 → 게임 엔진에서 처리하므로 nextNodeKey로 설정 (임시)
@@ -488,6 +514,14 @@ function buildExportNodes(
       nodeData.shuffle = dialogue.shuffle;
     }
 
+    if (dialogue.metadata && dialogue.metadata.length > 0) {
+      nodeData.metadata = dialogue.metadata.map((entry) => ({
+        type: entry.type,
+        key: entry.key,
+        ...(entry.params ? { params: entry.params } : {}),
+      }));
+    }
+
     exportNodes[exportId] = nodeData;
   });
 
@@ -536,7 +570,7 @@ function buildConditionRouterExportNodes(
       // nextTarget → Export JSON 변환
       if (condition.nextTarget) {
         const target = condition.nextTarget;
-        if (target.targetType === "dialogue") {
+        if (target.targetType === "dialogue" || target.targetType === "end") {
           // 대화 노드로 연결 → nextNodeKey로 변환
           conditionData.nextNodeKey = nodeIdMapping[target.targetKey] || target.targetKey;
         } else if (target.targetType === "event") {
@@ -565,7 +599,7 @@ function buildConditionRouterExportNodes(
     // defaultNextTarget 변환
     if (router.defaultNextTarget) {
       const target = router.defaultNextTarget;
-      if (target.targetType === "dialogue") {
+      if (target.targetType === "dialogue" || target.targetType === "end") {
         // 대화 노드로 연결 → defaultNextNodeKey로 변환
         nodeData.defaultNextNodeKey = nodeIdMapping[target.targetKey] || target.targetKey;
       } else if (target.targetType === "event") {
@@ -590,6 +624,24 @@ function buildConditionRouterExportNodes(
   return exportNodes;
 }
 
+function buildEndExportNodes(
+  endNodes: EndNodeWrapper[],
+  nodeIdMapping: NodeIdMapping
+): GameDialogueExport["nodes"] {
+  const exportNodes: GameDialogueExport["nodes"] = {};
+
+  endNodes.forEach((nodeWrapper) => {
+    const exportId = nodeIdMapping[nodeWrapper.nodeKey] || nodeWrapper.nodeKey;
+    exportNodes[exportId] = {
+      type: "end",
+      label: nodeWrapper.end.label || "End",
+      description: nodeWrapper.end.description || undefined,
+    };
+  });
+
+  return exportNodes;
+}
+
 // STORY-000: 게임에서 사용할 최종 JSON 형식 생성 (새 구조: scenes/nodes 분리)
 export const exportToGameJSON = (
   nodes: { [nodeKey: string]: NodeWrapper },
@@ -597,7 +649,7 @@ export const exportToGameJSON = (
 ): string => {
   try {
     // 1. 노드 타입별 분리
-    const { sceneNodes, dialogueNodes, eventNodes, conditionRouterNodes } =
+    const { sceneNodes, dialogueNodes, eventNodes, conditionRouterNodes, endNodes } =
       separateNodesByType(nodes);
 
     // 2. 씬별 노드 그룹화 및 ID 변환 맵 생성
@@ -647,9 +699,10 @@ export const exportToGameJSON = (
       nodes,
       eventNodeMap
     );
+    const endExportNodes = buildEndExportNodes(endNodes, nodeIdMapping);
 
-    // 5. 최종 Export 구조 생성 (dialogue + conditionRouter 병합)
-    const allExportNodes = { ...dialogueExportNodes, ...conditionRouterExportNodes };
+    // 5. 최종 Export 구조 생성 (dialogue + conditionRouter + end 병합)
+    const allExportNodes = { ...dialogueExportNodes, ...conditionRouterExportNodes, ...endExportNodes };
     const gameData: GameDialogueExport = {
       scenes,
       nodes: allExportNodes,
@@ -699,11 +752,19 @@ export const importFromJSON = (
 
     // v3.0 형식 확인 (nodes 기반)
     if (parsed.version === "3.0.0" && parsed.nodes) {
+      const validated = ScriptWeaverExportV3Schema.parse(parsed);
+      const uniquenessResult = ensureUniqueSceneEventKeys(
+        validated.nodes as { [nodeKey: string]: NodeWrapper }
+      );
+      uniquenessResult.warnings.forEach((warning) => {
+        console.warn(`[ScriptWeaver:import] ${warning}`);
+      });
+
       return {
         templateData: {}, // v3.0은 templateData 사용 안함
-        localizationData: parsed.localizationData || {},
-        nodes: parsed.nodes,
-        templateName: parsed.templateName || "Untitled Project",
+        localizationData: validated.localizationData || {},
+        nodes: uniquenessResult.nodes,
+        templateName: validated.templateName || "Untitled Project",
         needsMigration: false,
       };
     }
@@ -757,7 +818,6 @@ export const exportToCSVV3 = (
   localizationData: LocalizationData = {}
 ): { dialogue: string; localization: string } => {
   const dialogueRows: DialogueCSVRow[] = [];
-  const localizationRows: LocalizationCSVRow[] = [];
 
   // 역인덱스(텍스트 -> 키) 구성
   const textToKey = new Map<string, string>();
@@ -810,16 +870,8 @@ export const exportToCSVV3 = (
       dialogueRows.push(dialogueRow);
     });
 
-  // LocalizationData를 LocalizationCSVRow로 변환
-  Object.entries(localizationData).forEach(([key, text]) => {
-    localizationRows.push({
-      key,
-      ko: text,
-    });
-  });
-
   // CSV 문자열 생성 (templateKey/sceneKey 제거됨)
-  const dialogueCSV = convertToCSVString(dialogueRows as any, [
+  const dialogueCSV = convertToCSVString(dialogueRows, [
     "nodeKey",
     "textKey",
     "speakerKey",
@@ -831,10 +883,7 @@ export const exportToCSVV3 = (
     "choices_nextKeys",
   ]);
 
-  const localizationCSV = convertToCSVString(localizationRows as any, [
-    "key",
-    "ko",
-  ]);
+  const localizationCSV = exportLocalizationCSV(localizationData);
 
   return {
     dialogue: dialogueCSV,
@@ -849,7 +898,6 @@ export const exportToCSV = (
   localizationData: LocalizationData = {}
 ): { dialogue: string; localization: string } => {
   const dialogueRows: DialogueCSVRow[] = [];
-  const localizationRows: LocalizationCSVRow[] = [];
 
   // 역인덱스(텍스트 -> 키) 구성
   const textToKey = new Map<string, string>();
@@ -858,8 +906,8 @@ export const exportToCSV = (
   });
 
   // 모든 노드를 순회하여 CSV 행 생성
-  Object.entries(templateData).forEach(([templateKey, scenes]) => {
-    Object.entries(scenes).forEach(([sceneKey, scene]) => {
+  Object.values(templateData).forEach((scenes) => {
+    Object.values(scenes).forEach((scene) => {
       Object.entries(scene).forEach(([nodeKey, nodeWrapper]) => {
         const { dialogue } = nodeWrapper;
 
@@ -902,18 +950,8 @@ export const exportToCSV = (
     });
   });
 
-  // LocalizationData를 LocalizationCSVRow로 변환
-  Object.entries(localizationData).forEach(([key, text]) => {
-    localizationRows.push({
-      key,
-      ko: text,
-    });
-  });
-
   // CSV 문자열 생성
-  const dialogueCSV = convertToCSVString(dialogueRows as any, [
-    "templateKey",
-    "sceneKey",
+  const dialogueCSV = convertToCSVString(dialogueRows, [
     "nodeKey",
     "textKey",
     "speakerKey",
@@ -925,10 +963,7 @@ export const exportToCSV = (
     "choices_nextKeys",
   ]);
 
-  const localizationCSV = convertToCSVString(localizationRows as any, [
-    "key",
-    "ko",
-  ]);
+  const localizationCSV = exportLocalizationCSV(localizationData);
 
   return {
     dialogue: dialogueCSV,
@@ -937,15 +972,15 @@ export const exportToCSV = (
 };
 
 // CSV 문자열 변환 헬퍼
-const convertToCSVString = <T extends Record<string, unknown>>(
+const convertToCSVString = <T extends object>(
   data: T[],
-  headers: (keyof T)[]
+  headers: string[]
 ): string => {
   const headerRow = headers.join(",");
   const dataRows = data.map((row) =>
     headers
       .map((header) => {
-        const value = row[header];
+        const value = (row as Record<string, unknown>)[header];
         const stringValue =
           value !== undefined && value !== null ? String(value) : "";
         // CSV 이스케이프 처리 (쉼표, 줄바꿈, 인용부호 포함 시 인용부호로 감싸기)
@@ -964,20 +999,105 @@ const convertToCSVString = <T extends Record<string, unknown>>(
   return [headerRow, ...dataRows].join("\n");
 };
 
+export const exportLocalizationCSV = (
+  localizationData: LocalizationData,
+  keys?: string[]
+): string => {
+  const selectedKeys = keys || Object.keys(localizationData);
+  const rows: LocalizationCSVRow[] = selectedKeys
+    .filter((key) => Object.prototype.hasOwnProperty.call(localizationData, key))
+    .map((key) => ({
+      key,
+      ko: localizationData[key],
+    }));
+
+  return convertToCSVString(rows, [
+    "key",
+    "ko",
+  ]);
+};
+
+const parseCSVRows = (csv: string): string[][] => {
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let value = "";
+  let inQuotes = false;
+
+  for (let index = 0; index < csv.length; index += 1) {
+    const char = csv[index];
+    const nextChar = csv[index + 1];
+
+    if (char === '"') {
+      if (inQuotes && nextChar === '"') {
+        value += '"';
+        index += 1;
+      } else {
+        inQuotes = !inQuotes;
+      }
+      continue;
+    }
+
+    if (char === "," && !inQuotes) {
+      row.push(value);
+      value = "";
+      continue;
+    }
+
+    if ((char === "\n" || char === "\r") && !inQuotes) {
+      if (char === "\r" && nextChar === "\n") {
+        index += 1;
+      }
+      row.push(value);
+      rows.push(row);
+      row = [];
+      value = "";
+      continue;
+    }
+
+    value += char;
+  }
+
+  row.push(value);
+  rows.push(row);
+
+  return rows.filter((csvRow) => csvRow.some((cell) => cell.length > 0));
+};
+
+export const importLocalizationCSV = (csv: string): LocalizationData => {
+  const rows = parseCSVRows(csv);
+  if (rows.length === 0) return {};
+
+  const [headers, ...dataRows] = rows;
+  const keyIndex = headers.indexOf("key");
+  const valueIndex = headers.indexOf("ko");
+
+  if (keyIndex === -1 || valueIndex === -1) {
+    throw new Error("Localization CSV는 key, ko 헤더가 필요합니다.");
+  }
+
+  return dataRows.reduce<LocalizationData>((result, row) => {
+    const key = row[keyIndex]?.trim();
+    if (!key) return result;
+
+    result[key] = row[valueIndex] || "";
+    return result;
+  }, {});
+};
+
 // CSV Import 함수 (기본 구현)
 export const importFromCSV = (
   _dialogueCSV: string,
-  _localizationCSV: string
+  localizationCSV: string
 ): {
   templateData: TemplateDialogues;
   localizationData: LocalizationData;
 } => {
-  // TODO: CSV 파싱 로직 구현
-  // 현재는 기본 구조만 반환
-  // _dialogueCSV와 _localizationCSV는 향후 구현에서 사용될 예정
   void _dialogueCSV;
-  void _localizationCSV;
-  throw new Error("CSV 가져오기 기능은 아직 구현되지 않았습니다.");
+
+  return {
+    templateData: {},
+    localizationData: importLocalizationCSV(localizationCSV),
+  };
 };
 
 // 검증 함수 - 새로운 데이터 구조 지원

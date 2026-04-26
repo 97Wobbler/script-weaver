@@ -1,4 +1,4 @@
-import type { TemplateDialogues, EditorNodeWrapper, Dialogue, TextDialogue, ChoiceDialogue, MigrationResult } from "../types/dialogue";
+import type { TemplateDialogues, EditorNodeWrapper, Dialogue, TextDialogue, ChoiceDialogue, MigrationResult, NodeWrapper } from "../types/dialogue";
 import type { LocalizationData } from "../store/localizationStore";
 
 // 기존 데이터 구조 (마이그레이션 전)
@@ -149,7 +149,7 @@ const migrateTextDialogue = (legacy: LegacyTextDialogue, templateKey: string, sc
     onEnterCallbackKey: legacy.onEnterCallbackKey,
     onExitCallbackKey: legacy.onExitCallbackKey,
     isSkippable: legacy.isSkippable,
-  };
+  } as TextDialogue;
 };
 
 // ChoiceDialogue 마이그레이션
@@ -196,7 +196,7 @@ const migrateChoiceDialogue = (legacy: LegacyChoiceDialogue, templateKey: string
     onEnterCallbackKey: legacy.onEnterCallbackKey,
     onExitCallbackKey: legacy.onExitCallbackKey,
     isSkippable: legacy.isSkippable,
-  };
+  } as ChoiceDialogue;
 };
 
 // InputDialogue 마이그레이션 (변경사항 없음)
@@ -238,4 +238,24 @@ export const needsMigration = (data: Record<string, unknown>): boolean => {
   } catch {
     return true; // 에러가 발생하면 마이그레이션 필요
   }
+};
+
+export const templateDataToNodes = (
+  templateData: TemplateDialogues
+): { [nodeKey: string]: NodeWrapper } => {
+  const nodes: { [nodeKey: string]: NodeWrapper } = {};
+
+  Object.entries(templateData).forEach(([, template]) => {
+    Object.entries(template).forEach(([, scene]) => {
+      Object.entries(scene).forEach(([nodeKey, nodeWrapper]) => {
+        nodes[nodeKey] = {
+          ...nodeWrapper,
+          nodeKey: nodeWrapper.nodeKey || nodeKey,
+          nodeType: "dialogue",
+        };
+      });
+    });
+  });
+
+  return nodes;
 };

@@ -1,6 +1,6 @@
 import { create, type StoreApi, type UseBoundStore } from "zustand";
 import { persist } from "zustand/middleware";
-import type { EditorState, NodeWrapper, EditorNodeWrapper, Dialogue } from "../types/dialogue";
+import type { Dialogue, DialogueTarget, EditorNodeWrapper, EditorState, NodeWrapper } from "../types/dialogue";
 import type { IEditorStore, ICoreServices } from "./types/editorTypes";
 import { createCoreServices } from "./services/coreServices";
 import { createHistoryDomain } from "./domains/historyDomain";
@@ -9,6 +9,7 @@ import { createNodeDomain } from "./domains/nodeDomain";
 import { createLayoutDomain } from "./domains/layoutDomain";
 import { createNodeOperationsDomain } from "./domains/nodeOperationsDomain";
 import { useLocalizationStore } from "./localizationStore";
+import { normalizeOnShowChips, toStoredOnShow } from "../utils/onShowChips";
 
 // === v3.0 기본 상태 ===
 const initialState: EditorState = {
@@ -22,6 +23,13 @@ const initialState: EditorState = {
   currentTemplate: "default",
   currentScene: "main",
 };
+
+const updateTargetKey = (
+  target: DialogueTarget | undefined,
+  oldKey: string,
+  newKey: string
+): DialogueTarget | undefined =>
+  target?.targetKey === oldKey ? { ...target, targetKey: newKey } : target;
 
 export const useEditorStore = create<IEditorStore>()(
   (persist as any)(
@@ -152,7 +160,7 @@ export const useEditorStore = create<IEditorStore>()(
         },
 
         // 노드 관리
-        addNode: (node: EditorNodeWrapper) => {
+        addNode: (node: NodeWrapper) => {
           nodeDomain.addNode(node);
           updateLocalizationStoreRef();
         },
@@ -205,6 +213,10 @@ export const useEditorStore = create<IEditorStore>()(
 
         createConditionRouterNode: () => {
           return nodeOperationsDomain.createConditionRouterNode();
+        },
+
+        createEndNode: (label = "End", description = "") => {
+          return nodeOperationsDomain.createEndNode(label, description);
         },
 
         // 선택지 관리 (실제 텍스트 기반)
@@ -624,6 +636,285 @@ export const useEditorStore = create<IEditorStore>()(
           coreServices.pushToHistory(`이벤트 노드 삭제: ${nodeKey}`);
         },
 
+        renameCallbackKey: (oldKey: string, newKey: string) => {
+          const trimmedOldKey = oldKey.trim();
+          const trimmedNewKey = newKey.trim();
+
+          if (!trimmedOldKey || !trimmedNewKey) {
+            return {
+              success: false,
+              count: 0,
+              message: "콜백 키는 비어있을 수 없습니다.",
+            };
+          }
+
+          if (trimmedOldKey === trimmedNewKey) {
+            return {
+              success: true,
+              count: 0,
+              message: "변경된 콜백 키가 없습니다.",
+            };
+          }
+
+          const state = get();
+          const renamesEventNodeKey =
+            state.nodes[trimmedOldKey]?.nodeType === "event";
+
+          if (renamesEventNodeKey && state.nodes[trimmedNewKey]) {
+            return {
+              success: false,
+              count: 0,
+              message: "같은 노드 키가 이미 존재합니다.",
+            };
+          }
+
+          let updateCount = 0;
+
+          set((currentState: IEditorStore) => {
+            const nextNodes: Record<string, NodeWrapper> = {};
+
+            Object.entries(currentState.nodes).forEach(([nodeKey, node]) => {
+              let nextNode: NodeWrapper = node;
+              let nextNodeKey = nodeKey;
+
+              if (node.nodeType === "event") {
+                const eventKeyChanged = node.event.eventKey === trimmedOldKey;
+                const childNodeKeyChanged =
+                  renamesEventNodeKey && node.childNodeKey === trimmedOldKey;
+
+                if (eventKeyChanged || childNodeKeyChanged) {
+                  updateCount += Number(eventKeyChanged) + Number(childNodeKeyChanged);
+                  nextNode = {
+                    ...node,
+                    event: {
+                      ...node.event,
+                      eventKey: eventKeyChanged ? trimmedNewKey : node.event.eventKey,
+                    },
+                    childNodeKey: childNodeKeyChanged ? trimmedNewKey : node.childNodeKey,
+                  };
+                }
+
+                if (renamesEventNodeKey && nodeKey === trimmedOldKey) {
+                  nextNodeKey = trimmedNewKey;
+                  nextNode = {
+                    ...nextNode,
+                    nodeKey: trimmedNewKey,
+                  };
+                  updateCount += 1;
+                }
+              } else if (node.nodeType === "dialogue") {
+                const dialogue = node.dialogue;
+                let nextDialogue: Dialogue = dialogue;
+
+                const onShowChips = normalizeOnShowChips(dialogue.onShow);
+                const renamedOnShowChips = onShowChips.map((chip) => {
+                  if (chip.eventKey !== trimmedOldKey) return chip;
+                  updateCount += 1;
+                  return { ...chip, eventKey: trimmedNewKey };
+                });
+                if (renamedOnShowChips.some((chip, index) => chip !== onShowChips[index])) {
+                  nextDialogue = {
+                    ...nextDialogue,
+                    onShow: toStoredOnShow(renamedOnShowChips),
+                  };
+                }
+
+                if (
+                  renamesEventNodeKey &&
+                  nextDialogue.onTrySkipTarget?.targetKey === trimmedOldKey
+                ) {
+                  nextDialogue = {
+                    ...nextDialogue,
+                    onTrySkipTarget: updateTargetKey(
+                      nextDialogue.onTrySkipTarget,
+                      trimmedOldKey,
+                      trimmedNewKey
+                    ),
+                  };
+                  updateCount += 1;
+                }
+
+                if (
+                  nextDialogue.type === "text" &&
+                  renamesEventNodeKey &&
+                  nextDialogue.nextNodeKey === trimmedOldKey
+                ) {
+                  nextDialogue = {
+                    ...nextDialogue,
+                    nextNodeKey: trimmedNewKey,
+                  };
+                  updateCount += 1;
+                }
+
+                if (nextDialogue.type === "input" && renamesEventNodeKey) {
+                  const nextTarget = updateTargetKey(
+                    nextDialogue.nextTarget,
+                    trimmedOldKey,
+                    trimmedNewKey
+                  );
+                  if (nextTarget !== nextDialogue.nextTarget) {
+                    nextDialogue = {
+                      ...nextDialogue,
+                      nextTarget,
+                    };
+                    updateCount += 1;
+                  }
+                }
+
+                if (nextDialogue.type === "choice") {
+                  const nextChoices = Object.fromEntries(
+                    Object.entries(nextDialogue.choices).map(([choiceKey, choice]) => {
+                      const callbackChanged =
+                        choice.onSelectedCallbackKey === trimmedOldKey;
+                      const nextNodeKeyChanged =
+                        renamesEventNodeKey && choice.nextNodeKey === trimmedOldKey;
+
+                      if (!callbackChanged && !nextNodeKeyChanged) {
+                        return [choiceKey, choice];
+                      }
+
+                      updateCount +=
+                        Number(callbackChanged) + Number(nextNodeKeyChanged);
+
+                      return [
+                        choiceKey,
+                        {
+                          ...choice,
+                          onSelectedCallbackKey: callbackChanged
+                            ? trimmedNewKey
+                            : choice.onSelectedCallbackKey,
+                          nextNodeKey: nextNodeKeyChanged
+                            ? trimmedNewKey
+                            : choice.nextNodeKey,
+                        },
+                      ];
+                    })
+                  );
+
+                  if (nextChoices !== nextDialogue.choices) {
+                    nextDialogue = {
+                      ...nextDialogue,
+                      choices: nextChoices,
+                    };
+                  }
+                }
+
+                if (nextDialogue !== dialogue) {
+                  nextNode = {
+                    ...node,
+                    dialogue: nextDialogue,
+                  };
+                }
+              } else if (node.nodeType === "condition-router" && renamesEventNodeKey) {
+                let routerChanged = false;
+                const nextConditions = Object.fromEntries(
+                  Object.entries(node.router.conditions).map(
+                    ([conditionKey, condition]) => {
+                      const nextTarget =
+                        condition.nextTarget.targetKey === trimmedOldKey
+                          ? { ...condition.nextTarget, targetKey: trimmedNewKey }
+                          : condition.nextTarget;
+
+                      if (nextTarget === condition.nextTarget) {
+                        return [conditionKey, condition];
+                      }
+
+                      routerChanged = true;
+                      updateCount += 1;
+                      return [
+                        conditionKey,
+                        {
+                          ...condition,
+                          nextTarget,
+                        },
+                      ];
+                    }
+                  )
+                );
+                const nextDefaultTarget = updateTargetKey(
+                  node.router.defaultNextTarget,
+                  trimmedOldKey,
+                  trimmedNewKey
+                );
+
+                if (nextDefaultTarget !== node.router.defaultNextTarget) {
+                  routerChanged = true;
+                  updateCount += 1;
+                }
+
+                if (routerChanged) {
+                  nextNode = {
+                    ...node,
+                    router: {
+                      ...node.router,
+                      conditions: nextConditions,
+                      defaultNextTarget: nextDefaultTarget,
+                    },
+                  };
+                }
+              } else if (node.nodeType === "scene" && renamesEventNodeKey) {
+                if (node.scene.startNodeKey === trimmedOldKey) {
+                  nextNode = {
+                    ...node,
+                    scene: {
+                      ...node.scene,
+                      startNodeKey: trimmedNewKey,
+                    },
+                  };
+                  updateCount += 1;
+                }
+              }
+
+              nextNodes[nextNodeKey] = nextNode;
+            });
+
+            if (updateCount === 0) {
+              return currentState;
+            }
+
+            const nextSelectedNodeKey =
+              renamesEventNodeKey && currentState.selectedNodeKey === trimmedOldKey
+                ? trimmedNewKey
+                : currentState.selectedNodeKey;
+            const nextSelectedNodeKeys = new Set(
+              Array.from(currentState.selectedNodeKeys || []).map((selectedKey) =>
+                renamesEventNodeKey && selectedKey === trimmedOldKey
+                  ? trimmedNewKey
+                  : selectedKey
+              )
+            );
+            const nextEventNodes = Object.fromEntries(
+              Object.values(nextNodes)
+                .filter((node) => node.nodeType === "event")
+                .map((node) => [node.nodeKey, node])
+            );
+
+            return {
+              ...currentState,
+              nodes: nextNodes,
+              eventNodes: nextEventNodes,
+              selectedNodeKey: nextSelectedNodeKey,
+              selectedNodeKeys: nextSelectedNodeKeys,
+            };
+          });
+
+          if (updateCount > 0) {
+            coreServices.pushToHistory(
+              `콜백 키 변경: ${trimmedOldKey} -> ${trimmedNewKey}`
+            );
+            updateLocalizationStoreRef();
+          }
+
+          return {
+            success: updateCount > 0,
+            count: updateCount,
+            message:
+              updateCount > 0
+                ? `${updateCount}개 위치가 업데이트되었습니다.`
+                : "변경할 콜백 키를 찾지 못했습니다.",
+          };
+        },
+
         deleteConditionRouterNode: (nodeKey: string) => {
           set((state: IEditorStore) => {
             const node = state.nodes[nodeKey];
@@ -639,6 +930,35 @@ export const useEditorStore = create<IEditorStore>()(
           });
 
           coreServices.pushToHistory(`조건 노드 삭제: ${nodeKey}`);
+        },
+
+        updateEndNode: (nodeKey: string, label: string, description?: string) => {
+          set((state: IEditorStore) => {
+            const node = state.nodes[nodeKey];
+            if (!node || node.nodeType !== "end") return state;
+
+            const endNode = node as import("../types/dialogue").EndNodeWrapper;
+            return {
+              ...state,
+              nodes: {
+                ...state.nodes,
+                [nodeKey]: {
+                  ...endNode,
+                  end: {
+                    ...endNode.end,
+                    label,
+                    description,
+                  },
+                },
+              },
+            };
+          });
+
+          coreServices.pushToHistory(`종료 노드 수정: ${label}`);
+        },
+
+        deleteEndNode: (nodeKey: string) => {
+          nodeDomain.deleteNode(nodeKey);
         },
       };
     },

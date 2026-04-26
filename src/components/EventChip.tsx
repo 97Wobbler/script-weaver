@@ -8,6 +8,8 @@ interface EventChipProps {
   onEdit?: (chipId: string) => void;
   onDragStart?: (e: React.DragEvent, chipId: string) => void;
   onDragEnd?: (e: React.DragEvent) => void;
+  sourceNodeKey?: string;
+  sourceOnShowIndex?: number;
   className?: string;
 }
 
@@ -19,6 +21,8 @@ export default function EventChip({
   onEdit,
   onDragStart,
   onDragEnd,
+  sourceNodeKey,
+  sourceOnShowIndex,
   className = "",
 }: EventChipProps) {
   const handleClick = (e: React.MouseEvent) => {
@@ -44,7 +48,11 @@ export default function EventChip({
       type: "event-chip",
       chipId,
       eventKey,
-      sourceNodeKey: (e.target as HTMLElement).closest('[data-node-key]')?.getAttribute('data-node-key')
+      sourceNodeKey:
+        sourceNodeKey ||
+        (e.target as HTMLElement).closest('[data-node-key]')?.getAttribute('data-node-key') ||
+        undefined,
+      sourceOnShowIndex,
     }));
     e.dataTransfer.effectAllowed = "move";
     onDragStart?.(e, chipId);
