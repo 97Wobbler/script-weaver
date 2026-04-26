@@ -181,7 +181,7 @@ tasks:
     name: "Regression test plan document"
     blocked_by: []
     human_gate: null
-    done: false
+    done: true
     category: docs
     spec: |
       Implement BMAD STORY-013 as a practical test document.
