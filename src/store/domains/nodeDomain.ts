@@ -2,6 +2,7 @@ import { useLocalizationStore } from "../localizationStore";
 import type { EditorNodeWrapper, NodeWrapper, Dialogue, Scene, TextDialogue, ChoiceDialogue, InputDialogue, ConditionRouterNodeWrapper, SceneNodeWrapper, EventNodeWrapper } from "../../types/dialogue";
 import type { ICoreServices, INodeDomain, NodeDeletionOptions, DomainGetState, DomainSetState } from "../types/editorTypes";
 import { cleanupUnusedKeysAfterDeletion } from "../../utils/keyCleanup";
+import { buildConvertedDialogue } from "./nodeConversion";
 
 /**
  * Node Domain - 노드 핵심 CRUD 관리
@@ -599,74 +600,9 @@ export class NodeDomain implements Omit<INodeDomain, "lastDraggedNodeKey" | "las
       return;
     }
 
-    // 공통 필드 추출 (BaseDialogue 필드들)
-    const commonFields = {
-      speakerText: currentDialogue.speakerText,
-      contentText: currentDialogue.contentText,
-      speakerKeyRef: currentDialogue.speakerKeyRef,
-      textKeyRef: currentDialogue.textKeyRef,
-      speed: currentDialogue.speed,
-      isSkippable: currentDialogue.isSkippable,
-      onTrySkipTarget: currentDialogue.onTrySkipTarget,
-      onShow: currentDialogue.onShow,
-    };
-
-    let newDialogue: Dialogue;
-
-    // 현재 타입에서 연결 정보 추출
-    const extractNextNodeKey = (): string => {
-      if (currentDialogue.type === "text") {
-        return (currentDialogue as TextDialogue).nextNodeKey || "";
-      } else if (currentDialogue.type === "choice") {
-        const choices = (currentDialogue as ChoiceDialogue).choices;
-        const firstChoiceKey = Object.keys(choices)[0];
-        return firstChoiceKey ? choices[firstChoiceKey].nextNodeKey : "";
-      } else if (currentDialogue.type === "input") {
-        const nextTarget = (currentDialogue as InputDialogue).nextTarget;
-        return nextTarget?.targetType === "dialogue" ? nextTarget.targetKey : "";
-      }
-      return "";
-    };
-
-    if (targetType === "text") {
-      // → TextNode 변환
-      newDialogue = {
-        ...commonFields,
-        type: "text",
-        nextNodeKey: extractNextNodeKey(),
-      } as TextDialogue;
-
-    } else if (targetType === "choice") {
-      // → ChoiceNode 변환
-      const defaultChoices = this.coreServices.createDefaultChoices();
-      const nextNodeKey = extractNextNodeKey();
-      
-      // 첫 번째 선택지에 기존 연결 정보 연결
-      if (nextNodeKey) {
-        defaultChoices.choice_1.nextNodeKey = nextNodeKey;
-      }
-
-      newDialogue = {
-        ...commonFields,
-        type: "choice",
-        choices: defaultChoices,
-        shuffle: false,
-      } as ChoiceDialogue;
-
-    } else {
-      // → InputNode 변환
-      const nextNodeKey = extractNextNodeKey();
-      
-      newDialogue = {
-        ...commonFields,
-        type: "input",
-        placeholder: "",
-        maxLength: 100,
-        nextTarget: nextNodeKey 
-          ? { targetType: "dialogue", targetKey: nextNodeKey }
-          : undefined,
-      } as InputDialogue;
-    }
+    const newDialogue = buildConvertedDialogue(currentDialogue, targetType, {
+      createDefaultChoices: () => this.coreServices.createDefaultChoices(),
+    });
 
     // 노드 업데이트
     this.updateNode(nodeKey, { dialogue: newDialogue });

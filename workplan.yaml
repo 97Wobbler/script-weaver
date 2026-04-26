@@ -259,7 +259,7 @@ tasks:
     name: "Canvas handler split and node conversion strategy"
     blocked_by: [E10-05]
     human_gate: null
-    done: false
+    done: true
     category: refactor
     spec: |
       Execute the second approved slice of BMAD STORY-012.

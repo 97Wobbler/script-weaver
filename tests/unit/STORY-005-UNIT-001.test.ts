@@ -39,7 +39,12 @@ describe('STORY-005-UNIT-001: ConditionRouterNode 노드 생성', () => {
     const routerNode = nodes[nodeKey] as ConditionRouterNodeWrapper;
     expect(routerNode.router).toBeDefined();
     expect(routerNode.router.type).toBe('condition-router');
-    expect(routerNode.router.conditions).toEqual({});
+    const conditions = Object.values(routerNode.router.conditions);
+    expect(conditions).toHaveLength(2);
+    expect(conditions).toEqual([
+      { description: '', nextTarget: { targetType: 'dialogue', targetKey: '' } },
+      { description: '', nextTarget: { targetType: 'dialogue', targetKey: '' } },
+    ]);
     expect(routerNode.router.defaultNextTarget).toBeUndefined();
   });
 
@@ -87,7 +92,7 @@ describe('STORY-005-UNIT-001: ConditionRouterNode 노드 생성', () => {
     // position은 음수일 수도 있음 (레이아웃에 따라)
   });
 
-  it('should create ConditionRouterNode with empty conditions initially', () => {
+  it('should create ConditionRouterNode with default blank conditions initially', () => {
     // Given: EditorStore
     let store = useEditorStore.getState();
 
@@ -97,12 +102,22 @@ describe('STORY-005-UNIT-001: ConditionRouterNode 노드 생성', () => {
     // Re-fetch state after mutation
     store = useEditorStore.getState();
 
-    // Then: 초기 conditions가 빈 객체
+    // Then: 초기 조건 편집을 바로 시작할 수 있도록 빈 조건 2개가 생성됨
     const nodes = store.nodes;
     const routerNode = nodes[nodeKey] as ConditionRouterNodeWrapper;
-    
-    expect(routerNode.router.conditions).toEqual({});
-    expect(Object.keys(routerNode.router.conditions)).toHaveLength(0);
+
+    const conditionEntries = Object.entries(routerNode.router.conditions);
+    expect(conditionEntries).toHaveLength(2);
+    conditionEntries.forEach(([conditionKey, condition], index) => {
+      expect(conditionKey).toContain(`_${index + 1}`);
+      expect(condition).toEqual({
+        description: '',
+        nextTarget: {
+          targetType: 'dialogue',
+          targetKey: '',
+        },
+      });
+    });
   });
 
   it('should create ConditionRouterNode with hidden property', () => {
