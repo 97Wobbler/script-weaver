@@ -297,7 +297,7 @@ tasks:
     name: "End node implementation"
     blocked_by: [E11-01]
     human_gate: null
-    done: false
+    done: true
     category: feat
     spec: |
       Implement BMAD STORY-019 after model approval.

@@ -4,6 +4,7 @@ import type {
   ConditionRouterNodeWrapper,
   Dialogue,
   EditorNodeWrapper,
+  EndNodeWrapper,
   EventNodeWrapper,
   SceneNodeWrapper,
 } from "../types/dialogue";
@@ -13,6 +14,7 @@ import UnsupportedPanel from "./PropertyPanel/UnsupportedPanel";
 import ScenePanel from "./PropertyPanel/ScenePanel";
 import EventPanel from "./PropertyPanel/EventPanel";
 import ConditionRouterPanel from "./PropertyPanel/ConditionRouterPanel";
+import EndPanel from "./PropertyPanel/EndPanel";
 import DialoguePanel from "./PropertyPanel/DialoguePanel";
 import type {
   CompositionState,
@@ -49,6 +51,7 @@ export default function PropertyPanel() {
     convertNodeType,
     updateSceneNode,
     updateEventNode,
+    updateEndNode,
   } = useEditorStore();
 
   const selectedNode = selectedNodeKey ? nodes[selectedNodeKey] : undefined;
@@ -265,6 +268,14 @@ export default function PropertyPanel() {
           node={selectedNode as ConditionRouterNodeWrapper}
           onUpdate={handleConditionRouterUpdate}
         />
+      </PanelFrame>
+    );
+  }
+
+  if (selectedNode.nodeType === "end") {
+    return (
+      <PanelFrame {...panelFrameProps}>
+        <EndPanel node={selectedNode as EndNodeWrapper} onUpdate={updateEndNode} />
       </PanelFrame>
     );
   }

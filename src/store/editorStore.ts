@@ -152,7 +152,7 @@ export const useEditorStore = create<IEditorStore>()(
         },
 
         // 노드 관리
-        addNode: (node: EditorNodeWrapper) => {
+        addNode: (node: NodeWrapper) => {
           nodeDomain.addNode(node);
           updateLocalizationStoreRef();
         },
@@ -205,6 +205,10 @@ export const useEditorStore = create<IEditorStore>()(
 
         createConditionRouterNode: () => {
           return nodeOperationsDomain.createConditionRouterNode();
+        },
+
+        createEndNode: (label = "End", description = "") => {
+          return nodeOperationsDomain.createEndNode(label, description);
         },
 
         // 선택지 관리 (실제 텍스트 기반)
@@ -639,6 +643,35 @@ export const useEditorStore = create<IEditorStore>()(
           });
 
           coreServices.pushToHistory(`조건 노드 삭제: ${nodeKey}`);
+        },
+
+        updateEndNode: (nodeKey: string, label: string, description?: string) => {
+          set((state: IEditorStore) => {
+            const node = state.nodes[nodeKey];
+            if (!node || node.nodeType !== "end") return state;
+
+            const endNode = node as import("../types/dialogue").EndNodeWrapper;
+            return {
+              ...state,
+              nodes: {
+                ...state.nodes,
+                [nodeKey]: {
+                  ...endNode,
+                  end: {
+                    ...endNode.end,
+                    label,
+                    description,
+                  },
+                },
+              },
+            };
+          });
+
+          coreServices.pushToHistory(`종료 노드 수정: ${label}`);
+        },
+
+        deleteEndNode: (nodeKey: string) => {
+          nodeDomain.deleteNode(nodeKey);
         },
       };
     },

@@ -166,7 +166,7 @@ export class NodeDomain implements Omit<INodeDomain, "lastDraggedNodeKey" | "las
     const state = this.getState();
     const node = state.nodes[nodeKey];
 
-    if (!node || node.nodeType !== "dialogue") {
+    if (!node) {
       return;
     }
 
@@ -174,7 +174,7 @@ export class NodeDomain implements Omit<INodeDomain, "lastDraggedNodeKey" | "las
     this._performNodeDeletion(nodeKey);
 
     // 2. 단일 삭제에서만 키 정리 수행
-    if (recordHistory && !skipKeyCleanup) {
+    if (node.nodeType === "dialogue" && recordHistory && !skipKeyCleanup) {
       const updatedState = this.getState();
       const dialogueNodes = Object.values(updatedState.nodes)
         .filter((n): n is EditorNodeWrapper => n.nodeType === "dialogue");
@@ -506,9 +506,7 @@ export class NodeDomain implements Omit<INodeDomain, "lastDraggedNodeKey" | "las
    */
   getCurrentNodeCount(): number {
     const state = this.getState();
-    // v3.0: nodes 맵에서 dialogue 노드만 카운트
-    const dialogueNodes = Object.values(state.nodes).filter(n => n.nodeType === "dialogue");
-    return dialogueNodes.length;
+    return Object.keys(state.nodes).length;
   }
 
   /**
@@ -695,6 +693,14 @@ export class NodeDomain implements Omit<INodeDomain, "lastDraggedNodeKey" | "las
             referencingNodes.push(`${node.nodeKey} > ${choiceKey}`);
           }
         }
+      }
+
+      if (dialogue.type === "input" && dialogue.nextTarget?.targetKey === nodeKey) {
+        referencingNodes.push(`${node.nodeKey} (입력 노드)`);
+      }
+
+      if (dialogue.onTrySkipTarget?.targetKey === nodeKey) {
+        referencingNodes.push(`${node.nodeKey} (onTrySkip)`);
       }
     }
 

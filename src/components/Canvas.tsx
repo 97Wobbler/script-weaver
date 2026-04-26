@@ -7,6 +7,7 @@ import InputNode from "./nodes/InputNode";
 import ConditionRouterNode from "./nodes/ConditionRouterNode";
 import SceneNode from "./nodes/SceneNode";
 import EventNode from "./nodes/EventNode";
+import EndNode from "./nodes/EndNode";
 import { useEditorStore } from "../store/editorStore";
 import { convertEventChipToNode } from "../utils/dragDrop";
 import { buildCanvasGraph } from "./Canvas/nodeAdapters";
@@ -32,6 +33,7 @@ const nodeTypes = {
   conditionRouterNode: ConditionRouterNode,
   sceneNode: SceneNode,
   eventNode: EventNode,
+  endNode: EndNode,
 };
 
 interface CanvasProps {
@@ -223,6 +225,8 @@ export default function Canvas({ onStartSimulation }: CanvasProps = {}) {
                 return "#e3f2fd";
               case "choiceNode":
                 return "#e8f5e8";
+              case "endNode":
+                return "#ffe4e6";
               default:
                 return "#f5f5f5";
             }

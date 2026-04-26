@@ -23,6 +23,7 @@ import {
   BoltIcon,
   ShareIcon,
   TrashIcon,
+  StopCircleIcon,
 } from "@heroicons/react/24/outline";
 
 // 전역 토스트 상태 타입
@@ -58,6 +59,7 @@ function App() {
     createChoiceNode,
     createInputNode,
     createConditionRouterNode,
+    createEndNode,
     createSceneNode,
     createEventNode,
     nodes,
@@ -180,6 +182,20 @@ function App() {
       setSelectedNode(nodeKey);
     } catch (error) {
       alert(error instanceof Error ? error.message : "노드 생성에 실패했습니다.");
+    }
+  };
+
+  const handleCreateEndNode = () => {
+    try {
+      if (!canCreateNewNode()) {
+        alert("노드 개수가 최대 100개 제한에 도달했습니다.");
+        return;
+      }
+      const nodeKey = createEndNode("End", "");
+      setSelectedNode(nodeKey);
+      showToast("종료 노드가 생성되었습니다.", "success");
+    } catch (error) {
+      alert(error instanceof Error ? error.message : "종료 노드 생성에 실패했습니다.");
     }
   };
 
@@ -465,6 +481,15 @@ function App() {
                   >
                     <BoltIcon className="w-4 h-4 text-[#334155]" />
                     이벤트
+                  </button>
+                  <button
+                    onClick={handleCreateEndNode}
+                    disabled={!canCreateNode}
+                    className="w-full sw-btn flex items-center gap-2 !border-l-[3px] !border-l-[#fb7185]"
+                    title={!canCreateNode ? `노드 개수 제한 (${nodeCount}/${maxNodes})` : "종료 노드 추가"}
+                  >
+                    <StopCircleIcon className="w-4 h-4 text-[#be123c]" />
+                    종료
                   </button>
                 </div>
               </div>

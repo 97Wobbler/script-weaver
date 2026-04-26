@@ -285,6 +285,14 @@ export default function SimulatorContainer({ startNodeKey, onClose }: SimulatorC
     }
   }, [logHistory]);
 
+  const completeAtEndNode = useCallback((endNodeKey: string, fromKey?: string) => {
+    setPendingEvent(null);
+    setPendingCondition(null);
+    setIsHidden(true);
+    logHistory(`End node reached: ${endNodeKey}${fromKey ? ` (from ${fromKey})` : ""}`);
+    onClose();
+  }, [logHistory, onClose]);
+
   // onTrySkip 케이스 판별 및 처리
   // onTrySkip는 스킵 시도 시 발생하므로, 대화창 fadeOut → 스낵바 → 확인 → 다음 동작
   const handleOnTrySkip = useCallback((dialogueNode: EditorNodeWrapper, onContinue: () => void) => {
@@ -323,7 +331,9 @@ export default function SimulatorContainer({ startNodeKey, onClose }: SimulatorC
           onConfirm: () => {
             setPendingEvent(null); // 스낵바 클리어
             const nextNodeKey = eventNode.childNodeKey;
-            if (nextNodeKey) {
+            if (nextNodeKey && nodes[nextNodeKey]?.nodeType === "end") {
+              completeAtEndNode(nextNodeKey, eventNode.nodeKey);
+            } else if (nextNodeKey) {
               setCurrentNodeKey(nextNodeKey);
               showDialogueRef.current(nextNodeKey, true); // 새 대화 로드 (내부에서 setIsHidden(false) 호출)
               logHistory(`노드 이동: ${currentKey} → ${nextNodeKey} (onTrySkip)`);
@@ -340,8 +350,10 @@ export default function SimulatorContainer({ startNodeKey, onClose }: SimulatorC
       showDialogueRef.current(nextNodeKey, true); // 새 대화 로드 (내부에서 setIsHidden(false) 호출)
       logHistory(`노드 이동: ${currentKey} → ${nextNodeKey} (onTrySkip - 대사만)`);
       onContinue();
+    } else if (targetType === "end") {
+      completeAtEndNode(targetKey, currentNodeKey || dialogueNode.nodeKey);
     }
-  }, [nodes, currentNodeKey, logHistory, onClose]);
+  }, [nodes, currentNodeKey, logHistory, onClose, completeAtEndNode]);
 
   // Target으로 이동하는 헬퍼 함수
   const navigateToTarget = useCallback((target: import("../../types/dialogue").DialogueTarget, fromKey: string) => {
@@ -395,8 +407,10 @@ export default function SimulatorContainer({ startNodeKey, onClose }: SimulatorC
     } else if (target.targetType === "condition-router") {
       // ConditionRouterNode → ConditionRouterNode 연결은 금지되어 있지만, 시뮬레이터에서는 경고만 표시
       logHistory(`경고: ConditionRouterNode → ConditionRouterNode 연결은 금지되어 있습니다: ${target.targetKey}`);
+    } else if (target.targetType === "end") {
+      completeAtEndNode(target.targetKey, fromKey);
     }
-  }, [nodes, logHistory, onClose]);
+  }, [nodes, logHistory, onClose, completeAtEndNode]);
 
   // ConditionRouterNode 처리 (v3.0)
   const handleConditionRouter = useCallback((routerWrapper: ConditionRouterNodeWrapper, inputValue?: string) => {
@@ -604,7 +618,9 @@ export default function SimulatorContainer({ startNodeKey, onClose }: SimulatorC
               onConfirm: () => {
                 setPendingEvent(null); // 스낵바 클리어
                 const targetNodeKey = eventNode.childNodeKey;
-                if (targetNodeKey) {
+                if (targetNodeKey && nodes[targetNodeKey]?.nodeType === "end") {
+                  completeAtEndNode(targetNodeKey, eventNode.nodeKey);
+                } else if (targetNodeKey) {
                   setCurrentNodeKey(targetNodeKey);
                   showDialogue(targetNodeKey, true); // 새 대화 로드 (내부에서 setIsHidden(false) 호출)
                   logHistory(`노드 이동: ${currentKey} → ${targetNodeKey} (이벤트 경유)`);
@@ -644,6 +660,8 @@ export default function SimulatorContainer({ startNodeKey, onClose }: SimulatorC
           // 텍스트 노드에서 바로 ConditionRouterNode로 이어지는 경우
           const routerWrapper = targetNextNode as ConditionRouterNodeWrapper;
           handleConditionRouter(routerWrapper);
+        } else if (targetNextNode?.nodeType === "end") {
+          completeAtEndNode(targetNextNodeKey, currentKey);
         }
       };
 
@@ -669,7 +687,7 @@ export default function SimulatorContainer({ startNodeKey, onClose }: SimulatorC
         onClose();
       });
     }
-  }, [currentNodeKey, nodes, handleOnExit, logHistory, onClose, showDialogue, handleConditionRouter]);
+  }, [currentNodeKey, nodes, handleOnExit, logHistory, onClose, showDialogue, handleConditionRouter, completeAtEndNode]);
 
   // 선택지 선택
   const handleSelectOption = useCallback((optionId: string) => {
@@ -717,7 +735,9 @@ export default function SimulatorContainer({ startNodeKey, onClose }: SimulatorC
                 onConfirm: () => {
                   setPendingEvent(null); // 스낵바 클리어
                   const targetNodeKey = eventNode.childNodeKey;
-                  if (targetNodeKey) {
+                  if (targetNodeKey && nodes[targetNodeKey]?.nodeType === "end") {
+                    completeAtEndNode(targetNodeKey, eventNode.nodeKey);
+                  } else if (targetNodeKey) {
                     setCurrentNodeKey(targetNodeKey);
                     showDialogue(targetNodeKey, true); // 새 대화 로드 (내부에서 setIsHidden(false) 호출)
                     logHistory(`노드 이동: ${currentKey} → ${targetNodeKey} (선택지 → 이벤트 → 대사)`);
@@ -754,6 +774,8 @@ export default function SimulatorContainer({ startNodeKey, onClose }: SimulatorC
             // 선택지에서 ConditionRouterNode로 이어지는 경우
             const routerWrapper = targetNextNode as ConditionRouterNodeWrapper;
             handleConditionRouter(routerWrapper);
+          } else if (targetNextNode?.nodeType === "end") {
+            completeAtEndNode(targetNextNodeKey, currentKey);
           }
         };
 
@@ -773,7 +795,7 @@ export default function SimulatorContainer({ startNodeKey, onClose }: SimulatorC
         }
       }
     }
-  }, [currentNodeKey, nodes, logHistory, onClose, showDialogue, handleConditionRouter]);
+  }, [currentNodeKey, nodes, logHistory, onClose, showDialogue, handleConditionRouter, completeAtEndNode]);
 
   // 스킵 요청 처리
   const handleRequestSkip = useCallback(() => {
@@ -865,7 +887,9 @@ export default function SimulatorContainer({ startNodeKey, onClose }: SimulatorC
                       onConfirm: () => {
                         setPendingEvent(null);
                         const nextNodeKey = eventWrapper.childNodeKey;
-                        if (nextNodeKey) {
+                        if (nextNodeKey && nodes[nextNodeKey]?.nodeType === "end") {
+                          completeAtEndNode(nextNodeKey, eventWrapper.nodeKey);
+                        } else if (nextNodeKey) {
                           setCurrentNodeKey(nextNodeKey);
                           showDialogue(nextNodeKey, true);
                           logHistory(`노드 이동: ${currentKey} → ${nextNodeKey} (InputDialogue → 이벤트 → 대사)`);
@@ -886,6 +910,8 @@ export default function SimulatorContainer({ startNodeKey, onClose }: SimulatorC
                 } else {
                   logHistory(`경고: ConditionRouterNode를 찾을 수 없습니다: ${target.targetKey}`);
                 }
+              } else if (target.targetType === "end") {
+                completeAtEndNode(target.targetKey, currentKey);
               }
             } else {
               logHistory(`InputDialogue에 nextTarget이 설정되지 않았습니다.`);
@@ -915,7 +941,7 @@ export default function SimulatorContainer({ startNodeKey, onClose }: SimulatorC
     return () => {
       window.removeEventListener("message", handleMessage);
     };
-  }, [handleNext, handleSelectOption, handleRequestSkip, logHistory, currentNodeKey, showDialogue, handleConditionRouter, nodes, onClose]);
+  }, [handleNext, handleSelectOption, handleRequestSkip, logHistory, currentNodeKey, showDialogue, handleConditionRouter, nodes, onClose, completeAtEndNode]);
 
   // 시작 노드 표시 (초기 로드 시에만 실행)
   useEffect(() => {
@@ -942,8 +968,12 @@ export default function SimulatorContainer({ startNodeKey, onClose }: SimulatorC
             eventKey,
             onConfirm: () => {
               setPendingEvent(null);
-              setCurrentNodeKey(eventNode.childNodeKey!);
-              showDialogue(eventNode.childNodeKey!, true); // onEnter는 이미 처리됨
+              if (eventNode.childNodeKey && nodes[eventNode.childNodeKey]?.nodeType === "end") {
+                completeAtEndNode(eventNode.childNodeKey, startNodeKey);
+              } else {
+                setCurrentNodeKey(eventNode.childNodeKey!);
+                showDialogue(eventNode.childNodeKey!, true); // onEnter는 이미 처리됨
+              }
             },
           });
           logHistory(`이벤트 노드에서 시작 (onEnter): ${eventKey} → ${eventNode.childNodeKey}`);
@@ -996,8 +1026,12 @@ export default function SimulatorContainer({ startNodeKey, onClose }: SimulatorC
               eventKey,
               onConfirm: () => {
                 setPendingEvent(null);
-                setCurrentNodeKey(eventNode.childNodeKey!);
-                showDialogue(eventNode.childNodeKey!, true); // onEnter는 이미 처리됨
+                if (eventNode.childNodeKey && nodes[eventNode.childNodeKey]?.nodeType === "end") {
+                  completeAtEndNode(eventNode.childNodeKey, sceneStartNodeKey);
+                } else {
+                  setCurrentNodeKey(eventNode.childNodeKey!);
+                  showDialogue(eventNode.childNodeKey!, true); // onEnter는 이미 처리됨
+                }
               },
             });
             logHistory(`씬 노드에서 시작 (이벤트 경유): ${startNodeKey} → ${sceneStartNodeKey} → ${eventNode.childNodeKey}`);
@@ -1023,6 +1057,11 @@ export default function SimulatorContainer({ startNodeKey, onClose }: SimulatorC
           return;
         }
 
+        if (sceneStartNode.nodeType === "end") {
+          completeAtEndNode(sceneStartNodeKey, startNodeKey);
+          return;
+        }
+
         // 기타 노드 타입
         logHistory(`경고: 씬의 시작 노드가 지원되지 않는 타입입니다: ${sceneStartNode.nodeType}`);
         onClose();
@@ -1042,11 +1081,16 @@ export default function SimulatorContainer({ startNodeKey, onClose }: SimulatorC
         return;
       }
 
+      if (startNode.nodeType === "end") {
+        completeAtEndNode(startNodeKey);
+        return;
+      }
+
       // 알 수 없는 노드 타입
       logHistory("경고: 알 수 없는 노드 타입입니다.");
       onClose();
     }
-  }, [startNodeKey, nodes, logHistory, onClose, handleConditionRouter, showDialogue]); // 초기 로드 시에만 실행
+  }, [startNodeKey, nodes, logHistory, onClose, handleConditionRouter, showDialogue, completeAtEndNode]); // 초기 로드 시에만 실행
 
   // 스낵바 확인 핸들러
   const handleSnackbarConfirm = useCallback(() => {

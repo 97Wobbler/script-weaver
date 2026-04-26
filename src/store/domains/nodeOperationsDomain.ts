@@ -1,4 +1,4 @@
-import type { EditorNodeWrapper, Dialogue, Scene, TemplateDialogues, TextDialogue, ChoiceDialogue, InputDialogue, ConditionRouterNodeWrapper, ConditionRouterNode, NodeWrapper } from "../../types/dialogue";
+import type { EditorNodeWrapper, Dialogue, Scene, TemplateDialogues, TextDialogue, ChoiceDialogue, InputDialogue, ConditionRouterNodeWrapper, ConditionRouterNode, NodeWrapper, EndNode, EndNodeWrapper } from "../../types/dialogue";
 import type { ICoreServices, ExtendedClipboardData, ConnectionInfo, DomainGetState, DomainSetState, INodeDomain, ILayoutDomain, IHistoryDomain } from "../types/editorTypes";
 import { useLocalizationStore } from "../localizationStore";
 import { cleanupUnusedKeysAfterDeletion } from "../../utils/keyCleanup";
@@ -248,6 +248,32 @@ export class NodeOperationsDomain {
     return nodeKey;
   }
 
+  createEndNode(label = "End", description = ""): string {
+    const validationResult = this.coreServices.validateNodeCountLimit();
+    if (!validationResult.isValid) {
+      return "";
+    }
+
+    const nodeKey = this.coreServices.generateNodeKey();
+    const position = this.layoutDomain.getNextNodePosition();
+    const end: EndNode = {
+      type: "end",
+      label,
+      description,
+    };
+
+    const node: EndNodeWrapper = {
+      nodeKey,
+      nodeType: "end",
+      end,
+      position,
+      hidden: false,
+    };
+
+    this.nodeDomain.addNode(node);
+    return nodeKey;
+  }
+
   // === 자동 생성/연결 (2개) ===
 
   /**
@@ -386,20 +412,18 @@ export class NodeOperationsDomain {
     const state = this.getState();
     // v3.0: nodes 맵에서 직접 조회
     const nodeWrapper = state.nodes[nodeKey];
-    if (!nodeWrapper || nodeWrapper.nodeType !== "dialogue") return "";
-
-    const originalNode = nodeWrapper as EditorNodeWrapper;
+    if (!nodeWrapper) return "";
 
     // 임시로 클립보드에 저장하고 붙여넣기 (단일 노드는 연결 없음)
     const originalClipboard = { ...clipboardData };
     clipboardData = {
-      nodes: [originalNode],
+      nodes: [nodeWrapper],
       connections: [],
     };
 
     this.pasteNodes({
-      x: originalNode.position.x + 50,
-      y: originalNode.position.y + 50,
+      x: nodeWrapper.position.x + 50,
+      y: nodeWrapper.position.y + 50,
     });
 
     // 클립보드 복원
@@ -414,8 +438,8 @@ export class NodeOperationsDomain {
    * 선택된 노드들 삭제
    */
   deleteSelectedNodes(): void {
-    const { targetKeys, currentScene } = this._getNodesForDeletion();
-    if (targetKeys.length === 0 || !currentScene) {
+    const { targetKeys } = this._getNodesForDeletion();
+    if (targetKeys.length === 0) {
       return;
     }
 

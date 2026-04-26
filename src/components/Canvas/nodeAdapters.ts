@@ -1,6 +1,7 @@
 import type { Edge, Node } from "reactflow";
 import type {
   ConditionRouterNodeWrapper,
+  EndNodeWrapper,
   EditorNodeWrapper,
   EventNodeWrapper,
   NodeWrapper,
@@ -85,6 +86,19 @@ export const convertEventNodeToReactFlowNode = (wrapper: EventNodeWrapper, selec
   },
 });
 
+export const convertEndNodeToReactFlowNode = (wrapper: EndNodeWrapper, selectedKey?: string): Node => ({
+  id: wrapper.nodeKey,
+  type: "endNode",
+  position: wrapper.position,
+  selected: wrapper.nodeKey === selectedKey,
+  className: "sw-node-animated",
+  data: {
+    nodeKey: wrapper.nodeKey,
+    label: wrapper.end.label,
+    description: wrapper.end.description,
+  },
+});
+
 const withSelectionAndVisibility = (
   node: Node,
   wrapper: NodeWrapper,
@@ -122,6 +136,7 @@ export const buildCanvasGraph = (
   const conditionRouterWrappers = wrappers.filter(
     (node): node is ConditionRouterNodeWrapper => node.nodeType === "condition-router"
   );
+  const endWrappers = wrappers.filter((node): node is EndNodeWrapper => node.nodeType === "end");
 
   const dialogueNodes = nodeWrappers.map((wrapper) =>
     withSelectionAndVisibility(convertDialogueNodeToReactFlowNode(wrapper, selectedNodeKey), wrapper, selectedNodeKey, safeSelectedNodeKeys)
@@ -140,8 +155,11 @@ export const buildCanvasGraph = (
       safeSelectedNodeKeys
     )
   );
+  const endNodes = endWrappers.map((wrapper) =>
+    withSelectionAndVisibility(convertEndNodeToReactFlowNode(wrapper, selectedNodeKey), wrapper, selectedNodeKey, safeSelectedNodeKeys)
+  );
 
-  const allNodes = [...dialogueNodes, ...sceneNodes, ...eventNodes, ...conditionRouterNodes];
+  const allNodes = [...dialogueNodes, ...sceneNodes, ...eventNodes, ...conditionRouterNodes, ...endNodes];
   const allEdges = [
     ...generateDialogueEdges(nodeWrappers),
     ...generateSceneEdges(sceneWrappers),

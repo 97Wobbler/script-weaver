@@ -5,7 +5,7 @@ export const DialogueSpeedSchema = z.enum(["SLOW", "NORMAL", "FAST"]);
 
 // v3.0: 통합 타겟 타입 스키마
 export const DialogueTargetSchema = z.object({
-  targetType: z.enum(["event", "dialogue", "condition-router"]),
+  targetType: z.enum(["event", "dialogue", "condition-router", "end"]),
   targetKey: z.string(),
   description: z.string().optional(),
 }).passthrough();
@@ -119,6 +119,23 @@ export const ConditionRouterNodeWrapperSchema = z.object({
   hidden: z.boolean().optional(),
 }).passthrough();
 
+export const EndNodeSchema = z.object({
+  type: z.literal("end"),
+  label: z.string().optional(),
+  description: z.string().optional(),
+}).passthrough();
+
+export const EndNodeWrapperSchema = z.object({
+  nodeKey: z.string(),
+  nodeType: z.literal("end"),
+  end: EndNodeSchema,
+  position: z.object({
+    x: z.number(),
+    y: z.number(),
+  }),
+  hidden: z.boolean().optional(),
+}).passthrough();
+
 // 에디터 노드 래퍼 스키마
 export const EditorNodeWrapperSchema = z.object({
   nodeKey: z.string(),
@@ -159,6 +176,7 @@ export const NodeWrapperSchema = z.discriminatedUnion("nodeType", [
   SceneNodeWrapperSchema,
   EventNodeWrapperSchema,
   ConditionRouterNodeWrapperSchema,
+  EndNodeWrapperSchema,
 ]);
 
 export const NodeMapSchema = z.record(z.string(), NodeWrapperSchema);

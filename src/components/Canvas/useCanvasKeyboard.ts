@@ -99,11 +99,13 @@ export const useCanvasKeyboard = () => {
           const sceneKeysToDelete = keysArray.filter((key) => nodesMap[key]?.nodeType === "scene");
           const eventKeysToDelete = keysArray.filter((key) => nodesMap[key]?.nodeType === "event");
           const conditionRouterKeysToDelete = keysArray.filter((key) => nodesMap[key]?.nodeType === "condition-router");
+          const endKeysToDelete = keysArray.filter((key) => nodesMap[key]?.nodeType === "end");
           const dialogueKeysToDelete = keysArray.filter((key) => nodesMap[key]?.nodeType === "dialogue");
 
           sceneKeysToDelete.forEach((key) => state.deleteSceneNode(key));
           eventKeysToDelete.forEach((key) => state.deleteEventNode(key));
           conditionRouterKeysToDelete.forEach((key) => state.deleteConditionRouterNode(key));
+          endKeysToDelete.forEach((key) => state.deleteEndNode(key));
 
           if (dialogueKeysToDelete.length > 0) {
             selectMultipleNodes(dialogueKeysToDelete);
@@ -130,11 +132,13 @@ export const useCanvasKeyboard = () => {
           const sceneKeysToDelete = targetKeys.filter((key) => nodesMap[key]?.nodeType === "scene");
           const eventKeysToDelete = targetKeys.filter((key) => nodesMap[key]?.nodeType === "event");
           const conditionRouterKeysToDelete = targetKeys.filter((key) => nodesMap[key]?.nodeType === "condition-router");
+          const endKeysToDelete = targetKeys.filter((key) => nodesMap[key]?.nodeType === "end");
           const dialogueKeysToDelete = targetKeys.filter((key) => nodesMap[key]?.nodeType === "dialogue");
 
           sceneKeysToDelete.forEach((key) => store.deleteSceneNode(key));
           eventKeysToDelete.forEach((key) => store.deleteEventNode(key));
           conditionRouterKeysToDelete.forEach((key) => store.deleteConditionRouterNode(key));
+          endKeysToDelete.forEach((key) => store.deleteEndNode(key));
 
           if (dialogueKeysToDelete.length > 0) {
             selectMultipleNodes(dialogueKeysToDelete);
@@ -142,10 +146,10 @@ export const useCanvasKeyboard = () => {
           }
 
           const totalDeleted =
-            sceneKeysToDelete.length + eventKeysToDelete.length + conditionRouterKeysToDelete.length + dialogueKeysToDelete.length;
+            sceneKeysToDelete.length + eventKeysToDelete.length + conditionRouterKeysToDelete.length + endKeysToDelete.length + dialogueKeysToDelete.length;
           if (store.showToast && totalDeleted > 0) {
             store.showToast(
-              `삭제됨 — 씬: ${sceneKeysToDelete.length}, 이벤트: ${eventKeysToDelete.length}, 조건: ${conditionRouterKeysToDelete.length}, 대화: ${dialogueKeysToDelete.length}`,
+              `삭제됨 — 씬: ${sceneKeysToDelete.length}, 이벤트: ${eventKeysToDelete.length}, 조건: ${conditionRouterKeysToDelete.length}, 종료: ${endKeysToDelete.length}, 대화: ${dialogueKeysToDelete.length}`,
               "success"
             );
           }

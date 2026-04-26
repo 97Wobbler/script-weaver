@@ -726,6 +726,15 @@ export interface INodeOperationsDomain {
    */
   createConditionRouterNode(): string;
 
+  /**
+   * 새 명시적 종료 노드를 생성합니다.
+   *
+   * @param label - 캔버스 표시 라벨
+   * @param description - 기획자용 설명
+   * @returns 생성된 노드 키
+   */
+  createEndNode(label?: string, description?: string): string;
+
   // ===== 자동 생성/연결 =====
 
   /**
@@ -1102,6 +1111,11 @@ export interface IEditorStore extends EditorState, IProjectDomain, IHistoryDomai
 
   // ===== ConditionRouter 노드 관련 함수 =====
   deleteConditionRouterNode: (nodeKey: string) => void;
+
+  // ===== End 노드 관련 함수 =====
+  createEndNode: (label?: string, description?: string) => string;
+  updateEndNode: (nodeKey: string, label: string, description?: string) => void;
+  deleteEndNode: (nodeKey: string) => void;
 }
 
 /**

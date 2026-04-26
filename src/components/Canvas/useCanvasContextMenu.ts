@@ -89,6 +89,8 @@ export const useCanvasContextMenu = ({ onStartSimulation }: UseCanvasContextMenu
       store.deleteConditionRouterNode(contextMenu.targetNodeId);
     } else if (node.nodeType === "dialogue") {
       store.deleteNode(contextMenu.targetNodeId);
+    } else if (node.nodeType === "end") {
+      store.deleteEndNode(contextMenu.targetNodeId);
     }
 
     closeContextMenu();

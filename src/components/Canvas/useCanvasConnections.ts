@@ -1,7 +1,15 @@
 import { useCallback } from "react";
 import type { Connection } from "reactflow";
 import { useEditorStore } from "../../store/editorStore";
-import type { ConditionRouterNodeWrapper, EditorNodeWrapper, EventNodeWrapper } from "../../types/dialogue";
+import type { ConditionRouterNodeWrapper, DialogueTarget, EditorNodeWrapper, EventNodeWrapper, NodeWrapper } from "../../types/dialogue";
+
+const getTargetType = (node: NodeWrapper): DialogueTarget["targetType"] | null => {
+  if (node.nodeType === "dialogue" || node.nodeType === "event" || node.nodeType === "condition-router" || node.nodeType === "end") {
+    return node.nodeType === "condition-router" ? "condition-router" : node.nodeType;
+  }
+
+  return null;
+};
 
 export const useCanvasConnections = () => {
   const { connectNodes, pushToHistory } = useEditorStore();
@@ -36,13 +44,9 @@ export const useCanvasConnections = () => {
         const sourceWrapper = sourceNode as EditorNodeWrapper;
         if (sourceWrapper.dialogue.type !== "input") return;
 
-        let targetType: "event" | "dialogue" | "condition-router";
-        if (targetNode.nodeType === "event") {
-          targetType = "event";
-        } else if (targetNode.nodeType === "condition-router") {
-          targetType = "condition-router";
-        } else {
-          targetType = "dialogue";
+        const targetType = getTargetType(targetNode);
+        if (!targetType) {
+          return;
         }
 
         const updated = {
@@ -64,11 +68,12 @@ export const useCanvasConnections = () => {
         const targetNode = state.nodes[connection.target];
         if (!targetNode) return;
 
-        const isTargetEvent = targetNode.nodeType === "event";
+        const targetType = getTargetType(targetNode);
+        if (!targetType || targetType === "condition-router") return;
         const updated = {
           ...sourceWrapper.dialogue,
           onTrySkipTarget: {
-            targetType: isTargetEvent ? "event" : "dialogue",
+            targetType,
             targetKey: connection.target,
           },
         } as EditorNodeWrapper["dialogue"];
@@ -93,7 +98,10 @@ export const useCanvasConnections = () => {
         }
 
         const routerNode = sourceNode as ConditionRouterNodeWrapper;
-        const targetType = targetNode.nodeType === "event" ? "event" : "dialogue";
+        const targetType = getTargetType(targetNode);
+        if (!targetType || targetType === "condition-router") {
+          return;
+        }
         let updatedRouter = routerNode.router;
 
         if (connection.sourceHandle === "default-next-target") {
@@ -153,7 +161,7 @@ export const useCanvasConnections = () => {
         if (!sourceNode || sourceNode.nodeType !== "event") {
           return;
         }
-        if (!targetNode || targetNode.nodeType !== "dialogue") {
+        if (!targetNode || (targetNode.nodeType !== "dialogue" && targetNode.nodeType !== "end")) {
           return;
         }
 

@@ -8,6 +8,7 @@ import type {
   SceneNodeWrapper,
   EventNodeWrapper,
   ConditionRouterNodeWrapper,
+  EndNodeWrapper,
 } from "../types/dialogue";
 import type { LocalizationData } from "../store/localizationStore";
 import {
@@ -24,7 +25,9 @@ import {
 // STORY-000: 새로운 Export 형식 타입 정의
 // 게임 엔진에서 사용하는 Dialogue 형식 (로컬라이징 키 사용)
 export interface GameDialogue {
-  type: "text" | "choice" | "input" | "condition-router";
+  type: "text" | "choice" | "input" | "condition-router" | "end";
+  label?: string;
+  description?: string;
   speakerKey?: string; // Export 시에는 speakerKeyRef → speakerKey
   textKey?: string; // Export 시에는 textKeyRef → textKey
   characterImages?: {
@@ -185,11 +188,13 @@ function separateNodesByType(nodes: { [nodeKey: string]: NodeWrapper }): {
   dialogueNodes: EditorNodeWrapper[];
   eventNodes: EventNodeWrapper[];
   conditionRouterNodes: ConditionRouterNodeWrapper[];
+  endNodes: EndNodeWrapper[];
 } {
   const sceneNodes: SceneNodeWrapper[] = [];
   const dialogueNodes: EditorNodeWrapper[] = [];
   const eventNodes: EventNodeWrapper[] = [];
   const conditionRouterNodes: ConditionRouterNodeWrapper[] = [];
+  const endNodes: EndNodeWrapper[] = [];
 
   Object.values(nodes).forEach((node) => {
     if (node.nodeType === "scene") {
@@ -200,10 +205,12 @@ function separateNodesByType(nodes: { [nodeKey: string]: NodeWrapper }): {
       eventNodes.push(node as EventNodeWrapper);
     } else if (node.nodeType === "condition-router") {
       conditionRouterNodes.push(node as ConditionRouterNodeWrapper);
+    } else if (node.nodeType === "end") {
+      endNodes.push(node as EndNodeWrapper);
     }
   });
 
-  return { sceneNodes, dialogueNodes, eventNodes, conditionRouterNodes };
+  return { sceneNodes, dialogueNodes, eventNodes, conditionRouterNodes, endNodes };
 }
 
 /**
@@ -257,6 +264,12 @@ function buildNodeIdMapping(
 } {
   const nodeIdMapping: NodeIdMapping = {};
   const sceneToNodes: Record<string, EditorNodeWrapper[]> = {};
+
+  Object.values(nodes).forEach((node) => {
+    if (node.nodeType === "end") {
+      nodeIdMapping[node.nodeKey] = node.nodeKey;
+    }
+  });
 
   // 각 씬에 속한 노드 찾기 (startNodeKey부터 BFS로 탐색)
   sceneNodes.forEach((sceneNode) => {
@@ -426,7 +439,7 @@ function buildExportNodes(
       // v3.0: nextTarget → Export JSON 변환
       if (dialogue.nextTarget) {
         const target = dialogue.nextTarget;
-        if (target.targetType === "dialogue") {
+        if (target.targetType === "dialogue" || target.targetType === "end") {
           // 대화 노드로 연결 → nextNodeKey로 변환
           nodeData.nextNodeKey = nodeIdMapping[target.targetKey] || target.targetKey;
         } else if (target.targetType === "event") {
@@ -547,7 +560,7 @@ function buildConditionRouterExportNodes(
       // nextTarget → Export JSON 변환
       if (condition.nextTarget) {
         const target = condition.nextTarget;
-        if (target.targetType === "dialogue") {
+        if (target.targetType === "dialogue" || target.targetType === "end") {
           // 대화 노드로 연결 → nextNodeKey로 변환
           conditionData.nextNodeKey = nodeIdMapping[target.targetKey] || target.targetKey;
         } else if (target.targetType === "event") {
@@ -576,7 +589,7 @@ function buildConditionRouterExportNodes(
     // defaultNextTarget 변환
     if (router.defaultNextTarget) {
       const target = router.defaultNextTarget;
-      if (target.targetType === "dialogue") {
+      if (target.targetType === "dialogue" || target.targetType === "end") {
         // 대화 노드로 연결 → defaultNextNodeKey로 변환
         nodeData.defaultNextNodeKey = nodeIdMapping[target.targetKey] || target.targetKey;
       } else if (target.targetType === "event") {
@@ -601,6 +614,24 @@ function buildConditionRouterExportNodes(
   return exportNodes;
 }
 
+function buildEndExportNodes(
+  endNodes: EndNodeWrapper[],
+  nodeIdMapping: NodeIdMapping
+): GameDialogueExport["nodes"] {
+  const exportNodes: GameDialogueExport["nodes"] = {};
+
+  endNodes.forEach((nodeWrapper) => {
+    const exportId = nodeIdMapping[nodeWrapper.nodeKey] || nodeWrapper.nodeKey;
+    exportNodes[exportId] = {
+      type: "end",
+      label: nodeWrapper.end.label || "End",
+      description: nodeWrapper.end.description || undefined,
+    };
+  });
+
+  return exportNodes;
+}
+
 // STORY-000: 게임에서 사용할 최종 JSON 형식 생성 (새 구조: scenes/nodes 분리)
 export const exportToGameJSON = (
   nodes: { [nodeKey: string]: NodeWrapper },
@@ -608,7 +639,7 @@ export const exportToGameJSON = (
 ): string => {
   try {
     // 1. 노드 타입별 분리
-    const { sceneNodes, dialogueNodes, eventNodes, conditionRouterNodes } =
+    const { sceneNodes, dialogueNodes, eventNodes, conditionRouterNodes, endNodes } =
       separateNodesByType(nodes);
 
     // 2. 씬별 노드 그룹화 및 ID 변환 맵 생성
@@ -658,9 +689,10 @@ export const exportToGameJSON = (
       nodes,
       eventNodeMap
     );
+    const endExportNodes = buildEndExportNodes(endNodes, nodeIdMapping);
 
-    // 5. 최종 Export 구조 생성 (dialogue + conditionRouter 병합)
-    const allExportNodes = { ...dialogueExportNodes, ...conditionRouterExportNodes };
+    // 5. 최종 Export 구조 생성 (dialogue + conditionRouter + end 병합)
+    const allExportNodes = { ...dialogueExportNodes, ...conditionRouterExportNodes, ...endExportNodes };
     const gameData: GameDialogueExport = {
       scenes,
       nodes: allExportNodes,

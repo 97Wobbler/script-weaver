@@ -667,7 +667,7 @@ export class LayoutDomain implements ILayoutDomain {
       const targetNode = nodes[targetKey];
       if (!targetNode) return;
 
-      if (targetNode.nodeType === "dialogue" || targetNode.nodeType === "condition-router") {
+      if (targetNode.nodeType === "dialogue" || targetNode.nodeType === "condition-router" || targetNode.nodeType === "end") {
         related.add(targetKey);
         findRelated(targetKey, depth + 1);
         return;

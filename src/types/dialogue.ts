@@ -9,7 +9,7 @@ export type DialogueSpeed = (typeof DialogueSpeed)[keyof typeof DialogueSpeed];
 
 // v3.0: 통합 타겟 타입 (모든 노드의 "다음으로 가는 곳"을 통일)
 export interface DialogueTarget {
-  targetType: "event" | "dialogue" | "condition-router";
+  targetType: "event" | "dialogue" | "condition-router" | "end";
   targetKey: string;
   description?: string; // 기획자용 메모
 }
@@ -112,10 +112,17 @@ export interface ConditionRouterNode {
   position: { x: number; y: number }; // 캔버스 좌표
 }
 
+// v3.1: 명시적 종료 노드
+export interface EndNode {
+  type: "end";
+  label?: string;
+  description?: string;
+}
+
 // 기본 노드 래퍼 (모든 노드의 공통 속성)
 export interface BaseNodeWrapper {
   nodeKey: string;
-  nodeType: "dialogue" | "scene" | "event" | "condition-router";
+  nodeType: "dialogue" | "scene" | "event" | "condition-router" | "end";
   position: { x: number; y: number };
   hidden?: boolean;
 }
@@ -145,8 +152,13 @@ export interface ConditionRouterNodeWrapper extends BaseNodeWrapper {
   router: ConditionRouterNode;
 }
 
+export interface EndNodeWrapper extends BaseNodeWrapper {
+  nodeType: "end";
+  end: EndNode;
+}
+
 // 노드 유니온 타입 (타입 가드용)
-export type NodeWrapper = EditorNodeWrapper | SceneNodeWrapper | EventNodeWrapper | ConditionRouterNodeWrapper;
+export type NodeWrapper = EditorNodeWrapper | SceneNodeWrapper | EventNodeWrapper | ConditionRouterNodeWrapper | EndNodeWrapper;
 
 // ===== 레거시 타입 (하위 호환성 - 추후 제거 예정) =====
 /** @deprecated v3.0에서 제거됨. NodeWrapper 사용 권장 */
