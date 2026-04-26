@@ -341,7 +341,7 @@ tasks:
     name: "Callback key management UI"
     blocked_by: [E12-01]
     human_gate: null
-    done: false
+    done: true
     category: feat
     spec: |
       Implement the automatic UI subset of BMAD STORY-020.

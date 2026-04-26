@@ -28,6 +28,11 @@ export interface CallbackKeyInventoryItem {
   usages: CallbackKeyUsageLocation[];
 }
 
+export interface CallbackKeyFilterOptions {
+  searchTerm: string;
+  type: CallbackKeyInventoryType | "all";
+}
+
 type InventoryItemDraft = CallbackKeyInventoryItem & {
   usageIds: Set<string>;
 };
@@ -300,4 +305,36 @@ export function inventoryCallbackKeys(
         a.type.localeCompare(b.type) ||
         (a.description || "").localeCompare(b.description || "")
     );
+}
+
+export function filterCallbackKeyInventory(
+  inventory: CallbackKeyInventoryItem[],
+  filters: CallbackKeyFilterOptions
+): CallbackKeyInventoryItem[] {
+  const searchTerm = filters.searchTerm.trim().toLowerCase();
+
+  return inventory.filter((item) => {
+    if (filters.type !== "all" && item.type !== filters.type) {
+      return false;
+    }
+
+    if (!searchTerm) {
+      return true;
+    }
+
+    const searchable = [
+      item.key,
+      item.type,
+      item.description || "",
+      ...item.usages.flatMap((usage) => [
+        usage.nodeKey,
+        usage.field,
+        usage.relatedNodeKey || "",
+      ]),
+    ]
+      .join(" ")
+      .toLowerCase();
+
+    return searchable.includes(searchTerm);
+  });
 }

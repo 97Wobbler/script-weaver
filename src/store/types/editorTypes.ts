@@ -1079,6 +1079,12 @@ export interface IDependencyContainer {
  */
 export type Optional<T, K extends keyof T> = Omit<T, K> & Partial<Pick<T, K>>;
 
+export interface RenameCallbackKeyResult {
+  success: boolean;
+  count: number;
+  message?: string;
+}
+
 // ===== 통합 스토어 인터페이스 =====
 
 /**
@@ -1108,6 +1114,7 @@ export interface IEditorStore extends EditorState, IProjectDomain, IHistoryDomai
   createEventNode: (eventKey: string, description?: string) => string;
   updateEventNode: (nodeKey: string, eventKey: string, description?: string) => void;
   deleteEventNode: (nodeKey: string) => void;
+  renameCallbackKey: (oldKey: string, newKey: string) => RenameCallbackKeyResult;
 
   // ===== ConditionRouter 노드 관련 함수 =====
   deleteConditionRouterNode: (nodeKey: string) => void;

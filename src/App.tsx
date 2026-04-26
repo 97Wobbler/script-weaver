@@ -3,6 +3,7 @@ import "./App.css";
 import Canvas from "./components/Canvas";
 import PropertyPanel from "./components/PropertyPanel";
 import LocalizationTab from "./components/LocalizationTab";
+import CallbackKeysTab from "./components/CallbackKeysTab";
 import { useLocalizationStore } from "./store/localizationStore";
 import LocalizationTools from "./components/LocalizationTools";
 import { useEditorStore } from "./store/editorStore";
@@ -24,6 +25,7 @@ import {
   ShareIcon,
   TrashIcon,
   StopCircleIcon,
+  KeyIcon,
 } from "@heroicons/react/24/outline";
 
 // 전역 토스트 상태 타입
@@ -33,7 +35,7 @@ interface ToastState {
   type: "success" | "info" | "warning";
 }
 
-type MainTabType = "editor" | "localization";
+type MainTabType = "editor" | "localization" | "callbackKeys";
 
 function App() {
   const [activeTab, setActiveTab] = useState<MainTabType>("editor");
@@ -362,6 +364,15 @@ function App() {
                 }`}>
                 로컬라이징
               </button>
+              <button
+                onClick={() => handleTabChange("callbackKeys")}
+                className={`py-2 px-1 border-b-2 font-medium text-sm ${
+                  activeTab === "callbackKeys"
+                    ? "border-[var(--sw-color-primary)] text-[var(--sw-color-primary)]"
+                    : "border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300"
+                }`}>
+                콜백 키
+              </button>
             </nav>
           </div>
 
@@ -508,9 +519,21 @@ function App() {
                 </div>
               </div>
             </div>
-          ) : (
+          ) : activeTab === "localization" ? (
             // 로컬라이징 탭용 도구들
             <LocalizationTools showToast={showToast} />
+          ) : (
+            <div className="space-y-4">
+              <div>
+                <h3 className="text-sm font-medium text-gray-900 mb-2">개발 도구</h3>
+                <div className="space-y-2">
+                  <div className="w-full sw-btn flex items-center gap-1.5 text-gray-600">
+                    <KeyIcon className="w-4 h-4" />
+                    콜백 키
+                  </div>
+                </div>
+              </div>
+            </div>
           )}
         </aside>
 
@@ -540,6 +563,10 @@ function App() {
 
             {activeTab === "localization" && (
               <LocalizationTab showToast={showToast} />
+            )}
+
+            {activeTab === "callbackKeys" && (
+              <CallbackKeysTab showToast={showToast} />
             )}
           </div>
         </div>
