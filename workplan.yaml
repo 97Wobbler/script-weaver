@@ -45,7 +45,7 @@ tasks:
     name: "Implement contextual localization key generation"
     blocked_by: [E8-01]
     human_gate: null
-    done: false
+    done: true
     category: feat
     spec: |
       Implement STORY-016's new key naming policy in the existing localization flow.

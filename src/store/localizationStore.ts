@@ -15,6 +15,11 @@ export interface KeyGenerationResult {
   conflictingNodes?: string[]; // 같은 키를 사용하는 노드들
 }
 
+export interface KeyGenerationContext {
+  templateKey?: string;
+  sceneKey?: string;
+}
+
 // 키 수정 옵션
 export interface KeyUpdateOption {
   updateAll: boolean; // true: 모든 텍스트 함께 변경, false: 새 키로 분리
@@ -51,9 +56,9 @@ interface LocalizationStore {
   deleteKey: (key: string) => void;
 
   // 키 자동 생성 시스템 (숫자 ID 기반)
-  generateSpeakerKey: (speakerName: string) => KeyGenerationResult;
-  generateTextKey: (text: string) => KeyGenerationResult;
-  generateChoiceKey: (text: string) => KeyGenerationResult;
+  generateSpeakerKey: (speakerName: string, context?: KeyGenerationContext) => KeyGenerationResult;
+  generateTextKey: (text: string, context?: KeyGenerationContext) => KeyGenerationResult;
+  generateChoiceKey: (text: string, context?: KeyGenerationContext) => KeyGenerationResult;
 
   // 중복 텍스트 감지
   findExistingKey: (text: string) => string | null;
@@ -95,6 +100,62 @@ const createChoiceKey = (id: number): string => {
   return `choice_${id}`;
 };
 
+const normalizeKeySegment = (value: string | undefined): string | undefined => {
+  const normalized = (value || "")
+    .trim()
+    .toLowerCase()
+    .replace(/[\s./-]+/g, "_")
+    .replace(/[^a-z0-9_]/g, "")
+    .replace(/_+/g, "_")
+    .replace(/^_+|_+$/g, "");
+
+  return normalized || undefined;
+};
+
+const resolveEditorState = (editorRef: LocalizationStore["editorStoreRef"]): EditorStateView | undefined => {
+  if (!editorRef) return undefined;
+  const hasGetter = typeof (editorRef as { getState?: () => EditorStateView }).getState === "function";
+  return hasGetter
+    ? (editorRef as { getState: () => EditorStateView }).getState()
+    : (editorRef as EditorStateView);
+};
+
+const resolveKeyContext = (
+  explicitContext: KeyGenerationContext | undefined,
+  editorRef: LocalizationStore["editorStoreRef"]
+): { templateKey?: string; sceneKey?: string } => {
+  const editorState = resolveEditorState(editorRef);
+  const templateCandidate =
+    explicitContext?.templateKey ||
+    (editorState?.currentTemplate && editorState.currentTemplate !== "default" ? editorState.currentTemplate : undefined) ||
+    editorState?.templateName;
+  const sceneCandidate =
+    explicitContext?.sceneKey ||
+    editorState?.currentScene ||
+    "main";
+
+  return {
+    templateKey: normalizeKeySegment(templateCandidate),
+    sceneKey: normalizeKeySegment(sceneCandidate),
+  };
+};
+
+const createScopedKey = (
+  localizationData: LocalizationData,
+  prefix: string,
+  kind: "npc" | "line" | "choice"
+): string => {
+  const keyPrefix = `${prefix}_${kind}_`;
+  const maxId = Object.keys(localizationData).reduce((max, key) => {
+    if (!key.startsWith(keyPrefix)) return max;
+    const suffix = key.slice(keyPrefix.length);
+    if (!/^\d+$/.test(suffix)) return max;
+    return Math.max(max, Number(suffix));
+  }, 0);
+
+  return `${keyPrefix}${maxId + 1}`;
+};
+
 export const useLocalizationStore = create<LocalizationStore>()(
   persist(
     (set, get) => ({
@@ -127,7 +188,7 @@ export const useLocalizationStore = create<LocalizationStore>()(
           return { localizationData: newData };
         }),
 
-      generateSpeakerKey: (speakerName) => {
+      generateSpeakerKey: (speakerName, context) => {
         const state = get();
         const existingKey = get().findExistingKey(speakerName);
 
@@ -139,8 +200,11 @@ export const useLocalizationStore = create<LocalizationStore>()(
           };
         }
 
+        const resolvedContext = resolveKeyContext(context, state.editorStoreRef);
         const nextId = state.lastSpeakerId + 1;
-        const newKey = createSpeakerKey(nextId);
+        const newKey = resolvedContext.templateKey
+          ? createScopedKey(state.localizationData, resolvedContext.templateKey, "npc")
+          : createSpeakerKey(nextId);
 
         // ID 증가
         set((prevState) => ({
@@ -154,7 +218,7 @@ export const useLocalizationStore = create<LocalizationStore>()(
         };
       },
 
-      generateTextKey: (text) => {
+      generateTextKey: (text, context) => {
         const state = get();
         const existingKey = get().findExistingKey(text);
 
@@ -166,8 +230,11 @@ export const useLocalizationStore = create<LocalizationStore>()(
           };
         }
 
+        const resolvedContext = resolveKeyContext(context, state.editorStoreRef);
         const nextId = state.lastLineId + 1;
-        const newKey = createTextKey(nextId);
+        const newKey = resolvedContext.templateKey && resolvedContext.sceneKey
+          ? createScopedKey(state.localizationData, `${resolvedContext.templateKey}_${resolvedContext.sceneKey}`, "line")
+          : createTextKey(nextId);
 
         // ID 증가
         set((prevState) => ({
@@ -181,7 +248,7 @@ export const useLocalizationStore = create<LocalizationStore>()(
         };
       },
 
-      generateChoiceKey: (text) => {
+      generateChoiceKey: (text, context) => {
         const state = get();
         const existingKey = get().findExistingKey(text);
 
@@ -193,8 +260,11 @@ export const useLocalizationStore = create<LocalizationStore>()(
           };
         }
 
+        const resolvedContext = resolveKeyContext(context, state.editorStoreRef);
         const nextId = state.lastChoiceId + 1;
-        const newKey = createChoiceKey(nextId);
+        const newKey = resolvedContext.templateKey && resolvedContext.sceneKey
+          ? createScopedKey(state.localizationData, `${resolvedContext.templateKey}_${resolvedContext.sceneKey}`, "choice")
+          : createChoiceKey(nextId);
 
         // ID 증가
         set((prevState) => ({
@@ -226,10 +296,35 @@ export const useLocalizationStore = create<LocalizationStore>()(
         const editorState: EditorStateView = hasGetter
           ? (editorRef as { getState: () => EditorStateView }).getState()
           : (editorRef as EditorStateView);
+        const nodes: string[] = [];
+        const nodeMap = editorState?.nodes || {};
+        Object.entries(nodeMap).forEach(([nodeKey, nodeWrapper]) => {
+          const node = nodeWrapper as { nodeType?: string; dialogue?: EditorNodeWrapper["dialogue"] };
+          if (node.nodeType !== "dialogue" || !node.dialogue) return;
+
+          const dialogue = node.dialogue;
+
+          if (dialogue.speakerKeyRef === key) {
+            nodes.push(`${nodeKey} (화자)`);
+          }
+
+          if (dialogue.textKeyRef === key) {
+            nodes.push(`${nodeKey} (내용)`);
+          }
+
+          if (dialogue.type === "choice" && dialogue.choices) {
+            Object.entries(dialogue.choices).forEach(([choiceKey, choice]) => {
+              if (choice.textKeyRef === key) {
+                nodes.push(`${nodeKey} (선택지: ${choiceKey})`);
+              }
+            });
+          }
+        });
+
+        if (nodes.length > 0) return nodes;
+
         const templateData = editorState?.templateData as TemplateDialogues | undefined;
         if (!templateData) return [];
-
-        const nodes: string[] = [];
 
         Object.entries(templateData).forEach(([templateKey, template]) => {
           Object.entries(template).forEach(([sceneKey, scene]) => {
