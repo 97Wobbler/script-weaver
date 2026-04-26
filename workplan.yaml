@@ -323,7 +323,7 @@ tasks:
     name: "Callback key inventory service"
     blocked_by: [E9-01]
     human_gate: null
-    done: false
+    done: true
     category: feat
     spec: |
       Implement the data/service foundation for BMAD STORY-020.
