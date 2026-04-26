@@ -222,7 +222,7 @@ tasks:
     name: "Refactoring plan for Canvas App and PropertyPanel"
     blocked_by: [E10-03]
     human_gate: approve
-    done: false
+    done: true
     category: refactor
     spec: |
       Prepare BMAD STORY-012 for safe execution.
