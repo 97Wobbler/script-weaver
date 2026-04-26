@@ -83,6 +83,32 @@ interface PendingEvent {
   onConfirm: () => void;
 }
 
+interface SimulatorDialogueData {
+  type: "text" | "choice" | "input";
+  speakerKey?: string;
+  textKey?: string;
+  nextNodeKey?: string;
+  isSkippable?: boolean;
+  speed?: string;
+  choices?: Record<
+    string,
+    {
+      textKey: string;
+      nextNodeKey: string;
+      onSelectCallbackKey?: string;
+      params?: unknown[];
+    }
+  >;
+  shuffle?: boolean;
+  placeholder?: string;
+  maxLength?: number;
+  pattern?: string;
+  characterImages?: {
+    left?: { imageUrl: string };
+    right?: { imageUrl: string };
+  };
+}
+
 export default function SimulatorContainer({ startNodeKey, onClose }: SimulatorContainerProps) {
   const { nodes } = useEditorStore();
   const localizationStore = useLocalizationStore();
@@ -119,7 +145,7 @@ export default function SimulatorContainer({ startNodeKey, onClose }: SimulatorC
     const localizationData = localizationStore.localizationData;
 
     // dialogue.html 형식으로 변환
-    const dialogueData: any = {
+    const dialogueData: SimulatorDialogueData = {
       type: dialogue.type,
     };
 
@@ -155,13 +181,14 @@ export default function SimulatorContainer({ startNodeKey, onClose }: SimulatorC
 
     // ChoiceDialogue
     if (dialogue.type === "choice" && dialogue.choices) {
-      const choices: Record<string, any> = {};
+      const choices: SimulatorDialogueData["choices"] = {};
       Object.entries(dialogue.choices).forEach(([choiceKey, choice]) => {
+        const choiceWithParams = choice as typeof choice & { params?: unknown[] };
         choices[choiceKey] = {
           textKey: choice.textKeyRef || "",
           nextNodeKey: choice.nextNodeKey,
           onSelectCallbackKey: choice.onSelectedCallbackKey,
-          params: (choice as any).params,
+          params: choiceWithParams.params,
         };
       });
       dialogueData.choices = choices;
@@ -415,7 +442,7 @@ export default function SimulatorContainer({ startNodeKey, onClose }: SimulatorC
   const handleConditionSelect = useCallback((selectedIndex: number) => {
     if (!pendingCondition) return;
 
-    const { routerWrapper, conditionOptions, hasDefaultTarget } = pendingCondition;
+    const { routerWrapper, conditionOptions } = pendingCondition;
     const router = routerWrapper.router;
     const currentKey = routerWrapper.nodeKey;
 
@@ -888,7 +915,7 @@ export default function SimulatorContainer({ startNodeKey, onClose }: SimulatorC
     return () => {
       window.removeEventListener("message", handleMessage);
     };
-  }, [handleNext, handleSelectOption, handleRequestSkip, logHistory, currentNodeKey, showDialogue]);
+  }, [handleNext, handleSelectOption, handleRequestSkip, logHistory, currentNodeKey, showDialogue, handleConditionRouter, nodes, onClose]);
 
   // 시작 노드 표시 (초기 로드 시에만 실행)
   useEffect(() => {
@@ -1016,10 +1043,9 @@ export default function SimulatorContainer({ startNodeKey, onClose }: SimulatorC
       }
 
       // 알 수 없는 노드 타입
-      logHistory(`경고: 알 수 없는 노드 타입: ${startNode.nodeType}`);
+      logHistory("경고: 알 수 없는 노드 타입입니다.");
       onClose();
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [startNodeKey, nodes, logHistory, onClose, handleConditionRouter, showDialogue]); // 초기 로드 시에만 실행
 
   // 스낵바 확인 핸들러
@@ -1068,4 +1094,3 @@ export default function SimulatorContainer({ startNodeKey, onClose }: SimulatorC
     </div>
   );
 }
-

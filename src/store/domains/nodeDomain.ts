@@ -778,7 +778,6 @@ export class NodeDomain implements Omit<INodeDomain, "lastDraggedNodeKey" | "las
 
     // v3.0: 통합 nodes 맵에서 참조 정리와 노드 삭제를 하나의 업데이트로 처리
     const finalNodes = { ...state.nodes };
-    let hasReferences = referencingNodes.length > 0;
 
     // 대화 노드 간 연결 정리
     if (referencingNodes.length > 0) {
@@ -840,7 +839,6 @@ export class NodeDomain implements Omit<INodeDomain, "lastDraggedNodeKey" | "las
               nextTarget: undefined,
             },
           };
-          hasReferences = true;
         }
 
         // 모든 노드의 onTrySkipTarget 정리
@@ -851,10 +849,9 @@ export class NodeDomain implements Omit<INodeDomain, "lastDraggedNodeKey" | "las
               ...dialogue,
               onTrySkipTarget: undefined,
             },
-          };
-          hasReferences = true;
+            };
+          }
         }
-      }
     }
 
     // 씬 노드의 startNodeKey 정리
@@ -870,10 +867,9 @@ export class NodeDomain implements Omit<INodeDomain, "lastDraggedNodeKey" | "las
               ...sceneNode.scene,
               startNodeKey: undefined,
             },
-          };
-          hasReferences = true;
+            };
+          }
         }
-      }
     }
 
     // 이벤트 노드의 childNodeKey 정리
@@ -887,7 +883,6 @@ export class NodeDomain implements Omit<INodeDomain, "lastDraggedNodeKey" | "las
             ...eventNode,
             childNodeKey: undefined,
           };
-          hasReferences = true;
         }
       }
     }
@@ -916,7 +911,10 @@ export class NodeDomain implements Omit<INodeDomain, "lastDraggedNodeKey" | "las
           if (condition.nextTarget?.targetKey === nodeKey) {
             updatedConditions[conditionKey] = {
               ...condition,
-              nextTarget: undefined,
+              nextTarget: {
+                ...condition.nextTarget,
+                targetKey: "",
+              },
             };
             needsUpdate = true;
           }
@@ -930,7 +928,6 @@ export class NodeDomain implements Omit<INodeDomain, "lastDraggedNodeKey" | "las
               conditions: updatedConditions,
             },
           };
-          hasReferences = true;
         }
       }
     }

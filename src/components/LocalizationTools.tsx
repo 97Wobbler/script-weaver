@@ -1,8 +1,8 @@
 import React from "react";
 import { useEditorStore } from "../store/editorStore";
 import { useLocalizationStore } from "../store/localizationStore";
-import { getLocalizationKeyType } from "./LocalizationTab";
 import { exportLocalizationCSV } from "../utils/importExport";
+import { getLocalizationKeyType } from "../utils/localizationTable";
 
 interface LocalizationToolsProps {
   showToast: (message: string, type: "success" | "info" | "warning") => void;

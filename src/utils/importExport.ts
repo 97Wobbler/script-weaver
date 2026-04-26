@@ -38,10 +38,13 @@ export interface GameDialogue {
       textKey: string;
       nextNodeKey?: string;
       onSelectCallbackKey?: string;
-      params?: any[];
+      params?: unknown[];
     }
   >;
   onSubmitCallbackKey?: string; // InputDialogue용
+  placeholder?: string;
+  maxLength?: number;
+  pattern?: string;
   isSkippable?: boolean;
   onEnterCallbackKey?: string;
   onExitCallbackKey?: string;
@@ -371,7 +374,7 @@ function buildExportNodes(
           textKey: string;
           nextNodeKey?: string;
           onSelectCallbackKey?: string;
-          params?: any[];
+          params?: unknown[];
         }
       > = {};
       Object.entries(dialogue.choices).forEach(([choiceKey, choice]) => {
@@ -379,7 +382,7 @@ function buildExportNodes(
           textKey: string;
           nextNodeKey?: string;
           onSelectCallbackKey?: string;
-          params?: any[];
+          params?: unknown[];
         } = {
           textKey: choice.textKeyRef || "", // textKeyRef가 없으면 빈 문자열
         };
@@ -397,8 +400,9 @@ function buildExportNodes(
           choiceObj.onSelectCallbackKey = choice.onSelectedCallbackKey;
         }
 
-        if ((choice as any).params) {
-          choiceObj.params = (choice as any).params;
+        const choiceWithParams = choice as typeof choice & { params?: unknown[] };
+        if (choiceWithParams.params) {
+          choiceObj.params = choiceWithParams.params;
         }
 
         choices[choiceKey] = choiceObj;
@@ -410,13 +414,13 @@ function buildExportNodes(
     if (dialogue.type === "input") {
       // 입력 필드 속성
       if (dialogue.placeholder) {
-        (nodeData as any).placeholder = dialogue.placeholder;
+        nodeData.placeholder = dialogue.placeholder;
       }
       if (dialogue.maxLength) {
-        (nodeData as any).maxLength = dialogue.maxLength;
+        nodeData.maxLength = dialogue.maxLength;
       }
       if (dialogue.pattern) {
-        (nodeData as any).pattern = dialogue.pattern;
+        nodeData.pattern = dialogue.pattern;
       }
 
       // v3.0: nextTarget → Export JSON 변환
@@ -433,7 +437,7 @@ function buildExportNodes(
             // (이미 onEnterKey 계산에서 처리됨)
           } else {
             // 이벤트만 있으면 → onSubmitCallbackKey로 설정 (게임 엔진에서 처리)
-            (nodeData as any).onSubmitCallbackKey = target.targetKey;
+            nodeData.onSubmitCallbackKey = target.targetKey;
           }
         } else if (target.targetType === "condition-router") {
           // 조건 라우터 → 게임 엔진에서 처리하므로 nextNodeKey로 설정 (임시)
@@ -825,7 +829,7 @@ export const exportToCSVV3 = (
     });
 
   // CSV 문자열 생성 (templateKey/sceneKey 제거됨)
-  const dialogueCSV = convertToCSVString(dialogueRows as any, [
+  const dialogueCSV = convertToCSVString(dialogueRows, [
     "nodeKey",
     "textKey",
     "speakerKey",
@@ -860,8 +864,8 @@ export const exportToCSV = (
   });
 
   // 모든 노드를 순회하여 CSV 행 생성
-  Object.entries(templateData).forEach(([templateKey, scenes]) => {
-    Object.entries(scenes).forEach(([sceneKey, scene]) => {
+  Object.values(templateData).forEach((scenes) => {
+    Object.values(scenes).forEach((scene) => {
       Object.entries(scene).forEach(([nodeKey, nodeWrapper]) => {
         const { dialogue } = nodeWrapper;
 
@@ -905,9 +909,7 @@ export const exportToCSV = (
   });
 
   // CSV 문자열 생성
-  const dialogueCSV = convertToCSVString(dialogueRows as any, [
-    "templateKey",
-    "sceneKey",
+  const dialogueCSV = convertToCSVString(dialogueRows, [
     "nodeKey",
     "textKey",
     "speakerKey",
@@ -928,15 +930,15 @@ export const exportToCSV = (
 };
 
 // CSV 문자열 변환 헬퍼
-const convertToCSVString = <T extends Record<string, unknown>>(
+const convertToCSVString = <T extends object>(
   data: T[],
-  headers: (keyof T)[]
+  headers: string[]
 ): string => {
   const headerRow = headers.join(",");
   const dataRows = data.map((row) =>
     headers
       .map((header) => {
-        const value = row[header];
+        const value = (row as Record<string, unknown>)[header];
         const stringValue =
           value !== undefined && value !== null ? String(value) : "";
         // CSV 이스케이프 처리 (쉼표, 줄바꿈, 인용부호 포함 시 인용부호로 감싸기)
@@ -967,7 +969,7 @@ export const exportLocalizationCSV = (
       ko: localizationData[key],
     }));
 
-  return convertToCSVString(rows as unknown as Record<string, unknown>[], [
+  return convertToCSVString(rows, [
     "key",
     "ko",
   ]);

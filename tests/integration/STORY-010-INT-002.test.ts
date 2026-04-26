@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from "vitest";
-import { createBulkLocalizationPatch } from "@/components/LocalizationTab";
+import { createBulkLocalizationPatch } from "@/utils/localizationTable";
 import { useEditorStore } from "@/store/editorStore";
 import { useLocalizationStore } from "@/store/localizationStore";
 import { exportLocalizationCSV, importLocalizationCSV } from "@/utils/importExport";

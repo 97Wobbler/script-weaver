@@ -199,7 +199,7 @@ tasks:
     name: "TypeScript build and focused lint stabilization"
     blocked_by: [E9-02, E10-01]
     human_gate: null
-    done: false
+    done: true
     category: fix
     spec: |
       Implement the automatic subset of BMAD STORY-018.

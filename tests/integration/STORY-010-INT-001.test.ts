@@ -3,7 +3,7 @@ import {
   filterLocalizationEntries,
   getLocalizationKeyType,
   type LocalizationFilterOptions,
-} from "@/components/LocalizationTab";
+} from "@/utils/localizationTable";
 import { useEditorStore } from "@/store/editorStore";
 import { useLocalizationStore } from "@/store/localizationStore";
 import type { EditorNodeWrapper } from "@/types/dialogue";

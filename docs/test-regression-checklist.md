@@ -32,6 +32,8 @@ Covered regression areas:
 
 Note: `docs/test-execution-report.md` records historical failures in some integration tests. Treat the mapping above as "test exists", not proof that the latest branch is green until the pre-merge commands pass.
 
+Current lint status as of the Epic 8-10 replay: `npm run lint` is still nonzero because of existing repo-wide `no-explicit-any` and unused-variable violations outside the focused stabilization scope. `npm run build` must remain green; do not treat lint as a release blocker until the remaining lint debt is scheduled or explicitly waived.
+
 ## Pre-Merge Verification Commands
 
 Run these from the repository root.
