@@ -661,6 +661,27 @@ export class LayoutDomain implements ILayoutDomain {
     const related = new Set<string>();
     const visited = new Set<string>();
 
+    const visitTarget = (targetKey: string, depth: number) => {
+      if (visited.has(targetKey)) return;
+
+      const targetNode = nodes[targetKey];
+      if (!targetNode) return;
+
+      if (targetNode.nodeType === "dialogue" || targetNode.nodeType === "condition-router") {
+        related.add(targetKey);
+        findRelated(targetKey, depth + 1);
+        return;
+      }
+
+      if (targetNode.nodeType === "event") {
+        const eventNode = targetNode as import("../../types/dialogue").EventNodeWrapper;
+        if (eventNode.childNodeKey && nodes[eventNode.childNodeKey]) {
+          related.add(eventNode.childNodeKey);
+          findRelated(eventNode.childNodeKey, depth + 1);
+        }
+      }
+    };
+
     const findRelated = (currentKey: string, depth: number) => {
       if (depth > maxDepth || visited.has(currentKey)) return;
       visited.add(currentKey);
@@ -673,45 +694,13 @@ export class LayoutDomain implements ILayoutDomain {
         const routerNode = node as import("../../types/dialogue").ConditionRouterNodeWrapper;
         // 조건별 nextTarget 처리
         Object.values(routerNode.router.conditions || {}).forEach((condition) => {
-          if (condition.nextTarget?.targetKey && !visited.has(condition.nextTarget.targetKey)) {
-            const targetNode = nodes[condition.nextTarget.targetKey];
-            if (targetNode) {
-              if (targetNode.nodeType === "dialogue") {
-                related.add(condition.nextTarget.targetKey);
-                findRelated(condition.nextTarget.targetKey, depth + 1);
-              } else if (targetNode.nodeType === "event") {
-                const eventNode = targetNode as import("../../types/dialogue").EventNodeWrapper;
-                if (eventNode.childNodeKey && nodes[eventNode.childNodeKey]) {
-                  related.add(eventNode.childNodeKey);
-                  findRelated(eventNode.childNodeKey, depth + 1);
-                }
-              } else if (targetNode.nodeType === "condition-router") {
-                // 조건 라우터 → 조건 라우터 (재귀 처리)
-                related.add(condition.nextTarget.targetKey);
-                findRelated(condition.nextTarget.targetKey, depth + 1);
-              }
-            }
+          if (condition.nextTarget?.targetKey) {
+            visitTarget(condition.nextTarget.targetKey, depth);
           }
         });
         // defaultNextTarget 처리
-        if (routerNode.router.defaultNextTarget?.targetKey && !visited.has(routerNode.router.defaultNextTarget.targetKey)) {
-          const defaultTargetNode = nodes[routerNode.router.defaultNextTarget.targetKey];
-          if (defaultTargetNode) {
-            if (defaultTargetNode.nodeType === "dialogue") {
-              related.add(routerNode.router.defaultNextTarget.targetKey);
-              findRelated(routerNode.router.defaultNextTarget.targetKey, depth + 1);
-            } else if (defaultTargetNode.nodeType === "event") {
-              const eventNode = defaultTargetNode as import("../../types/dialogue").EventNodeWrapper;
-              if (eventNode.childNodeKey && nodes[eventNode.childNodeKey]) {
-                related.add(eventNode.childNodeKey);
-                findRelated(eventNode.childNodeKey, depth + 1);
-              }
-            } else if (defaultTargetNode.nodeType === "condition-router") {
-              // 조건 라우터 → 조건 라우터 (재귀 처리)
-              related.add(routerNode.router.defaultNextTarget.targetKey);
-              findRelated(routerNode.router.defaultNextTarget.targetKey, depth + 1);
-            }
-          }
+        if (routerNode.router.defaultNextTarget?.targetKey) {
+          visitTarget(routerNode.router.defaultNextTarget.targetKey, depth);
         }
         return;
       }
@@ -724,61 +713,19 @@ export class LayoutDomain implements ILayoutDomain {
 
       // 🎉 핵심 버그 수정: nextNodeKey가 이벤트 노드를 가리킬 수 있음!
       if (dialogue.type === "text" && dialogue.nextNodeKey) {
-        const nextNode = nodes[dialogue.nextNodeKey];
-        if (nextNode) {
-          if (nextNode.nodeType === "dialogue") {
-            // 대화 노드 → 대화 노드
-            related.add(dialogue.nextNodeKey);
-            findRelated(dialogue.nextNodeKey, depth + 1);
-          } else if (nextNode.nodeType === "event") {
-            // 대화 노드 → 이벤트 노드 → 대화 노드
-            const eventNode = nextNode as import("../../types/dialogue").EventNodeWrapper;
-            if (eventNode.childNodeKey && nodes[eventNode.childNodeKey]) {
-              related.add(eventNode.childNodeKey);
-              findRelated(eventNode.childNodeKey, depth + 1);
-            }
-          }
-        }
+        visitTarget(dialogue.nextNodeKey, depth);
       } else if (dialogue.type === "choice") {
         const dAny = dialogue as any;
         for (const choice of Object.values(dAny.choices || {}) as any[]) {
           if (choice.nextNodeKey) {
-            const nextNode = nodes[choice.nextNodeKey];
-            if (nextNode) {
-              if (nextNode.nodeType === "dialogue") {
-                related.add(choice.nextNodeKey);
-                findRelated(choice.nextNodeKey, depth + 1);
-              } else if (nextNode.nodeType === "event") {
-                const eventNode = nextNode as import("../../types/dialogue").EventNodeWrapper;
-                if (eventNode.childNodeKey && nodes[eventNode.childNodeKey]) {
-                  related.add(eventNode.childNodeKey);
-                  findRelated(eventNode.childNodeKey, depth + 1);
-                }
-              }
-            }
+            visitTarget(choice.nextNodeKey, depth);
           }
         }
       } else if (dialogue.type === "input") {
         // 입력 노드: nextTarget 처리
         const inputDialogue = dialogue as import("../../types/dialogue").InputDialogue;
         if (inputDialogue.nextTarget?.targetKey) {
-          const nextNode = nodes[inputDialogue.nextTarget.targetKey];
-          if (nextNode) {
-            if (nextNode.nodeType === "dialogue") {
-              related.add(inputDialogue.nextTarget.targetKey);
-              findRelated(inputDialogue.nextTarget.targetKey, depth + 1);
-            } else if (nextNode.nodeType === "event") {
-              const eventNode = nextNode as import("../../types/dialogue").EventNodeWrapper;
-              if (eventNode.childNodeKey && nodes[eventNode.childNodeKey]) {
-                related.add(eventNode.childNodeKey);
-                findRelated(eventNode.childNodeKey, depth + 1);
-              }
-            } else if (nextNode.nodeType === "condition-router") {
-              // 조건 라우터 노드: 노드 자체도 후손에 포함하고 재귀적으로 처리
-              related.add(inputDialogue.nextTarget.targetKey);
-              findRelated(inputDialogue.nextTarget.targetKey, depth + 1);
-            }
-          }
+          visitTarget(inputDialogue.nextTarget.targetKey, depth);
         }
       }
     };
@@ -798,6 +745,38 @@ export class LayoutDomain implements ILayoutDomain {
   }
 
   /**
+   * 현재 레이아웃 엔진은 text.nextNodeKey/choice.nextNodeKey만 따라가므로
+   * input.nextTarget을 동등한 text 연결 형태로 변환한 복사본을 전달합니다.
+   */
+  private _buildLayoutTraversalNodes(
+    nodes: { [nodeKey: string]: import("../../types/dialogue").NodeWrapper }
+  ): { [nodeKey: string]: import("../../types/dialogue").NodeWrapper } {
+    const traversalNodes = { ...nodes };
+
+    for (const [nodeKey, node] of Object.entries(nodes)) {
+      if (node.nodeType !== "dialogue" || node.dialogue.type !== "input") {
+        continue;
+      }
+
+      const inputDialogue = node.dialogue as import("../../types/dialogue").InputDialogue;
+      if (!inputDialogue.nextTarget?.targetKey) {
+        continue;
+      }
+
+      traversalNodes[nodeKey] = {
+        ...node,
+        dialogue: {
+          ...inputDialogue,
+          type: "text",
+          nextNodeKey: inputDialogue.nextTarget.targetKey,
+        },
+      } as import("../../types/dialogue").EditorNodeWrapper;
+    }
+
+    return traversalNodes;
+  }
+
+  /**
    * 후손 레이아웃 시스템을 실행합니다.
    */
   private async _runDescendantLayoutSystem(
@@ -806,7 +785,7 @@ export class LayoutDomain implements ILayoutDomain {
     affectedNodeKeys: string[]
   ): Promise<void> {
     await this.coreServices.runLayoutSystem(
-      nodes,
+      this._buildLayoutTraversalNodes(nodes),
       nodeKey,
       "descendant"
     );

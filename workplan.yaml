@@ -162,7 +162,7 @@ tasks:
     name: "Input node descendant layout bug"
     blocked_by: []
     human_gate: null
-    done: false
+    done: true
     category: fix
     spec: |
       Implement BMAD STORY-015.
