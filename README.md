@@ -1,54 +1,264 @@
-# React + TypeScript + Vite
+# ScriptWeaver
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+ScriptWeaver는 대화 스크립트를 노드 그래프로 작성하고, 로컬라이징 키와 이벤트 콜백을 함께 관리하는 웹 기반 대화 에디터입니다.
 
-Currently, two official plugins are available:
+텍스트/선택지/입력/조건/이벤트/씬/종료 노드를 한 캔버스에서 연결하고, 프로젝트 JSON 또는 런타임용 JSON으로 내보낼 수 있습니다.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+## 빠른 시작
 
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
-
-```js
-export default tseslint.config({
-  extends: [
-    // Remove ...tseslint.configs.recommended and replace with this
-    ...tseslint.configs.recommendedTypeChecked,
-    // Alternatively, use this for stricter rules
-    ...tseslint.configs.strictTypeChecked,
-    // Optionally, add this for stylistic rules
-    ...tseslint.configs.stylisticTypeChecked,
-  ],
-  languageOptions: {
-    // other options...
-    parserOptions: {
-      project: ['./tsconfig.node.json', './tsconfig.app.json'],
-      tsconfigRootDir: import.meta.dirname,
-    },
-  },
-})
+```bash
+npm install
+npm run dev
 ```
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
+Vite 개발 서버가 표시한 로컬 주소를 브라우저에서 엽니다. 기본 포트는 보통 `5173`입니다.
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+자주 쓰는 명령:
 
-export default tseslint.config({
-  plugins: {
-    // Add the react-x and react-dom plugins
-    'react-x': reactX,
-    'react-dom': reactDom,
-  },
-  rules: {
-    // other rules...
-    // Enable its recommended typescript rules
-    ...reactX.configs['recommended-typescript'].rules,
-    ...reactDom.configs.recommended.rules,
-  },
-})
+```bash
+npm run build
+npm run test:unit
+npm run test:integration
+npm run test:smoke
+npm run test:e2e
 ```
+
+## 화면 구성
+
+상단 탭은 세 가지입니다.
+
+- `에디터`: 노드 그래프를 작성하고 속성을 편집합니다.
+- `로컬라이징`: 에디터의 텍스트 키와 번역 값을 검색/수정/일괄 편집합니다.
+- `콜백 키`: 이벤트/콜백 키 사용 위치를 검색하고 이름을 변경합니다.
+
+왼쪽 툴바는 현재 탭에 따라 바뀝니다. 에디터 탭에서는 노드 추가와 시뮬레이션, 전체 정렬을 사용할 수 있습니다. 오른쪽 패널은 선택한 노드의 속성 편집 영역입니다.
+
+## 기본 작업 흐름
+
+1. 상단의 `프로젝트 이름`을 필요하면 수정합니다.
+2. 왼쪽 `노드 추가`에서 씬, 텍스트, 선택지, 입력, 조건, 이벤트, 종료 노드를 만듭니다.
+3. 캔버스에서 노드 핸들을 드래그해 흐름을 연결합니다.
+4. 노드를 선택하고 오른쪽 속성 패널에서 텍스트, 선택지, onShow, 메타데이터 등을 편집합니다.
+5. `로컬라이징` 탭에서 생성된 키와 문구를 점검합니다.
+6. 시작할 노드를 하나 선택한 뒤 `시뮬레이션`으로 흐름을 확인합니다.
+7. 상단 `저장`으로 프로젝트 JSON을 내려받습니다.
+
+브라우저 localStorage에 자동 저장되지만, 공유/백업 기준은 상단 `저장`으로 내보낸 JSON 파일입니다.
+
+## 노드 종류
+
+### 씬
+
+씬의 시작점을 지정하는 노드입니다. 씬 노드에서 대화/종료 노드로 연결하면 해당 씬의 시작 노드가 됩니다.
+
+### 텍스트
+
+화자와 대사를 표시한 뒤 다음 노드로 진행하는 기본 대화 노드입니다.
+
+### 선택지
+
+여러 선택지를 표시하고, 선택지별로 다른 다음 노드에 연결합니다. 각 선택지는 별도의 로컬라이징 키와 선택 시 콜백 키를 가질 수 있습니다.
+
+### 입력
+
+사용자 입력을 받는 노드입니다. placeholder, 최대 길이, 정규식 패턴을 설정할 수 있고, 다음 대상으로 대화/이벤트/조건/종료 노드를 연결할 수 있습니다.
+
+### 조건
+
+입력값 또는 게임 상태에 따라 분기하는 라우터 노드입니다. 조건별 대상과 기본 대상을 설정합니다.
+
+### 이벤트
+
+런타임 콜백 키를 나타내는 노드입니다. 연결 위치에 따라 다음 의미로 해석됩니다.
+
+- 이벤트 -> 대화: 해당 대화의 `onEnter`
+- 대화 -> 이벤트, 이벤트에 자식 없음: 해당 대화의 `onExit`
+- onTrySkip 슬롯 -> 이벤트: 스킵 시도 콜백
+- 조건 -> 이벤트, 이벤트에 자식 없음: 조건 콜백
+
+### 종료
+
+명시적인 시나리오 종료 지점입니다. 텍스트/입력/조건/씬/이벤트에서 연결할 수 있고, 종료 노드 자체에는 다음 연결이 없습니다.
+
+## 노드 연결
+
+노드 오른쪽 핸들에서 다른 노드 왼쪽 핸들로 드래그해 연결합니다.
+
+주요 연결 규칙:
+
+- 텍스트 -> 대화/이벤트/조건/종료
+- 선택지의 각 선택지 핸들 -> 대화/이벤트/조건/종료
+- 입력 -> 대화/이벤트/조건/종료
+- 조건 -> 대화/이벤트/종료
+- 이벤트 -> 대화/종료
+- 씬 -> 대화/종료
+
+이벤트끼리 연결하거나 조건끼리 직접 연결하는 흐름은 피합니다.
+
+## 속성 패널
+
+노드를 선택하면 오른쪽 속성 패널이 열립니다.
+
+대화 노드에서 편집할 수 있는 항목:
+
+- 노드 타입: 텍스트/선택지/입력 간 변환
+- 화자와 대사
+- 출력 속도
+- onShow 이벤트 칩
+- 메타데이터
+- 선택지 목록
+- 입력 필드 속성
+
+텍스트/선택지/입력 변환 시 화자, 대사, 로컬라이징 키, 출력 속도, onShow, 메타데이터 같은 공통 필드는 보존됩니다.
+
+## onShow 이벤트
+
+onShow는 대화가 화면에 표시될 때 실행되는 이벤트 칩 목록입니다.
+
+- 속성 패널의 `onShow 이벤트` 영역에서 `추가`로 칩을 만들 수 있습니다.
+- 각 칩의 이벤트 키를 직접 수정할 수 있습니다.
+- 칩을 삭제할 수 있습니다.
+- 이벤트 칩이나 이벤트 노드를 onShow 드롭존에 드롭해 추가할 수 있습니다.
+- 여러 onShow 칩은 저장된 순서대로 시뮬레이터에서 실행됩니다.
+- 캔버스에 onShow 칩을 드롭하면 이벤트 노드로 변환됩니다. 이때 같은 대화의 다른 onShow 칩은 유지됩니다.
+
+기존 단일 onShow 객체를 가진 JSON도 가져올 때 1개짜리 목록으로 정규화됩니다.
+
+## 메타데이터
+
+대화 노드는 런타임 연출용 메타데이터를 가질 수 있습니다.
+
+메타데이터 항목 구조:
+
+```json
+{
+  "type": "emotion",
+  "key": "urgent",
+  "params": {
+    "intensity": 0.8
+  }
+}
+```
+
+기본적으로 `emotion`, `camera`, `sfx` 타입을 사용하지만, 커스텀 타입도 보존됩니다. `params`는 JSON 객체여야 합니다.
+
+속성 패널의 `메타데이터` 섹션에서 항목을 추가, 수정, 삭제할 수 있습니다. 프로젝트 JSON과 런타임 JSON 모두에 포함됩니다.
+
+## 로컬라이징
+
+에디터에서 화자, 대사, 선택지를 만들면 로컬라이징 키가 자동으로 생성됩니다.
+
+`로컬라이징` 탭 기능:
+
+- 키 또는 텍스트 검색
+- 키 타입 필터: 화자, 텍스트, 선택지, 기타
+- 사용/미사용 필터
+- 빈 값만 보기
+- 여러 행 선택
+- 선택 행 일괄 수정
+- 선택 행 CSV 복사
+
+로컬라이징 탭에서 텍스트를 수정하면 해당 키를 사용하는 에디터 노드의 표시 텍스트도 함께 갱신됩니다.
+
+## 콜백 키 관리
+
+`콜백 키` 탭은 프로젝트 안의 콜백 키를 모아서 보여줍니다.
+
+수집 대상:
+
+- 이벤트 노드의 `eventKey`
+- 대화의 onShow 칩 이벤트 키
+- onTrySkip으로 연결된 이벤트
+- 선택지의 onSelected 콜백
+- 연결 구조에서 계산되는 onEnter/onExit
+- 조건 라우터의 이벤트 콜백
+
+할 수 있는 일:
+
+- 키, 타입, 사용 위치 검색
+- 타입별 필터링
+- 사용 위치 확인
+- 기존 콜백 키 이름 변경
+
+사용 중인 키 삭제는 조용히 수행되지 않고 경고로 막습니다.
+
+## 시뮬레이션
+
+에디터 탭에서 노드 하나를 선택한 뒤 `시뮬레이션`을 누르면 해당 노드부터 플레이합니다.
+
+시뮬레이터는 다음 흐름을 확인하는 용도입니다.
+
+- 대화 표시
+- 선택지 이동
+- 입력 후 조건 라우터 분기
+- onEnter/onExit 이벤트
+- onShow 이벤트
+- onTrySkip 이벤트
+- 종료 노드 도달
+
+시뮬레이션 시작 전 로컬라이징 데이터는 자동 동기화됩니다.
+
+## 저장과 불러오기
+
+상단 버튼:
+
+- `저장`: 현재 프로젝트를 v3 JSON으로 다운로드합니다.
+- `열기`: 저장한 프로젝트 JSON을 가져옵니다.
+- `초기화`: localStorage 데이터를 백업한 뒤 초기화합니다.
+
+프로젝트 JSON에는 다음 데이터가 포함됩니다.
+
+- `version`
+- `templateName`
+- `nodes`
+- `localizationData`
+- export metadata
+
+런타임용 JSON은 내부 유틸리티에서 `{ scenes, nodes }` 형태로 생성합니다. 게임 엔진 연동 시에는 이 형태를 기준으로 사용합니다.
+
+## 테스트와 검증
+
+일반적인 확인 순서:
+
+```bash
+npm run test:unit
+npm run test:smoke
+npm run build
+```
+
+변경 범위가 크면 추가로 실행합니다.
+
+```bash
+npm run test:integration
+npm run test:e2e
+```
+
+현재 일부 오래된 통합 테스트는 UI 문구나 조건 노드 초기 조건 수의 예전 기대값과 맞지 않을 수 있습니다. 기능 변경 전후 회귀 확인에는 관련 story 단위 테스트와 smoke/build 결과를 함께 봅니다.
+
+## 문제 해결
+
+### 화면이 이전 상태로 열립니다
+
+브라우저 localStorage 자동 저장 때문입니다. 상단 `초기화`를 사용하면 백업 파일을 받은 뒤 로컬 데이터를 비울 수 있습니다.
+
+### 로컬라이징 값이 오래된 것 같습니다
+
+`로컬라이징` 탭으로 이동하면 에디터의 최신 텍스트가 동기화됩니다. 시뮬레이션 시작 전에도 자동 동기화됩니다.
+
+### 콜백 키를 바꿨는데 흐름이 깨질까 걱정됩니다
+
+`콜백 키` 탭의 이름 변경은 알려진 사용 위치를 함께 갱신합니다. 그래도 구조적 연결을 바꾸는 이벤트/조건 흐름은 저장 전 시뮬레이션으로 확인하는 것이 좋습니다.
+
+### onShow 이벤트가 여러 개입니다
+
+정상입니다. onShow는 ordered list입니다. 시뮬레이터에서는 저장된 순서대로 non-blocking 이벤트로 기록됩니다.
+
+## 문서
+
+추가 설계 문서는 `docs/` 아래에 있습니다.
+
+- `docs/04-reference/localization-key-policy.md`
+- `docs/04-reference/custom-metadata-schema.md`
+- `docs/04-reference/onshow-chip-model.md`
+- `docs/04-reference/versioning-and-collaboration.md`
+- `docs/test-regression-checklist.md`
