@@ -364,7 +364,7 @@ tasks:
     name: "Metadata schema and export foundation"
     blocked_by: [E9-01]
     human_gate: approve
-    done: false
+    done: true
     category: feat
     spec: |
       Prepare BMAD STORY-021 with a schema decision.
@@ -424,7 +424,7 @@ tasks:
     name: "onShow chip model and UX decision"
     blocked_by: [E9-01]
     human_gate: approve
-    done: false
+    done: true
     category: feat
     spec: |
       Prepare BMAD STORY-017.
