@@ -443,7 +443,7 @@ tasks:
     name: "onShow chip slot drag and drop"
     blocked_by: [E15-01]
     human_gate: null
-    done: false
+    done: true
     category: feat
     spec: |
       Implement BMAD STORY-017 after model approval.

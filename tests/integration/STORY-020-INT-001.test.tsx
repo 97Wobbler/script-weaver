@@ -40,10 +40,10 @@ describe("STORY-020-INT-001: callback key management UI", () => {
         dialogue: {
           type: "text",
           contentText: "Intro",
-          onShow: {
+          onShow: [{
             chipId: "chip_show_intro",
             eventKey: "show_intro",
-          },
+          }],
           onTrySkipTarget: {
             targetType: "event",
             targetKey: "event_skip",
@@ -113,10 +113,10 @@ describe("STORY-020-INT-001: callback key management UI", () => {
         dialogue: {
           type: "text",
           contentText: "Intro",
-          onShow: {
+          onShow: [{
             chipId: "chip_show_intro",
             eventKey: "shared_callback",
-          },
+          }],
           nextNodeKey: "event_exit",
         },
       },
@@ -164,7 +164,7 @@ describe("STORY-020-INT-001: callback key management UI", () => {
     expect(nodes.event_exit.nodeType === "event" && nodes.event_exit.event.eventKey).toBe(
       "renamed_callback"
     );
-    expect(textNode.nodeType === "dialogue" && textNode.dialogue.onShow?.eventKey).toBe(
+    expect(textNode.nodeType === "dialogue" && textNode.dialogue.onShow?.[0]?.eventKey).toBe(
       "renamed_callback"
     );
     expect(
@@ -230,10 +230,10 @@ describe("STORY-020-INT-001: callback key management UI", () => {
         dialogue: {
           type: "text",
           contentText: "Intro",
-          onShow: {
+          onShow: [{
             chipId: "chip_show_intro",
             eventKey: "show_intro",
-          },
+          }],
         },
       },
     });

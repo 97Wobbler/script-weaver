@@ -6,8 +6,10 @@ import type {
   EditorNodeWrapper,
   EndNodeWrapper,
   EventNodeWrapper,
+  OnShowChip,
   SceneNodeWrapper,
 } from "../types/dialogue";
+import { createOnShowChip, normalizeOnShowChips, toStoredOnShow } from "../utils/onShowChips";
 import PanelFrame from "./PropertyPanel/PanelFrame";
 import EmptyPanel from "./PropertyPanel/EmptyPanel";
 import UnsupportedPanel from "./PropertyPanel/UnsupportedPanel";
@@ -128,28 +130,127 @@ export default function PropertyPanel() {
 
   const handleAddEventChip = () => {
     if (!selectedNodeKey || !selectedNode || selectedNode.nodeType !== "dialogue") return;
-    const chipId = `chip_${Date.now()}`;
-    const eventKey = `event_${Date.now()}`;
+    const chip = createOnShowChip();
+    const chips = [...normalizeOnShowChips(selectedNode.dialogue.onShow), chip];
     updateDialogue(selectedNodeKey, {
       ...selectedNode.dialogue,
-      onShow: { chipId, eventKey },
+      onShow: chips,
     });
-    pushToHistoryWithTextEdit(`onShow 이벤트 칩 추가: ${eventKey}`);
+    pushToHistoryWithTextEdit(`onShow 이벤트 칩 추가: ${chip.eventKey}`);
   };
 
-  const handleRemoveEventChip = () => {
+  const handleRemoveEventChip = (chipId: string) => {
     if (!selectedNodeKey || !selectedNode || selectedNode.nodeType !== "dialogue") return;
-    updateDialogue(selectedNodeKey, { ...selectedNode.dialogue, onShow: undefined });
+    const chips = normalizeOnShowChips(selectedNode.dialogue.onShow).filter(
+      (chip) => chip.chipId !== chipId
+    );
+    updateDialogue(selectedNodeKey, {
+      ...selectedNode.dialogue,
+      onShow: toStoredOnShow(chips),
+    });
     pushToHistoryWithTextEdit("onShow 이벤트 칩 삭제");
   };
 
-  const handleEventKeyChange = (eventKey: string) => {
+  const handleEventKeyChange = (chipId: string, eventKey: string) => {
     if (!selectedNodeKey || !selectedNode || selectedNode.nodeType !== "dialogue") return;
-    if (!selectedNode.dialogue.onShow) return;
+    const chips = normalizeOnShowChips(selectedNode.dialogue.onShow).map((chip) =>
+      chip.chipId === chipId ? { ...chip, eventKey } : chip
+    );
     updateDialogue(selectedNodeKey, {
       ...selectedNode.dialogue,
-      onShow: { ...selectedNode.dialogue.onShow, eventKey },
+      onShow: toStoredOnShow(chips),
     });
+  };
+
+  const handleOnShowDrop = (event: React.DragEvent, targetIndex?: number) => {
+    event.preventDefault();
+    if (!selectedNodeKey || !selectedNode || selectedNode.nodeType !== "dialogue") return;
+
+    const raw = event.dataTransfer.getData("application/json");
+    if (!raw) return;
+
+    let data: {
+      type?: string;
+      chipId?: string;
+      eventKey?: string;
+      sourceNodeKey?: string;
+      sourceOnShowIndex?: number;
+    };
+    try {
+      data = JSON.parse(raw);
+    } catch {
+      return;
+    }
+
+    const state = useEditorStore.getState();
+    const targetNode = state.nodes[selectedNodeKey];
+    if (!targetNode || targetNode.nodeType !== "dialogue") return;
+
+    if (data.type === "event-node" && data.sourceNodeKey) {
+      const eventNode = state.nodes[data.sourceNodeKey];
+      if (eventNode?.nodeType === "event") {
+        data = {
+          type: "event-chip",
+          chipId: `chip_from_${data.sourceNodeKey}`,
+          eventKey: eventNode.event.eventKey,
+          sourceNodeKey: data.sourceNodeKey,
+        };
+      }
+    }
+
+    if (data.type !== "event-chip" || !data.chipId || data.eventKey === undefined) return;
+
+    const sourceNode =
+      data.sourceNodeKey && state.nodes[data.sourceNodeKey]?.nodeType === "dialogue"
+        ? (state.nodes[data.sourceNodeKey] as EditorNodeWrapper)
+        : undefined;
+
+    const isMove = Boolean(sourceNode);
+    const droppedChip: OnShowChip = isMove
+      ? { chipId: data.chipId, eventKey: data.eventKey }
+      : createOnShowChip(data.eventKey);
+
+    const targetChips = normalizeOnShowChips(targetNode.dialogue.onShow);
+    const insertIndex = Math.max(0, Math.min(targetIndex ?? targetChips.length, targetChips.length));
+
+    if (sourceNode && data.sourceNodeKey === selectedNodeKey) {
+      const sourceIndex =
+        typeof data.sourceOnShowIndex === "number"
+          ? data.sourceOnShowIndex
+          : targetChips.findIndex((chip) => chip.chipId === data.chipId);
+      if (sourceIndex < 0) return;
+      const nextChips = [...targetChips];
+      const [moved] = nextChips.splice(sourceIndex, 1);
+      const adjustedIndex = sourceIndex < insertIndex ? insertIndex - 1 : insertIndex;
+      nextChips.splice(adjustedIndex, 0, moved);
+      updateDialogue(selectedNodeKey, {
+        ...targetNode.dialogue,
+        onShow: toStoredOnShow(nextChips),
+      });
+      pushToHistoryWithTextEdit(`onShow 이벤트 칩 순서 변경: ${moved.eventKey}`);
+      return;
+    }
+
+    if (sourceNode && data.sourceNodeKey) {
+      const sourceChips = normalizeOnShowChips(sourceNode.dialogue.onShow).filter(
+        (chip, index) => !(
+          chip.chipId === data.chipId &&
+          (typeof data.sourceOnShowIndex !== "number" || index === data.sourceOnShowIndex)
+        )
+      );
+      updateDialogue(data.sourceNodeKey, {
+        ...sourceNode.dialogue,
+        onShow: toStoredOnShow(sourceChips),
+      });
+    }
+
+    const nextTargetChips = [...targetChips];
+    nextTargetChips.splice(insertIndex, 0, droppedChip);
+    updateDialogue(selectedNodeKey, {
+      ...targetNode.dialogue,
+      onShow: toStoredOnShow(nextTargetChips),
+    });
+    pushToHistoryWithTextEdit(`onShow 이벤트 칩 드롭: ${droppedChip.eventKey}`);
   };
 
   const commitSpeakerText = () => {
@@ -304,6 +405,7 @@ export default function PropertyPanel() {
         onAddEventChip={handleAddEventChip}
         onRemoveEventChip={handleRemoveEventChip}
         onEventKeyChange={handleEventKeyChange}
+        onOnShowDrop={handleOnShowDrop}
         onAddChoice={handleAddChoice}
         onRemoveChoice={handleRemoveChoice}
         onChoiceTextChange={handleLocalChoiceTextChange}

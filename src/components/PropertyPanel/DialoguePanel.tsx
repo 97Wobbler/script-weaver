@@ -1,5 +1,7 @@
 import type React from "react";
 import { DialogueSpeed, type Dialogue, type EditorNodeWrapper } from "../../types/dialogue";
+import { normalizeOnShowChips } from "../../utils/onShowChips";
+import EventChip from "../EventChip";
 import ChoiceListEditor from "./ChoiceListEditor";
 import MetadataEditor from "./MetadataEditor";
 import type { DialogueSpeedOption, DialogueTypeOption, LocalTextState } from "./types";
@@ -20,8 +22,9 @@ interface DialoguePanelProps {
   onContentCompositionEnd: () => void;
   onSpeedChange: (value: DialogueSpeedOption) => void;
   onAddEventChip: () => void;
-  onRemoveEventChip: () => void;
-  onEventKeyChange: (eventKey: string) => void;
+  onRemoveEventChip: (chipId: string) => void;
+  onEventKeyChange: (chipId: string, eventKey: string) => void;
+  onOnShowDrop: (event: React.DragEvent, targetIndex?: number) => void;
   onAddChoice: () => void;
   onRemoveChoice: (choiceKey: string) => void;
   onChoiceTextChange: (choiceKey: string, choiceText: string) => void;
@@ -50,6 +53,7 @@ export default function DialoguePanel({
   onAddEventChip,
   onRemoveEventChip,
   onEventKeyChange,
+  onOnShowDrop,
   onAddChoice,
   onRemoveChoice,
   onChoiceTextChange,
@@ -60,6 +64,11 @@ export default function DialoguePanel({
   onUpdateDialogue,
 }: DialoguePanelProps) {
   const currentSpeed = node.dialogue.speed || "NORMAL";
+  const onShowChips = normalizeOnShowChips(node.dialogue.onShow);
+  const handleOnShowDragOver = (event: React.DragEvent) => {
+    event.preventDefault();
+    event.dataTransfer.dropEffect = "move";
+  };
 
   return (
     <div className="space-y-6">
@@ -122,35 +131,49 @@ export default function DialoguePanel({
           </select>
         </div>
 
-        {(node.dialogue.type === "text" || node.dialogue.type === "choice") && (
-          <div>
+        <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">onShow 이벤트</label>
-            <div className="space-y-2">
-              {node.dialogue.onShow ? (
-                <div className="p-3 border border-gray-200 rounded-md bg-gray-50">
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="text-sm font-medium text-gray-700">이벤트 칩</span>
-                    <button onClick={onRemoveEventChip} className="px-2 py-1 text-xs bg-red-50 text-red-600 border border-red-200 rounded hover:bg-red-100">삭제</button>
+            <div
+              className="space-y-2 rounded-md border border-dashed border-gray-300 bg-gray-50 p-3"
+              data-testid="onshow-drop-zone"
+              onDrop={(event) => onOnShowDrop(event)}
+              onDragOver={handleOnShowDragOver}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs text-gray-500">이벤트 칩을 여기에 드롭</span>
+                <button onClick={onAddEventChip} className="px-2 py-1 text-xs bg-white text-gray-700 border border-gray-300 rounded hover:bg-gray-100 transition-colors">추가</button>
+              </div>
+              {onShowChips.map((chip, index) => (
+                <div
+                  key={chip.chipId}
+                  className="p-2 border border-gray-200 rounded-md bg-white"
+                  onDrop={(event) => onOnShowDrop(event, index)}
+                  onDragOver={handleOnShowDragOver}
+                >
+                  <div className="flex items-center justify-between gap-2 mb-2">
+                    <EventChip
+                      chipId={chip.chipId}
+                      eventKey={chip.eventKey}
+                      sourceNodeKey={node.nodeKey}
+                      sourceOnShowIndex={index}
+                    />
+                    <button onClick={() => onRemoveEventChip(chip.chipId)} className="px-2 py-1 text-xs bg-red-50 text-red-600 border border-red-200 rounded hover:bg-red-100">삭제</button>
                   </div>
-                  <div className="space-y-2">
-                    <div>
-                      <label className="block text-xs text-gray-600 mb-1">이벤트 키</label>
-                      <input
-                        type="text"
-                        value={node.dialogue.onShow.eventKey}
-                        onChange={(event) => onEventKeyChange(event.target.value)}
-                        placeholder="이벤트 키를 입력하세요"
-                        className="w-full px-2 py-1 text-sm border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-blue-500"
-                      />
-                    </div>
-                  </div>
+                  <label className="block text-xs text-gray-600 mb-1">이벤트 키</label>
+                  <input
+                    type="text"
+                    value={chip.eventKey}
+                    onChange={(event) => onEventKeyChange(chip.chipId, event.target.value)}
+                    placeholder="이벤트 키를 입력하세요"
+                    className="w-full px-2 py-1 text-sm border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-blue-500"
+                  />
                 </div>
-              ) : (
-                <button onClick={onAddEventChip} className="w-full px-3 py-2 text-sm bg-gray-50 text-gray-700 border border-gray-300 rounded-md hover:bg-gray-100 transition-colors">+ onShow 이벤트 칩 추가</button>
+              ))}
+              {onShowChips.length === 0 && (
+                <div className="py-3 text-center text-xs text-gray-500">등록된 onShow 이벤트가 없습니다</div>
               )}
             </div>
           </div>
-        )}
       </div>
 
       {node.dialogue.type === "choice" && (

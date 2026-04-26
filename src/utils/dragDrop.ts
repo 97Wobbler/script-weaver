@@ -1,11 +1,13 @@
 import { useEditorStore } from "../store/editorStore";
 import type { Dialogue, EditorState } from "../types/dialogue";
+import { normalizeOnShowChips, toStoredOnShow } from "./onShowChips";
 
 interface EventChipDragData {
 	type: "event-chip";
 	chipId: string;
 	eventKey: string;
 	sourceNodeKey?: string;
+	sourceOnShowIndex?: number;
 }
 
 export function convertEventChipToNode(data: EventChipDragData) {
@@ -22,10 +24,17 @@ export function convertEventChipToNode(data: EventChipDragData) {
 		const node = state.nodes[data.sourceNodeKey];
 		if (node && node.nodeType === "dialogue") {
 			const sourceNode = node as import("../types/dialogue").EditorNodeWrapper;
-			if (sourceNode.dialogue.type === "text" || sourceNode.dialogue.type === "choice") {
+			const chips = normalizeOnShowChips(sourceNode.dialogue.onShow);
+			const nextChips = chips.filter(
+				(chip, index) => !(
+					chip.chipId === data.chipId &&
+					(typeof data.sourceOnShowIndex !== "number" || index === data.sourceOnShowIndex)
+				)
+			);
+			if (nextChips.length !== chips.length) {
 				const updatedDialogue = {
 					...sourceNode.dialogue,
-					onShow: undefined,
+					onShow: toStoredOnShow(nextChips),
 				} as Dialogue;
 				state.updateDialogue(data.sourceNodeKey, updatedDialogue);
 			}
@@ -35,5 +44,3 @@ export function convertEventChipToNode(data: EventChipDragData) {
 	state.pushToHistory(`이벤트 칩을 이벤트 노드로 변환: ${data.eventKey}`);
 	return eventNodeKey;
 }
-
-

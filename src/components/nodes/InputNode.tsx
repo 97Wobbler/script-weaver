@@ -117,7 +117,7 @@ export default function InputNode({ data, selected }: NodeProps<InputNodeData>) 
 				)}
 
 				{/* onShow Event Chip */}
-				<OnShowChipSection onShow={dialogue.onShow} />
+				<OnShowChipSection onShow={dialogue.onShow} nodeKey={nodeKey} />
 
 				{/* skippable 토글 */}
 				<div className="mt-2 pt-2 border-t border-gray-200">

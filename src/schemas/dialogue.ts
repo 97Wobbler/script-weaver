@@ -64,6 +64,25 @@ export const DialogueActionSchema = z.object({
   callbackKey: z.string().optional(),
 }).passthrough();
 
+export const OnShowChipSchema = z.object({
+  chipId: z.string(),
+  eventKey: z.string(),
+}).passthrough();
+
+const OnShowListSchema = z.preprocess((value) => {
+  if (value === null || value === undefined) return undefined;
+  const chips = Array.isArray(value) ? value : [value];
+  const validChips = chips.filter(
+    (chip) =>
+      chip &&
+      typeof chip === "object" &&
+      !Array.isArray(chip) &&
+      typeof (chip as { chipId?: unknown }).chipId === "string" &&
+      typeof (chip as { eventKey?: unknown }).eventKey === "string"
+  );
+  return validChips.length > 0 ? validChips : undefined;
+}, z.array(OnShowChipSchema).optional());
+
 // 기본 대화 스키마
 export const BaseDialogueSchema = z.object({
   type: z.enum(["text", "choice", "input"]),
@@ -77,12 +96,7 @@ export const BaseDialogueSchema = z.object({
   isSkippable: z.boolean().optional(),
   onTrySkipTarget: DialogueTargetSchema.optional(),
   // onShow 이벤트 칩 (텍스트/선택지 공통)
-  onShow: z
-    .object({
-      chipId: z.string(),
-      eventKey: z.string(),
-    })
-    .optional(),
+  onShow: OnShowListSchema,
   // v3.0: 글자 출력 속도 (모든 노드에서 사용 가능)
   speed: DialogueSpeedSchema.optional(),
   metadata: z.array(DialogueMetadataEntrySchema).optional(),

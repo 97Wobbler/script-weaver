@@ -9,6 +9,7 @@ import { createNodeDomain } from "./domains/nodeDomain";
 import { createLayoutDomain } from "./domains/layoutDomain";
 import { createNodeOperationsDomain } from "./domains/nodeOperationsDomain";
 import { useLocalizationStore } from "./localizationStore";
+import { normalizeOnShowChips, toStoredOnShow } from "../utils/onShowChips";
 
 // === v3.0 기본 상태 ===
 const initialState: EditorState = {
@@ -705,15 +706,17 @@ export const useEditorStore = create<IEditorStore>()(
                 const dialogue = node.dialogue;
                 let nextDialogue: Dialogue = dialogue;
 
-                if (dialogue.onShow?.eventKey === trimmedOldKey) {
+                const onShowChips = normalizeOnShowChips(dialogue.onShow);
+                const renamedOnShowChips = onShowChips.map((chip) => {
+                  if (chip.eventKey !== trimmedOldKey) return chip;
+                  updateCount += 1;
+                  return { ...chip, eventKey: trimmedNewKey };
+                });
+                if (renamedOnShowChips.some((chip, index) => chip !== onShowChips[index])) {
                   nextDialogue = {
                     ...nextDialogue,
-                    onShow: {
-                      ...dialogue.onShow,
-                      eventKey: trimmedNewKey,
-                    },
+                    onShow: toStoredOnShow(renamedOnShowChips),
                   };
-                  updateCount += 1;
                 }
 
                 if (

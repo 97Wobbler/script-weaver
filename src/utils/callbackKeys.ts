@@ -4,6 +4,7 @@ import type {
   EventNodeWrapper,
   NodeWrapper,
 } from "../types/dialogue";
+import { normalizeOnShowChips } from "./onShowChips";
 
 export type CallbackKeyInventoryType =
   | "event"
@@ -117,19 +118,20 @@ const collectDialogueCallbacks = (
 ): void => {
   const { dialogue } = node;
 
-  if (dialogue.onShow?.eventKey) {
+  normalizeOnShowChips(dialogue.onShow).forEach((chip, index) => {
+    if (!chip.eventKey) return;
     addInventoryItem(
       inventory,
       {
-        key: dialogue.onShow.eventKey,
+        key: chip.eventKey,
         type: "dialogue.onShow",
       },
       {
         nodeKey: node.nodeKey,
-        field: "dialogue.onShow.eventKey",
+        field: `dialogue.onShow[${index}].eventKey`,
       }
     );
-  }
+  });
 
   if (
     dialogue.onTrySkipTarget?.targetType === "event" &&

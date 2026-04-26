@@ -23,10 +23,10 @@ describe("STORY-020: callback key inventory", () => {
         dialogue: {
           type: "text",
           contentText: "Intro",
-          onShow: {
+          onShow: [{
             chipId: "chip_show_intro",
             eventKey: "show_intro",
-          },
+          }],
           onTrySkipTarget: {
             targetType: "event",
             targetKey: "event_skip",
@@ -70,7 +70,7 @@ describe("STORY-020: callback key inventory", () => {
         usages: [
           {
             nodeKey: "text_intro",
-            field: "dialogue.onShow.eventKey",
+            field: "dialogue.onShow[0].eventKey",
           },
         ],
       },

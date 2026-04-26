@@ -12,6 +12,7 @@ import EventSnackbar from "./EventSnackbar";
 import SimulatorToolbar from "./SimulatorToolbar";
 import ConditionSelector from "./ConditionSelector";
 import type { EditorNodeWrapper, EventNodeWrapper, NodeWrapper, ConditionRouterNodeWrapper, SceneNodeWrapper } from "../../types/dialogue";
+import { normalizeOnShowChips } from "../../utils/onShowChips";
 
 // 시뮬레이터용 onEnter 이벤트 계산 (이벤트 노드 연결 기반)
 function getOnEnterEvent(
@@ -276,13 +277,22 @@ export default function SimulatorContainer({ startNodeKey, onClose }: SimulatorC
 
   // onShow 이벤트 처리 (토스트)
   const handleOnShow = useCallback((dialogueNode: EditorNodeWrapper) => {
-    if (dialogueNode.dialogue.onShow?.eventKey) {
-      setShowToast({ message: `onShow 이벤트: ${dialogueNode.dialogue.onShow.eventKey}`, visible: true });
+    const chips = normalizeOnShowChips(dialogueNode.dialogue.onShow);
+    chips.forEach((chip, index) => {
+      if (!chip.eventKey) {
+        logHistory(`onShow 이벤트[${index + 1}/${chips.length}]: 빈 이벤트 키 건너뜀`);
+        return;
+      }
+      const message =
+        chips.length > 1
+          ? `onShow 이벤트[${index + 1}/${chips.length}]: ${chip.eventKey}`
+          : `onShow 이벤트: ${chip.eventKey}`;
+      setShowToast({ message, visible: true });
       setTimeout(() => {
         setShowToast((prev) => ({ ...prev, visible: false }));
       }, 3000);
-      logHistory(`onShow 이벤트: ${dialogueNode.dialogue.onShow.eventKey}`);
-    }
+      logHistory(message);
+    });
   }, [logHistory]);
 
   const completeAtEndNode = useCallback((endNodeKey: string, fromKey?: string) => {
