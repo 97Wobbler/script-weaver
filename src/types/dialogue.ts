@@ -7,6 +7,14 @@ export const DialogueSpeed = {
 
 export type DialogueSpeed = (typeof DialogueSpeed)[keyof typeof DialogueSpeed];
 
+export type DialogueMetadataType = "emotion" | "camera" | "sfx" | (string & {});
+
+export interface DialogueMetadataEntry {
+  type: DialogueMetadataType;
+  key: string;
+  params?: Record<string, unknown>;
+}
+
 // v3.0: 통합 타겟 타입 (모든 노드의 "다음으로 가는 곳"을 통일)
 export interface DialogueTarget {
   targetType: "event" | "dialogue" | "condition-router" | "end";
@@ -39,6 +47,8 @@ export interface BaseDialogue {
   onShow?: { chipId: string; eventKey: string };
   // v3.0: 글자 출력 속도 (모든 노드에서 사용 가능)
   speed?: DialogueSpeed;
+  // STORY-021: dialogue-level presentation/runtime cue metadata
+  metadata?: DialogueMetadataEntry[];
 }
 
 // 텍스트 노드 (단순 텍스트 표시 후 자동 진행)

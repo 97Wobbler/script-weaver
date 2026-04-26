@@ -1,6 +1,7 @@
 import type React from "react";
 import { DialogueSpeed, type Dialogue, type EditorNodeWrapper } from "../../types/dialogue";
 import ChoiceListEditor from "./ChoiceListEditor";
+import MetadataEditor from "./MetadataEditor";
 import type { DialogueSpeedOption, DialogueTypeOption, LocalTextState } from "./types";
 
 interface DialoguePanelProps {
@@ -165,6 +166,11 @@ export default function DialoguePanel({
           onChoiceCompositionEnd={onChoiceCompositionEnd}
         />
       )}
+
+      <MetadataEditor
+        metadata={node.dialogue.metadata}
+        onChange={(metadata) => onUpdateDialogue(node.nodeKey, { metadata })}
+      />
 
       {node.dialogue.type === "input" && (
         <div className="space-y-4 pt-4 border-t border-gray-200">

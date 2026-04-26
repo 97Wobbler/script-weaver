@@ -34,6 +34,7 @@ export const buildConvertedDialogue = (
     isSkippable: currentDialogue.isSkippable,
     onTrySkipTarget: currentDialogue.onTrySkipTarget,
     onShow: currentDialogue.onShow,
+    metadata: currentDialogue.metadata,
   };
   const nextNodeKey = extractNextNodeKey(currentDialogue);
 

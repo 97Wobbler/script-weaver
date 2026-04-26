@@ -9,6 +9,7 @@ import type {
   EventNodeWrapper,
   ConditionRouterNodeWrapper,
   EndNodeWrapper,
+  DialogueMetadataEntry,
 } from "../types/dialogue";
 import type { LocalizationData } from "../store/localizationStore";
 import {
@@ -53,6 +54,7 @@ export interface GameDialogue {
   onExitCallbackKey?: string;
   speed?: "slow" | "normal" | "fast";
   shuffle?: boolean;
+  metadata?: DialogueMetadataEntry[];
   // ConditionRouterNode용 (v3.0)
   conditions?: Record<
     string,
@@ -510,6 +512,14 @@ function buildExportNodes(
       dialogue.shuffle !== undefined
     ) {
       nodeData.shuffle = dialogue.shuffle;
+    }
+
+    if (dialogue.metadata && dialogue.metadata.length > 0) {
+      nodeData.metadata = dialogue.metadata.map((entry) => ({
+        type: entry.type,
+        key: entry.key,
+        ...(entry.params ? { params: entry.params } : {}),
+      }));
     }
 
     exportNodes[exportId] = nodeData;

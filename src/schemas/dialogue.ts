@@ -3,6 +3,54 @@ import { z } from "zod";
 // 열거형 스키마
 export const DialogueSpeedSchema = z.enum(["SLOW", "NORMAL", "FAST"]);
 
+const isJsonValue = (value: unknown): boolean => {
+  if (value === null || typeof value === "string" || typeof value === "boolean") {
+    return true;
+  }
+
+  if (typeof value === "number") {
+    return Number.isFinite(value);
+  }
+
+  if (Array.isArray(value)) {
+    return value.every(isJsonValue);
+  }
+
+  if (value === null || typeof value !== "object" || Array.isArray(value)) {
+    return false;
+  }
+
+  if (Object.getPrototypeOf(value) !== Object.prototype) {
+    return false;
+  }
+
+  return Object.values(value).every(isJsonValue);
+};
+
+const isPlainJsonObject = (value: unknown): value is Record<string, unknown> => {
+  return (
+    value !== null &&
+    typeof value === "object" &&
+    !Array.isArray(value) &&
+    Object.getPrototypeOf(value) === Object.prototype &&
+    Object.values(value).every(isJsonValue)
+  );
+};
+
+export const DialogueMetadataEntrySchema = z
+  .object({
+    type: z.string().refine((value) => value.trim().length > 0, {
+      message: "metadata.type must not be empty",
+    }),
+    key: z.string().refine((value) => value.trim().length > 0, {
+      message: "metadata.key must not be empty",
+    }),
+    params: z.unknown().refine(isPlainJsonObject, {
+      message: "metadata.params must be a plain JSON object",
+    }).optional(),
+  })
+  .passthrough();
+
 // v3.0: 통합 타겟 타입 스키마
 export const DialogueTargetSchema = z.object({
   targetType: z.enum(["event", "dialogue", "condition-router", "end"]),
@@ -37,6 +85,7 @@ export const BaseDialogueSchema = z.object({
     .optional(),
   // v3.0: 글자 출력 속도 (모든 노드에서 사용 가능)
   speed: DialogueSpeedSchema.optional(),
+  metadata: z.array(DialogueMetadataEntrySchema).optional(),
 }).passthrough();
 
 // 텍스트 노드 스키마

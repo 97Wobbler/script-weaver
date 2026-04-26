@@ -383,7 +383,7 @@ tasks:
     name: "Metadata editor UI and persistence"
     blocked_by: [E13-01]
     human_gate: null
-    done: false
+    done: true
     category: feat
     spec: |
       Implement BMAD STORY-021 after schema approval.
