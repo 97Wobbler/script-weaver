@@ -1,3 +1,18 @@
+# Deprecated Log
+
+Deprecated at: 2026-04-27
+
+이 보고서는 초기 조사와 Prism debate 결과를 보존하기 위한 참고 문서다. 이후 방향 재검토에서 다음 결정이 확정되었으므로, 실행 계획 문서로 사용하지 않는다.
+
+- `script-weaver`가 대화 데이터의 source of truth와 서버/저장 인프라 역할을 맡는다.
+- `zep-script-resources`는 기술 로직을 늘리는 검증/배포 허브가 아니라, CDN에 올릴 데이터를 보관하는 thin mirror 성격으로 최소화한다.
+- 우선순위는 `script-weaver 서버 -> zep-script-resources fetch/mirror -> 기존 zep-quiz-script 런타임`의 2단계 파이프라인이다.
+- 장기 목표는 `zep-quiz-script`가 `script-weaver`의 최신 schema/event/branch 기능을 직접 사용할 수 있도록 런타임 인프라를 확장하는 것이다.
+
+최신 실행 계획은 `docs/reports/script-weaver-zep-quiz-4phase-plan-2026-04-27.md`를 따른다.
+
+---
+
 # Dialogue Pipeline Compatibility Report
 
 작성일: 2026-04-26
