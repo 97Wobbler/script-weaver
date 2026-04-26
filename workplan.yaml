@@ -1,0 +1,464 @@
+meta:
+  created: 2026-04-26
+  spec_source: "BMAD docs/epics.md and docs/stories/STORY-010 through STORY-022, starting from Epic 8 at commit 68ff105"
+
+  as_is: |
+    This worktree starts at commit 68ff105, where BMAD Epics 1-4 are marked complete and Epics 8-15 are backlog stories. The app is a React/Vite/TypeScript single-page dialogue editor with React Flow nodes, Zustand stores, localStorage persistence, localization key management, JSON/CSV export, simulator support, and an existing Vitest/Playwright test harness. Epic 5-7 are intentionally left out per user direction; this workplan begins with Epic 8 and keeps earlier completed behavior as the baseline.
+
+  to_be: |
+    Epic 8 and later BMAD backlog items are converted into independently verifiable implementation tasks. Localization, export/import integrity, layout fixes, callback and metadata management, end-node modeling, onShow UX, and documentation/quality work are implemented through small commits, while high-blast-radius design decisions are held behind explicit approve gates. At minimum, each completed implementation task must preserve the existing smoke tests and should add focused regression coverage for its acceptance criteria.
+
+  human_gate_values:
+    null: AI 단독 진행
+    approve: AI 산출물 생성 후 인간 승인 대기
+    execute: 인간 직접 수행 (AI는 준비물만)
+
+  principles:
+    - "Start from BMAD Epic 8; leave Epic 5-7 out of this replay workplan."
+    - "Do not rewrite the whole editor when a story can be implemented through the existing Zustand/domain/component structure."
+    - "Prefer compatibility-preserving migrations: existing project JSON and existing localization keys must continue to load."
+    - "One task equals one commit; each task must include tests or an explicit verification note."
+
+tasks:
+  - id: E8-01
+    name: "Localization key naming policy and compatibility"
+    blocked_by: []
+    human_gate: null
+    done: false
+    category: docs
+    spec: |
+      Derive a concrete localization key naming policy from BMAD STORY-016.
+      Create a short reference document that defines:
+      - new-key format for speaker/text/choice keys using template and scene context where available
+      - allowed characters and normalization rules for template/scene segments
+      - compatibility policy for existing global keys (`npc_1`, `line_1`, `choice_1`)
+      - how import/export and the localization tab should treat mixed legacy and new keys
+      Use the conservative policy unless contradicted by code context: new keys use contextual prefixes, existing keys remain unchanged unless the user explicitly runs a migration.
+    output:
+      - docs/04-reference/localization-key-policy.md
+    verify_checks:
+      - "Document states the exact key formats for speaker, line, and choice keys."
+      - "Document explicitly says whether existing keys are migrated automatically."
+      - "Document names the code modules that must follow the policy."
+
+  - id: E8-02
+    name: "Implement contextual localization key generation"
+    blocked_by: [E8-01]
+    human_gate: null
+    done: false
+    category: feat
+    spec: |
+      Implement STORY-016's new key naming policy in the existing localization flow.
+      - Extend LocalizationStore key generation so callers can provide optional template/scene context.
+      - Preserve legacy behavior when context is unavailable.
+      - Wire EditorStore/node creation paths so new dialogue nodes and choices use contextual keys where possible.
+      - Do not rewrite existing imported project keys.
+      - Add focused tests covering contextual key generation and legacy fallback.
+    output:
+      - src/store/localizationStore.ts
+      - src/store/services/localizationSync.ts
+      - src/store/domains/nodeOperationsDomain.ts
+      - src/store/domains/nodeDomain.ts
+      - tests/integration/STORY-016-INT-001.test.ts
+    verify_checks:
+      - "New speaker/text/choice keys include template or scene context when the context exists."
+      - "Existing tests that assume legacy fallback still pass or are updated with equivalent intent."
+      - "Imported legacy keys are not renamed as a side effect."
+
+  - id: E8-03
+    name: "Localization tab search, filters, and immediate sync"
+    blocked_by: [E8-02]
+    human_gate: null
+    done: false
+    category: feat
+    spec: |
+      Implement the automatic subset of STORY-010.
+      - Improve LocalizationTab/LocalizationTools search by key and value.
+      - Add useful filters that can be derived from existing data without a new product decision: missing/empty value, key prefix/type, and node usage count where available.
+      - Ensure editor text changes update LocalizationStore and the localization tab without stale local state.
+      - Ensure localization tab edits update the relevant editor node text when the key is used by nodes.
+      - Add regression tests for bidirectional sync and filtering.
+      Avoid large UX rewrites, virtualized table libraries, or new dependencies in this task.
+    output:
+      - src/components/LocalizationTab.tsx
+      - src/components/LocalizationTools.tsx
+      - src/store/localizationStore.ts
+      - src/store/services/localizationSync.ts
+      - tests/integration/STORY-010-INT-001.test.ts
+    verify_checks:
+      - "Searching by key and value returns expected localization rows."
+      - "Empty/missing value and key-type filters work."
+      - "Editor-to-localization and localization-to-editor sync are covered by tests."
+
+  - id: E8-04
+    name: "Localization bulk editing and CSV workflow polish"
+    blocked_by: [E8-03]
+    human_gate: null
+    done: false
+    category: feat
+    spec: |
+      Complete the remaining automatic parts of STORY-010.
+      - Add multi-row selection in the localization table.
+      - Add a scoped bulk edit operation that is safe and reversible through the existing history model where possible.
+      - Improve copy/paste or CSV import/export ergonomics without changing the public export schema.
+      - Add tests for multi-select bulk edit and CSV round-trip of edited localization values.
+    output:
+      - src/components/LocalizationTab.tsx
+      - src/components/LocalizationTools.tsx
+      - src/utils/importExport.ts
+      - tests/integration/STORY-010-INT-002.test.ts
+    verify_checks:
+      - "Bulk edits only affect selected rows."
+      - "CSV output contains edited values and existing keys."
+      - "Existing JSON export/import behavior is unchanged."
+
+  - id: E9-01
+    name: "v3 project export/import schema and localization persistence"
+    blocked_by: [E8-02]
+    human_gate: null
+    done: false
+    category: feat
+    spec: |
+      Implement BMAD STORY-011.
+      - Ensure project JSON export saves the current v3 `nodes` map, template name, metadata, and LocalizationStore data.
+      - Ensure import restores all node types and LocalizationStore data.
+      - Keep legacy v2 import support if it already exists.
+      - Update schemas or migration utilities as needed.
+      - Add E2E or integration tests for export/import round-trip with dialogue, scene, event, input, and condition-router nodes.
+    output:
+      - src/utils/importExport.ts
+      - src/store/domains/projectDomain.ts
+      - src/schemas/dialogue.ts
+      - src/utils/migration.ts
+      - tests/e2e/STORY-011-E2E-001.spec.ts
+    verify_checks:
+      - "Exported JSON includes v3 nodes and localizationData."
+      - "Importing the exported JSON restores node count, node types, positions, and localization values."
+      - "Legacy import support remains covered or documented."
+
+  - id: E9-02
+    name: "Scene and event key uniqueness on paste and import"
+    blocked_by: [E9-01]
+    human_gate: null
+    done: false
+    category: feat
+    spec: |
+      Implement BMAD STORY-014.
+      - Detect duplicate sceneKey/eventKey values when copying and pasting scene/event nodes.
+      - Generate unique suffixes for pasted scene/event keys while preserving user-readable base names.
+      - Validate duplicate scene/event keys during export/import and surface at least console warnings if no UI channel exists.
+      - Add E2E coverage for scene paste, event paste, and multi-node paste.
+    output:
+      - src/store/domains/nodeOperationsDomain.ts
+      - src/utils/importExport.ts
+      - src/store/domains/projectDomain.ts
+      - tests/e2e/STORY-014-E2E-001.spec.ts
+    verify_checks:
+      - "Pasted scene nodes never keep a colliding sceneKey."
+      - "Pasted event nodes never keep a colliding eventKey."
+      - "Multi-node paste handles duplicate keys across both existing and newly pasted nodes."
+
+  - id: E10-01
+    name: "Input node descendant layout bug"
+    blocked_by: []
+    human_gate: null
+    done: false
+    category: fix
+    spec: |
+      Implement BMAD STORY-015.
+      - Reproduce the path InputDialogue -> ConditionRouterNode -> dialogue/event descendants.
+      - Fix descendant collection in the layout domain so input.nextTarget and condition router targets are traversed consistently.
+      - Keep existing text, choice, scene, and event descendant layout behavior unchanged.
+      - Add a focused unit/integration test around descendant collection or arrangeSelectedNodeDescendants.
+    output:
+      - src/store/domains/layoutDomain.ts
+      - tests/integration/STORY-015-INT-001.test.ts
+    verify_checks:
+      - "Input node descendant layout includes condition-router descendants."
+      - "Text/choice descendant layout tests still pass."
+
+  - id: E10-02
+    name: "Regression test plan document"
+    blocked_by: []
+    human_gate: null
+    done: false
+    category: docs
+    spec: |
+      Implement BMAD STORY-013 as a practical test document.
+      - Create a regression checklist covering node editing, layout, export/import, simulator, localization, and undo/redo.
+      - Mark which checks are already automated by existing Vitest/Playwright tests.
+      - Identify the smallest additional automated tests that should be added before each high-risk story.
+      This is a documentation task; do not add a new test framework.
+    output:
+      - docs/test-regression-checklist.md
+    verify_checks:
+      - "Document includes critical-path manual checks and automated test mappings."
+      - "Document has a clear pre-merge verification command list."
+
+  - id: E10-03
+    name: "TypeScript build and focused lint stabilization"
+    blocked_by: [E9-02, E10-01]
+    human_gate: null
+    done: false
+    category: fix
+    spec: |
+      Implement the automatic subset of BMAD STORY-018.
+      - Run `npm run build` and `npm run lint` to identify current failures.
+      - Fix TypeScript build errors and high-signal lint errors in files touched by Epic 8-10 work.
+      - Replace avoidable `any` with concrete local types in touched modules.
+      - Do not attempt a whole-repo style rewrite in this task.
+      - Add a short note to the regression checklist if lint remains intentionally nonzero.
+    output:
+      - src/store/domains/projectDomain.ts
+      - src/store/domains/nodeDomain.ts
+      - src/components/Simulator/SimulatorContainer.tsx
+      - src/utils/migration.ts
+      - docs/test-regression-checklist.md
+    verify_checks:
+      - "`npm run build` passes."
+      - "Lint error count is reduced for touched modules or remaining exceptions are documented."
+
+  - id: E10-04
+    name: "Refactoring plan for Canvas App and PropertyPanel"
+    blocked_by: [E10-03]
+    human_gate: approve
+    done: false
+    category: refactor
+    spec: |
+      Prepare BMAD STORY-012 for safe execution.
+      - Analyze Canvas.tsx, App.tsx, PropertyPanel.tsx, node domains, and conversion logic.
+      - Produce a concrete refactor plan with file-level split boundaries and commit order.
+      - Include risk assessment and required regression tests.
+      Do not perform the refactor until this approve gate is cleared.
+    output:
+      - docs/refactor-plan-epic10.md
+    verify_checks:
+      - "Plan defines exact target files and ownership boundaries."
+      - "Plan avoids changing behavior and names the regression checks required."
+
+  - id: E10-05
+    name: "PropertyPanel node-type panel split"
+    blocked_by: [E10-04]
+    human_gate: null
+    done: false
+    category: refactor
+    spec: |
+      Execute the first approved slice of BMAD STORY-012.
+      - Split PropertyPanel node-type-specific rendering into small components.
+      - Keep public store APIs and behavior unchanged.
+      - Preserve all existing node editing behavior and tests.
+    output:
+      - src/components/PropertyPanel.tsx
+      - src/components/PropertyPanel
+      - tests/smoke/REFACTOR-V3-SMOKE-002.test.tsx
+    verify_checks:
+      - "PropertyPanel remains functional for dialogue, scene, event, and condition-router nodes."
+      - "Smoke tests pass."
+
+  - id: E10-06
+    name: "Canvas handler split and node conversion strategy"
+    blocked_by: [E10-05]
+    human_gate: null
+    done: false
+    category: refactor
+    spec: |
+      Execute the second approved slice of BMAD STORY-012.
+      - Extract Canvas keyboard/context-menu/selection handlers into local modules or hooks.
+      - Introduce a conversion strategy module for text/choice/input conversions if the current code has hard-coded branches.
+      - Keep behavior unchanged and add or update tests around node type conversion.
+    output:
+      - src/components/Canvas.tsx
+      - src/components/Canvas
+      - src/store/domains/nodeDomain.ts
+      - tests/unit/BUG-002-convertNodeType.test.ts
+    verify_checks:
+      - "Node selection, deletion, copy/paste, and type conversion still work."
+      - "`npm run test:unit` and smoke tests pass."
+
+  - id: E11-01
+    name: "End node data model and export semantics"
+    blocked_by: [E9-01]
+    human_gate: approve
+    done: false
+    category: feat
+    spec: |
+      Prepare BMAD STORY-019 with a small design gate.
+      - Define the end-node model and how it fits into NodeWrapper, schemas, export, and simulator flow.
+      - Decide whether it is a distinct nodeType or a dialogue subtype.
+      - Document migration and compatibility implications.
+      Do not implement UI until the approve gate is cleared.
+    output:
+      - docs/04-reference/end-node-model.md
+    verify_checks:
+      - "Document chooses one explicit data model."
+      - "Document states export and simulator behavior."
+
+  - id: E11-02
+    name: "End node implementation"
+    blocked_by: [E11-01]
+    human_gate: null
+    done: false
+    category: feat
+    spec: |
+      Implement BMAD STORY-019 after model approval.
+      - Add end-node type support in types, schema, store creation, Canvas rendering, PropertyPanel if needed, simulator, and export/import.
+      - End nodes must have no outgoing connection.
+      - Simulator should clearly show or handle conversation completion when reaching an end node.
+      - Add focused tests.
+    output:
+      - src/types/dialogue.ts
+      - src/schemas/dialogue.ts
+      - src/store/editorStore.ts
+      - src/store/domains/nodeOperationsDomain.ts
+      - src/components/Canvas.tsx
+      - src/components/nodes/EndNode.tsx
+      - src/components/Simulator/SimulatorContainer.tsx
+      - src/utils/importExport.ts
+      - tests/e2e/STORY-019-E2E-001.spec.ts
+    verify_checks:
+      - "End node can be created, connected to, exported, imported, and reached by simulator."
+      - "End node has no outgoing handles."
+
+  - id: E12-01
+    name: "Callback key inventory service"
+    blocked_by: [E9-01]
+    human_gate: null
+    done: false
+    category: feat
+    spec: |
+      Implement the data/service foundation for BMAD STORY-020.
+      - Create a utility that scans all nodes for callback-like keys: event nodes, onShow, onTrySkip targets where applicable, choice onSelected callbacks, onEnter/onExit export callbacks if present.
+      - Return key, type, description if available, and usage locations.
+      - Add tests for callback inventory extraction.
+    output:
+      - src/utils/callbackKeys.ts
+      - tests/unit/STORY-020-callbackKeys.test.ts
+    verify_checks:
+      - "Inventory includes event node keys and dialogue/choice callback references."
+      - "Usage locations identify node keys and fields."
+
+  - id: E12-02
+    name: "Callback key management UI"
+    blocked_by: [E12-01]
+    human_gate: null
+    done: false
+    category: feat
+    spec: |
+      Implement the automatic UI subset of BMAD STORY-020.
+      - Add a developer-facing callback management view or tab using the callback inventory utility.
+      - Support search/filter by key/type/usage.
+      - Support safe rename/update of existing callback keys across all usages.
+      - Deletion should be limited to unused keys or blocked with a warning.
+      - Add smoke/integration coverage.
+    output:
+      - src/App.tsx
+      - src/components/CallbackKeysTab.tsx
+      - src/store/editorStore.ts
+      - tests/integration/STORY-020-INT-001.test.ts
+    verify_checks:
+      - "Callback keys can be listed and searched."
+      - "Renaming a callback updates all known usages."
+      - "Used keys cannot be silently deleted."
+
+  - id: E13-01
+    name: "Metadata schema and export foundation"
+    blocked_by: [E9-01]
+    human_gate: approve
+    done: false
+    category: feat
+    spec: |
+      Prepare BMAD STORY-021 with a schema decision.
+      - Define the node metadata shape for emotion/camera/sfx and future custom metadata.
+      - Decide where metadata lives in NodeWrapper/dialogue structures.
+      - Define export JSON shape and runtime expectations.
+      - Add the final schema decision to docs.
+      Do not implement editor UI until this approve gate is cleared.
+    output:
+      - docs/04-reference/custom-metadata-schema.md
+    verify_checks:
+      - "Document defines type, key, params, and validation rules."
+      - "Document states export shape and compatibility constraints."
+
+  - id: E13-02
+    name: "Metadata editor UI and persistence"
+    blocked_by: [E13-01]
+    human_gate: null
+    done: false
+    category: feat
+    spec: |
+      Implement BMAD STORY-021 after schema approval.
+      - Add metadata fields to the chosen data model, schema, export/import, and editor UI.
+      - PropertyPanel should allow adding/editing/removing emotion/camera/sfx metadata entries.
+      - Export JSON must include metadata.
+      - Add focused tests.
+    output:
+      - src/types/dialogue.ts
+      - src/schemas/dialogue.ts
+      - src/components/PropertyPanel.tsx
+      - src/utils/importExport.ts
+      - tests/integration/STORY-021-INT-001.test.ts
+    verify_checks:
+      - "Metadata can be added, edited, removed, exported, and imported."
+      - "Unknown future metadata types are either rejected or preserved according to the approved schema."
+
+  - id: E14-01
+    name: "Version management and collaboration design"
+    blocked_by: [E9-01]
+    human_gate: null
+    done: false
+    category: docs
+    spec: |
+      Implement BMAD STORY-022 as a design artifact.
+      - Analyze current JSON export/import and localStorage persistence.
+      - Propose a project version/snapshot model with metadata.
+      - Define how file/Git-based workflows would map to current exports.
+      - Document future collaboration constraints: sessions, locks, conflicts, and merge strategy.
+      Do not implement backend or real-time collaboration.
+    output:
+      - docs/04-reference/versioning-and-collaboration.md
+    verify_checks:
+      - "Document separates current JSON export from future version snapshots."
+      - "Document states conflict/merge considerations for future collaboration."
+
+  - id: E15-01
+    name: "onShow chip model and UX decision"
+    blocked_by: [E9-01]
+    human_gate: approve
+    done: false
+    category: feat
+    spec: |
+      Prepare BMAD STORY-017.
+      - Analyze current onShow storage and UI.
+      - Decide whether onShow remains single-chip or becomes an ordered list.
+      - Define drag/drop behavior and simulator semantics.
+      - Produce a short implementation plan and update docs.
+      Do not implement drag/drop until the approve gate is cleared.
+    output:
+      - docs/04-reference/onshow-chip-model.md
+    verify_checks:
+      - "Document chooses single or multi onShow model."
+      - "Document states simulator behavior and migration rules."
+
+  - id: E15-02
+    name: "onShow chip slot drag and drop"
+    blocked_by: [E15-01]
+    human_gate: null
+    done: false
+    category: feat
+    spec: |
+      Implement BMAD STORY-017 after model approval.
+      - Improve onShow chip slot visual clarity in the PropertyPanel/common chip components.
+      - Add drag/drop from event chips or event nodes to the onShow slot.
+      - Preserve existing add/edit/delete behavior.
+      - Add simulator regression coverage for onShow execution.
+    output:
+      - src/components/common/OnShowChipSection.tsx
+      - src/components/EventChip.tsx
+      - src/components/PropertyPanel.tsx
+      - src/utils/dragDrop.ts
+      - src/components/Simulator/SimulatorContainer.tsx
+      - tests/e2e/STORY-017-E2E-001.spec.ts
+    verify_checks:
+      - "Event chip can be dropped into onShow slot."
+      - "Existing onShow chip edit/delete remains functional."
+      - "Simulator still triggers onShow as expected."
