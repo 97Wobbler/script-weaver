@@ -13,6 +13,7 @@ import type { LocalizationData } from "../store/localizationStore";
 import {
   TemplateDialoguesSchema,
   FlexibleTemplateDialoguesSchema,
+  ScriptWeaverExportV3Schema,
 } from "../schemas/dialogue";
 import { calculateOnEnterKey, calculateOnExitKey } from "./eventCalculations";
 
@@ -699,11 +700,12 @@ export const importFromJSON = (
 
     // v3.0 형식 확인 (nodes 기반)
     if (parsed.version === "3.0.0" && parsed.nodes) {
+      const validated = ScriptWeaverExportV3Schema.parse(parsed);
       return {
         templateData: {}, // v3.0은 templateData 사용 안함
-        localizationData: parsed.localizationData || {},
-        nodes: parsed.nodes,
-        templateName: parsed.templateName || "Untitled Project",
+        localizationData: validated.localizationData || {},
+        nodes: validated.nodes as { [nodeKey: string]: NodeWrapper },
+        templateName: validated.templateName || "Untitled Project",
         needsMigration: false,
       };
     }

@@ -116,7 +116,7 @@ tasks:
     name: "v3 project export/import schema and localization persistence"
     blocked_by: [E8-02]
     human_gate: null
-    done: false
+    done: true
     category: feat
     spec: |
       Implement BMAD STORY-011.
