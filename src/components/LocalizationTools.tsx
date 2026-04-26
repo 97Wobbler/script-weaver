@@ -1,6 +1,8 @@
 import React from "react";
 import { useEditorStore } from "../store/editorStore";
 import { useLocalizationStore } from "../store/localizationStore";
+import { getLocalizationKeyType } from "./LocalizationTab";
+import { exportLocalizationCSV } from "../utils/importExport";
 
 interface LocalizationToolsProps {
   showToast: (message: string, type: "success" | "info" | "warning") => void;
@@ -13,9 +15,9 @@ export default function LocalizationTools({ showToast }: LocalizationToolsProps)
   // 통계 계산
   const stats = {
     total: Object.keys(localizationData || {}).length,
-    speaker: Object.keys(localizationData || {}).filter(k => k.includes("npc_")).length,
-    text: Object.keys(localizationData || {}).filter(k => k.includes("line_")).length,
-    choice: Object.keys(localizationData || {}).filter(k => k.includes("choice_")).length,
+    speaker: Object.keys(localizationData || {}).filter(k => getLocalizationKeyType(k) === "speaker").length,
+    text: Object.keys(localizationData || {}).filter(k => getLocalizationKeyType(k) === "text").length,
+    choice: Object.keys(localizationData || {}).filter(k => getLocalizationKeyType(k) === "choice").length,
   };
 
   // 클립보드 복사 함수
@@ -31,8 +33,7 @@ export default function LocalizationTools({ showToast }: LocalizationToolsProps)
   // Localization CSV 복사
   const handleCopyLocalizationCSV = () => {
     try {
-      const csvData = exportToCSV();
-      copyToClipboard(csvData.localization, "Localization CSV");
+      copyToClipboard(exportLocalizationCSV(localizationData), "Localization CSV");
     } catch {
       showToast("Localization CSV 생성에 실패했습니다.", "warning");
     }

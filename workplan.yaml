@@ -94,7 +94,7 @@ tasks:
     name: "Localization bulk editing and CSV workflow polish"
     blocked_by: [E8-03]
     human_gate: null
-    done: false
+    done: true
     category: feat
     spec: |
       Complete the remaining automatic parts of STORY-010.

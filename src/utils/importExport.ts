@@ -759,7 +759,6 @@ export const exportToCSVV3 = (
   localizationData: LocalizationData = {}
 ): { dialogue: string; localization: string } => {
   const dialogueRows: DialogueCSVRow[] = [];
-  const localizationRows: LocalizationCSVRow[] = [];
 
   // 역인덱스(텍스트 -> 키) 구성
   const textToKey = new Map<string, string>();
@@ -812,14 +811,6 @@ export const exportToCSVV3 = (
       dialogueRows.push(dialogueRow);
     });
 
-  // LocalizationData를 LocalizationCSVRow로 변환
-  Object.entries(localizationData).forEach(([key, text]) => {
-    localizationRows.push({
-      key,
-      ko: text,
-    });
-  });
-
   // CSV 문자열 생성 (templateKey/sceneKey 제거됨)
   const dialogueCSV = convertToCSVString(dialogueRows as any, [
     "nodeKey",
@@ -833,10 +824,7 @@ export const exportToCSVV3 = (
     "choices_nextKeys",
   ]);
 
-  const localizationCSV = convertToCSVString(localizationRows as any, [
-    "key",
-    "ko",
-  ]);
+  const localizationCSV = exportLocalizationCSV(localizationData);
 
   return {
     dialogue: dialogueCSV,
@@ -851,7 +839,6 @@ export const exportToCSV = (
   localizationData: LocalizationData = {}
 ): { dialogue: string; localization: string } => {
   const dialogueRows: DialogueCSVRow[] = [];
-  const localizationRows: LocalizationCSVRow[] = [];
 
   // 역인덱스(텍스트 -> 키) 구성
   const textToKey = new Map<string, string>();
@@ -904,14 +891,6 @@ export const exportToCSV = (
     });
   });
 
-  // LocalizationData를 LocalizationCSVRow로 변환
-  Object.entries(localizationData).forEach(([key, text]) => {
-    localizationRows.push({
-      key,
-      ko: text,
-    });
-  });
-
   // CSV 문자열 생성
   const dialogueCSV = convertToCSVString(dialogueRows as any, [
     "templateKey",
@@ -927,10 +906,7 @@ export const exportToCSV = (
     "choices_nextKeys",
   ]);
 
-  const localizationCSV = convertToCSVString(localizationRows as any, [
-    "key",
-    "ko",
-  ]);
+  const localizationCSV = exportLocalizationCSV(localizationData);
 
   return {
     dialogue: dialogueCSV,
@@ -966,20 +942,105 @@ const convertToCSVString = <T extends Record<string, unknown>>(
   return [headerRow, ...dataRows].join("\n");
 };
 
+export const exportLocalizationCSV = (
+  localizationData: LocalizationData,
+  keys?: string[]
+): string => {
+  const selectedKeys = keys || Object.keys(localizationData);
+  const rows: LocalizationCSVRow[] = selectedKeys
+    .filter((key) => Object.prototype.hasOwnProperty.call(localizationData, key))
+    .map((key) => ({
+      key,
+      ko: localizationData[key],
+    }));
+
+  return convertToCSVString(rows as unknown as Record<string, unknown>[], [
+    "key",
+    "ko",
+  ]);
+};
+
+const parseCSVRows = (csv: string): string[][] => {
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let value = "";
+  let inQuotes = false;
+
+  for (let index = 0; index < csv.length; index += 1) {
+    const char = csv[index];
+    const nextChar = csv[index + 1];
+
+    if (char === '"') {
+      if (inQuotes && nextChar === '"') {
+        value += '"';
+        index += 1;
+      } else {
+        inQuotes = !inQuotes;
+      }
+      continue;
+    }
+
+    if (char === "," && !inQuotes) {
+      row.push(value);
+      value = "";
+      continue;
+    }
+
+    if ((char === "\n" || char === "\r") && !inQuotes) {
+      if (char === "\r" && nextChar === "\n") {
+        index += 1;
+      }
+      row.push(value);
+      rows.push(row);
+      row = [];
+      value = "";
+      continue;
+    }
+
+    value += char;
+  }
+
+  row.push(value);
+  rows.push(row);
+
+  return rows.filter((csvRow) => csvRow.some((cell) => cell.length > 0));
+};
+
+export const importLocalizationCSV = (csv: string): LocalizationData => {
+  const rows = parseCSVRows(csv);
+  if (rows.length === 0) return {};
+
+  const [headers, ...dataRows] = rows;
+  const keyIndex = headers.indexOf("key");
+  const valueIndex = headers.indexOf("ko");
+
+  if (keyIndex === -1 || valueIndex === -1) {
+    throw new Error("Localization CSV는 key, ko 헤더가 필요합니다.");
+  }
+
+  return dataRows.reduce<LocalizationData>((result, row) => {
+    const key = row[keyIndex]?.trim();
+    if (!key) return result;
+
+    result[key] = row[valueIndex] || "";
+    return result;
+  }, {});
+};
+
 // CSV Import 함수 (기본 구현)
 export const importFromCSV = (
   _dialogueCSV: string,
-  _localizationCSV: string
+  localizationCSV: string
 ): {
   templateData: TemplateDialogues;
   localizationData: LocalizationData;
 } => {
-  // TODO: CSV 파싱 로직 구현
-  // 현재는 기본 구조만 반환
-  // _dialogueCSV와 _localizationCSV는 향후 구현에서 사용될 예정
   void _dialogueCSV;
-  void _localizationCSV;
-  throw new Error("CSV 가져오기 기능은 아직 구현되지 않았습니다.");
+
+  return {
+    templateData: {},
+    localizationData: importLocalizationCSV(localizationCSV),
+  };
 };
 
 // 검증 함수 - 새로운 데이터 구조 지원
