@@ -24,7 +24,7 @@ tasks:
     name: "Localization key naming policy and compatibility"
     blocked_by: []
     human_gate: null
-    done: false
+    done: true
     category: docs
     spec: |
       Derive a concrete localization key naming policy from BMAD STORY-016.
