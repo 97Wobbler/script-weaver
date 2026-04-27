@@ -9,7 +9,7 @@ Deprecated at: 2026-04-27
 - 우선순위는 `script-weaver 서버 -> zep-script-resources fetch/mirror -> 기존 zep-quiz-script 런타임`의 2단계 파이프라인이다.
 - 장기 목표는 `zep-quiz-script`가 `script-weaver`의 최신 schema/event/branch 기능을 직접 사용할 수 있도록 런타임 인프라를 확장하는 것이다.
 
-최신 실행 계획은 `docs/reports/script-weaver-zep-quiz-4phase-plan-2026-04-27.md`를 따른다.
+최신 실행 계획은 `docs/03-implementation/zep-quiz-script-weaver-master-plan.md`를 따른다.
 
 ---
 

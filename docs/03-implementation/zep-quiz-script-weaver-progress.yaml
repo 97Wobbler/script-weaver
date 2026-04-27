@@ -1,0 +1,266 @@
+# Tracks execution progress for docs/03-implementation/zep-quiz-script-weaver-master-plan.md.
+# Update this file whenever a planned work item is completed, changed, blocked, or deliberately skipped.
+project: script-weaver
+plan_id: zep-quiz-script-weaver-master-plan
+plan_document: docs/03-implementation/zep-quiz-script-weaver-master-plan.md
+last_updated: "2026-04-27"
+status_definitions:
+  not_started: Work has not begun.
+  in_progress: Implementation or validation is actively underway.
+  blocked: Work cannot proceed without a dependency or decision.
+  done: Implementation and listed validation are complete.
+  skipped: Explicitly deferred or removed from scope.
+
+overall:
+  status: in_progress
+  current_phase: phase-0-documentation-setup
+  notes:
+    - Master plan promoted from report to implementation planning document.
+    - Progress tracker created so future agents update this YAML at task completion.
+
+phases:
+  phase-0-documentation-setup:
+    title: Master plan promotion and progress tracking
+    status: done
+    completed_at: "2026-04-27"
+    items:
+      promote_master_plan:
+        repo: script-weaver
+        status: done
+        implementation_time: "0.25h"
+        validation_time: "0.25h"
+        evidence:
+          - docs/03-implementation/zep-quiz-script-weaver-master-plan.md
+      create_progress_tracker:
+        repo: script-weaver
+        status: done
+        implementation_time: "0.25h"
+        validation_time: "0.25h"
+        evidence:
+          - docs/03-implementation/zep-quiz-script-weaver-progress.yaml
+      document_agent_rules:
+        repo: script-weaver
+        status: done
+        implementation_time: "0.25h"
+        validation_time: "0.25h"
+        evidence:
+          - AGENTS.md
+
+  phase-1-legacy-artifact-server-mvp:
+    title: Legacy Artifact Server MVP
+    status: not_started
+    success_criteria:
+      - script-weaver can generate templateKey-specific legacy JSON.
+      - script-weaver server exposes GET /api/zep-quiz/dialogues/{templateKey}.json.
+      - zep-script-resources mirrors JSON from script-weaver instead of Google Sheets.
+      - zep-quiz-script runtime remains unchanged.
+    items:
+      script_weaver_legacy_exporter:
+        repo: script-weaver
+        status: not_started
+        implementation_time: "1h"
+        validation_time: "2h"
+      script_weaver_legacy_export_fixtures:
+        repo: script-weaver
+        status: not_started
+        implementation_time: "0.5h"
+        validation_time: "1h"
+      script_weaver_minimal_server:
+        repo: script-weaver
+        status: not_started
+        implementation_time: "1.5h"
+        validation_time: "2h"
+      script_weaver_publish_artifact_api:
+        repo: script-weaver
+        status: not_started
+        implementation_time: "1h"
+        validation_time: "2h"
+      script_weaver_publish_button:
+        repo: script-weaver
+        status: not_started
+        implementation_time: "1h"
+        validation_time: "2h"
+      resources_script_weaver_sync_script:
+        repo: zep-script-resources
+        status: not_started
+        implementation_time: "0.5h"
+        validation_time: "1h"
+      resources_mark_google_sheets_legacy:
+        repo: zep-script-resources
+        status: not_started
+        implementation_time: "0.25h"
+        validation_time: "0.5h"
+      resources_mirror_integrity_check:
+        repo: zep-script-resources
+        status: not_started
+        implementation_time: "0.5h"
+        validation_time: "1h"
+
+  phase-2-server-source-of-truth-hardening:
+    title: Server Source of Truth Hardening
+    status: not_started
+    items:
+      script_weaver_project_version_model:
+        repo: script-weaver
+        status: not_started
+        implementation_time: "1h"
+        validation_time: "2h"
+      script_weaver_publish_manifest:
+        repo: script-weaver
+        status: not_started
+        implementation_time: "0.75h"
+        validation_time: "1.5h"
+      script_weaver_compatibility_report_api:
+        repo: script-weaver
+        status: not_started
+        implementation_time: "1h"
+        validation_time: "2h"
+      script_weaver_import_existing_legacy_json:
+        repo: script-weaver
+        status: not_started
+        implementation_time: "1.5h"
+        validation_time: "3h"
+      script_weaver_planner_handoff_view:
+        repo: script-weaver
+        status: not_started
+        implementation_time: "1h"
+        validation_time: "2h"
+      resources_manifest_based_sync:
+        repo: zep-script-resources
+        status: not_started
+        implementation_time: "0.75h"
+        validation_time: "1.5h"
+      resources_batch_sync:
+        repo: zep-script-resources
+        status: not_started
+        implementation_time: "0.5h"
+        validation_time: "1h"
+      resources_ci_smoke:
+        repo: zep-script-resources
+        status: not_started
+        implementation_time: "0.5h"
+        validation_time: "1h"
+      zep_quiz_cdn_base_override:
+        repo: zep-quiz-script
+        status: not_started
+        implementation_time: "0.5h"
+        validation_time: "1h"
+
+  phase-3-runtime-adapter-foundation:
+    title: zep-quiz-script Runtime Adapter Foundation
+    status: not_started
+    items:
+      zep_quiz_dialogue_loader_fixture:
+        repo: zep-quiz-script
+        status: not_started
+        implementation_time: "0.5h"
+        validation_time: "1.5h"
+      zep_quiz_dialogue_repository:
+        repo: zep-quiz-script
+        status: not_started
+        implementation_time: "1h"
+        validation_time: "2h"
+      zep_quiz_dialogue_runtime:
+        repo: zep-quiz-script
+        status: not_started
+        implementation_time: "1h"
+        validation_time: "2h"
+      zep_quiz_event_dispatcher:
+        repo: zep-quiz-script
+        status: not_started
+        implementation_time: "1h"
+        validation_time: "2h"
+      zep_quiz_legacy_regression_tests:
+        repo: zep-quiz-script
+        status: not_started
+        implementation_time: "1h"
+        validation_time: "3h"
+      script_weaver_v3_contract_freeze:
+        repo: script-weaver
+        status: not_started
+        implementation_time: "0.5h"
+        validation_time: "1h"
+      script_weaver_dual_publish:
+        repo: script-weaver
+        status: not_started
+        implementation_time: "1h"
+        validation_time: "2h"
+      resources_v3_mirror_decision:
+        repo: zep-script-resources
+        status: not_started
+        implementation_time: "0.25h"
+        validation_time: "0.5h"
+
+  phase-4-latest-schema-enablement:
+    title: Latest Script Weaver Schema Enablement
+    status: not_started
+    items:
+      zep_quiz_schema_detection:
+        repo: zep-quiz-script
+        status: not_started
+        implementation_time: "0.75h"
+        validation_time: "1.5h"
+      zep_quiz_v3_normalize_reader:
+        repo: zep-quiz-script
+        status: not_started
+        implementation_time: "1.5h"
+        validation_time: "3h"
+      zep_quiz_end_node_executor:
+        repo: zep-quiz-script
+        status: not_started
+        implementation_time: "0.5h"
+        validation_time: "1h"
+      zep_quiz_event_node_execution:
+        repo: zep-quiz-script
+        status: not_started
+        implementation_time: "1h"
+        validation_time: "2h"
+      zep_quiz_condition_router_execution:
+        repo: zep-quiz-script
+        status: not_started
+        implementation_time: "1.5h"
+        validation_time: "3h"
+      zep_quiz_input_metadata_widget_support:
+        repo: zep-quiz-script
+        status: not_started
+        implementation_time: "1h"
+        validation_time: "2h"
+      zep_quiz_canary_template_rollout:
+        repo: zep-quiz-script
+        status: not_started
+        implementation_time: "1h"
+        validation_time: "4h"
+      script_weaver_legacy_and_v3_profiles:
+        repo: script-weaver
+        status: not_started
+        implementation_time: "1h"
+        validation_time: "2h"
+      script_weaver_event_condition_guardrails:
+        repo: script-weaver
+        status: not_started
+        implementation_time: "1h"
+        validation_time: "2h"
+      script_weaver_canary_publish_flag:
+        repo: script-weaver
+        status: not_started
+        implementation_time: "0.5h"
+        validation_time: "1h"
+      resources_v3_canary_mirror:
+        repo: zep-script-resources
+        status: not_started
+        implementation_time: "0.5h"
+        validation_time: "1h"
+      resources_rollback_notes:
+        repo: zep-script-resources
+        status: not_started
+        implementation_time: "0.25h"
+        validation_time: "0.5h"
+
+activity_log:
+  - date: "2026-04-27"
+    actor: codex
+    summary: Promoted report to master plan and created progress tracking YAML.
+    changed_items:
+      - phase-0-documentation-setup.promote_master_plan
+      - phase-0-documentation-setup.create_progress_tracker
+      - phase-0-documentation-setup.document_agent_rules

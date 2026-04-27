@@ -1,4 +1,4 @@
-# Script Weaver -> ZEP Quiz 4-Phase Execution Plan
+# ZEP Quiz Script Weaver Master Plan
 
 작성일: 2026-04-27
 
