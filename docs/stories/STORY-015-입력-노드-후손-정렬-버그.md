@@ -36,7 +36,7 @@
 
 ## 🔗 관련 문서
 
-- `docs/03-implementation/todo.md` – 단기 계획: 입력 노드 후손 정렬 문제 해결
+- `docs/epics.md` – 단기 계획: 입력 노드 후손 정렬 문제 해결
 - `src/store/domains/layoutDomain.ts` – `_findRelatedNodes`
 - `docs/epics.md` – Epic 10: 리팩터링 및 품질 개선
 

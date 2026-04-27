@@ -286,9 +286,9 @@ PropertyPanel.tsx 수정 후 E2E-001, E2E-002 테스트 통과 확인
 ## 📚 참고 문서
 
 - [Test Design Document](./test-design-refactoring-v3.0.md) - 전체 테스트 설계
-- [Test README](../tests/README.md) - 테스트 실행 가이드
-- [EditorStore Fixture](../tests/fixtures/editorStore.fixture.ts) - 테스트 데이터
-- [LocalizationStore Fixture](../tests/fixtures/localizationStore.fixture.ts) - 테스트 데이터
+- [Test README](../../../tests/README.md) - 테스트 실행 가이드
+- [EditorStore Fixture](../../../tests/fixtures/editorStore.fixture.ts) - 테스트 데이터
+- [LocalizationStore Fixture](../../../tests/fixtures/localizationStore.fixture.ts) - 테스트 데이터
 
 ---
 

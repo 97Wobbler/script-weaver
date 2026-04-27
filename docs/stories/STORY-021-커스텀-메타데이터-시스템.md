@@ -34,7 +34,7 @@
 
 ## 🔗 관련 문서
 
-- `docs/03-implementation/todo.md` – 중기 계획: 커스텀 메타데이터 확장
+- `docs/epics.md` – 중기 계획: 커스텀 메타데이터 확장
 
 ## 📅 예상 작업 시간
 

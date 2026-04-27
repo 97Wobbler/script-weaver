@@ -1,5 +1,7 @@
 # ScriptWeaver - Task Log
 
+> 정리 메모(2026-04-27): 과거 완료 작업 히스토리로 보존한다. 최신 ZEP Quiz 연동 진행은 `zep-quiz-script-weaver-progress.yaml`을 기준으로 추적한다.
+
 ## 📋 완료된 작업 요약
 
 ### Phase 1: 기본 시스템 구축 + 컨텐츠-키 분리 아키텍처 ✅

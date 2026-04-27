@@ -2,6 +2,7 @@
 
 > **최종 업데이트**: 2025-01-13
 > **아키텍처 버전**: 3.0 (ConditionRouterNode, 도메인 분할)
+> **정리 메모(2026-04-27)**: 이 문서는 현재 SPA 중심 아키텍처를 설명한다. 서버/source-of-truth 전환 계획은 `docs/03-implementation/zep-quiz-script-weaver-master-plan.md`에 있으며, 본 문서는 이후 서버 모드를 반영해 개정해야 한다.
 
 ---
 

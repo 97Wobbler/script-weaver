@@ -131,7 +131,7 @@ interface InputDialogue extends BaseDialogue {
 ## Dev Agent Record
 
 ### Context Reference
-- `docs/stories/STORY-003-InputDialogue-노드-UI.context.xml` (2025-01-13 생성)
+- `docs/archive/story-context/STORY-003-InputDialogue-노드-UI.context.xml` (2025-01-13 생성)
 
 ### Notes
 - v3.0 설계 반영: nextTarget 패턴 사용, variableName 제거

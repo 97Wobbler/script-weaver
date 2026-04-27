@@ -90,7 +90,7 @@ MVP 완성 후 사용자 경험을 개선하는 폴리싱 작업입니다. 우�
 ## 📁 Dev Agent Record
 
 ### Context Reference
-- `docs/stories/STORY-004-폴리싱-UI-UX-개선.context.xml`
+- `docs/archive/story-context/STORY-004-폴리싱-UI-UX-개선.context.xml`
 
 ### Debug Log
 - 2025-01-15: Canvas에 노드 우클릭 컨텍스트 메뉴 추가 (복사/아래에 붙여넣기/삭제/타입 변환/속성 편집)

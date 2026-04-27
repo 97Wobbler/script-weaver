@@ -26,11 +26,11 @@ Covered regression areas:
 | Scene/Event nodes | `REFACTOR-V3-COMP-001` | Automated integration coverage for create/update/delete/export-import. Keep a manual pass for canvas and simulator behavior. |
 | Export/import | `REFACTOR-V3-SMOKE-003`, `REFACTOR-V3-E2E-003`, `STORY-005-INT-001` | Automated for project save/load, node restoration, selected set restoration, localization restoration, and ConditionRouterNode preservation. Runtime JSON and CSV need more focused automation. |
 | Localization store | `REFACTOR-V3-INT-001`, `REFACTOR-V3-E2E-003` | Automated for key creation/update/delete/undo/import scenarios at store level. Localization tab UI remains manual. |
-| Layout | None dedicated; planned in `docs/test-design-refactoring-v3.0.md` as `REFACTOR-V3-INT-002` and `REFACTOR-V3-UNIT-001` | Manual only for current merge decisions. |
+| Layout | None dedicated; planned in `docs/archive/reports/test-design-refactoring-v3.0.md` as `REFACTOR-V3-INT-002` and `REFACTOR-V3-UNIT-001` | Manual only for current merge decisions. |
 | Simulator | Partial through `STORY-005-E2E-001` UI flows; no direct simulator assertions | Manual only for critical runtime flow. |
 | Undo/redo | Partial in `REFACTOR-V3-INT-001` for LocalizationStore restore | Manual only for broad editor history behavior. |
 
-Note: `docs/test-execution-report.md` records historical failures in some integration tests. Treat the mapping above as "test exists", not proof that the latest branch is green until the pre-merge commands pass.
+Note: `docs/archive/reports/test-execution-report.md` records historical failures in some integration tests. Treat the mapping above as "test exists", not proof that the latest branch is green until the pre-merge commands pass.
 
 Current lint status as of the Epic 8-10 replay: `npm run lint` is still nonzero because of existing repo-wide `no-explicit-any` and unused-variable violations outside the focused stabilization scope. `npm run build` must remain green; do not treat lint as a release blocker until the remaining lint debt is scheduled or explicitly waived.
 

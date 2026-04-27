@@ -34,7 +34,7 @@
 
 ## 🔗 관련 문서
 
-- `docs/03-implementation/todo.md` – 단기 계획: 전역 린트/any 정리 (2차)
+- `docs/epics.md` – 단기 계획: 전역 린트/any 정리 (2차)
 - `docs/epics.md` – Epic 10: 리팩터링 및 품질 개선
 
 ## 📅 예상 작업 시간

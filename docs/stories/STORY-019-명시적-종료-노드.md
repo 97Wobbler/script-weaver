@@ -34,7 +34,7 @@
 
 ## 🔗 관련 문서
 
-- `docs/03-implementation/todo.md` – 중기 계획: 명시적 종료 노드
+- `docs/epics.md` – 중기 계획: 명시적 종료 노드
 
 ## 📅 예상 작업 시간
 

@@ -36,7 +36,7 @@
 
 ## 🔗 관련 문서
 
-- `docs/03-implementation/todo.md` – 단기 계획: onShow 칩 슬롯 개선 + 드래그로 onShow 넣기
+- `docs/epics.md` – 단기 계획: onShow 칩 슬롯 개선 + 드래그로 onShow 넣기
 - `docs/epics.md` – (신규) Epic 11: 이벤트/onShow UX 강화 (예정)
 
 ## 📅 예상 작업 시간

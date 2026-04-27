@@ -393,17 +393,17 @@
 
 ### Related Documents
 
-- PRD: [prd.md](../docs/01-product/prd.md)
-- Architecture: [architecture.md](../docs/02-architecture/architecture.md)
+- PRD: [prd.md](../../01-product/prd.md)
+- Architecture: [architecture.md](../../02-architecture/architecture.md)
 - Refactoring Commit: `e01c7d4` (v3.0 아키텍처 마이그레이션 완료)
 
 ### Critical Code Locations
 
 **버그 발견 위치:**
 
-- [PropertyPanel.tsx:72-73](../src/components/PropertyPanel.tsx#L72-L73) - templateData 참조 버그
-- [editorStore.ts:552-555](../src/store/editorStore.ts#L552-L555) - persist 타입 변환
-- [projectDomain.ts](../src/store/domains/projectDomain.ts) - 마이그레이션 로직
+- [PropertyPanel.tsx:72-73](../../../src/components/PropertyPanel.tsx#L72-L73) - templateData 참조 버그
+- [editorStore.ts:552-555](../../../src/store/editorStore.ts#L552-L555) - persist 타입 변환
+- [projectDomain.ts](../../../src/store/domains/projectDomain.ts) - 마이그레이션 로직
 
 **테스트 대상 핵심 파일:**
 

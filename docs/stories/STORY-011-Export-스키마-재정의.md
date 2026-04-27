@@ -77,7 +77,7 @@ interface ExportedEvent {
 
 - `docs/epics.md` – Epic 9: Export/Import 및 데이터 무결성
 - `docs/stories/STORY-000-Export-JSON-구조-변경.md` – 기존 Export 구조
-- `docs/04-reference/memo.md` – JSON 저장 관련 메모
+- `docs/archive/reference/memo.md` – JSON 저장 관련 메모
 
 ## 📅 예상 작업 시간
 

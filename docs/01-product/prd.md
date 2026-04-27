@@ -2,6 +2,8 @@
 
 > "Twine 느낌의 시각 편집 + 우측 폼 패널"—JSON/CSV Export 중심 MVP
 
+> 정리 메모(2026-04-27): 이 문서는 기존 frontend-only MVP PRD다. 최신 ZEP Quiz 연동 방향은 `script-weaver` 서버/source-of-truth를 포함하므로, 서버 중심 계획은 `docs/03-implementation/zep-quiz-script-weaver-master-plan.md`를 우선한다.
+
 ---
 
 ## 1. 목표 및 배경

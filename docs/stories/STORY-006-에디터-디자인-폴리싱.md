@@ -113,7 +113,7 @@
 ## 📁 Dev Agent Record
 
 ### Context Reference
-- `docs/stories/STORY-006-에디터-디자인-폴리싱.context.xml` (생성 예정)
+- `docs/archive/story-context/STORY-006-에디터-디자인-폴리싱.context.xml` (생성 예정)
 
 ### Notes
 - 기능적인 UX(컨텍스트 메뉴, 애니메이션 등)는 STORY-004에서 다루었고, 본 스토리는 **비주얼/브랜딩 일관성**에 초점을 둠

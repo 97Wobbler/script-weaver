@@ -1,106 +1,47 @@
-# ScriptWeaver - User Stories
+# ScriptWeaver Stories
 
-이 디렉토리는 ScriptWeaver 프로젝트의 사용자 스토리를 관리합니다.
+최종 업데이트: 2026-04-27
 
-## 📋 스토리 목록
+이 디렉토리는 ScriptWeaver의 개별 story 문서를 보관한다. 전체 epic/backlog의 기준은 [../epics.md](../epics.md)이며, ZEP Quiz 연동 작업은 별도 마스터 플랜 [../03-implementation/zep-quiz-script-weaver-master-plan.md](../03-implementation/zep-quiz-script-weaver-master-plan.md)를 우선한다.
 
-### 🔥 최우선 (선행 작업)
+## Status Sources
 
-0. **[STORY-000: Export JSON 구조 변경](./STORY-000-Export-JSON-구조-변경.md)**
-   - scenes/nodes 분리 형식으로 변경
-   - STORY-001의 선행 작업
-   - 예상 작업: 2-3일
-   - 스토리 포인트: 5
+- 전체 epic/story 목록: [../epics.md](../epics.md)
+- 기존 sprint 상태: [../sprint-status.yaml](../sprint-status.yaml)
+- ZEP Quiz 연동 진행: [../03-implementation/zep-quiz-script-weaver-progress.yaml](../03-implementation/zep-quiz-script-weaver-progress.yaml)
+- generated story context XML: [../archive/story-context/](../archive/story-context/)
 
-### 🔥 높은 우선순위
+## Completed Or Historical Stories
 
-1. **[STORY-001: onEnter/onExit 계산 및 표시](./STORY-001-onEnter-onExit-연결-기능.md)**
-   - G-02 씬/이벤트 시스템 완성의 마지막 단계
-   - STORY-000 완료 후 진행
-   - 예상 작업: 3-4일
-   - 스토리 포인트: 8
+- [STORY-000: Export JSON 구조 변경](./STORY-000-Export-JSON-구조-변경.md)
+- [STORY-001: onEnter/onExit 콜백 계산 및 표시 기능](./STORY-001-onEnter-onExit-연결-기능.md)
+- [STORY-002: 플로우 시뮬레이터](./STORY-002-플로우-시뮬레이터.md)
+- [STORY-003: InputDialogue 노드 생성 및 편집 UI](./STORY-003-InputDialogue-노드-UI.md)
+- [STORY-004: 폴리싱 - UI/UX 개선](./STORY-004-폴리싱-UI-UX-개선.md)
+- [STORY-005: ConditionRouterNode 노드 생성 및 편집 UI](./STORY-005-ConditionRouterNode-노드-UI.md)
+- [STORY-006: 에디터 디자인 폴리싱](./STORY-006-에디터-디자인-폴리싱.md)
 
-### 🟡 중간 우선순위
+## Backlog Stories
 
-2. **[STORY-002: 플로우 시뮬레이터](./STORY-002-플로우-시뮬레이터.md)**
-   - 기획자 검증 도구
-   - 예상 작업: 5-7일
-   - 스토리 포인트: 13
+- [STORY-007: 시뮬레이터 새 탭/새 창 모드](./STORY-007-시뮬레이터-새탭-모드.md)
+- [STORY-008: Undo/Redo 복구](./STORY-008-Undo-Redo-복구.md)
+- [STORY-009: 출력 속도 제어](./STORY-009-출력-속도-제어.md)
+- [STORY-010: 로컬라이징 탭 UX 재정비](./STORY-010-로컬라이징-탭-고도화.md)
+- [STORY-011: 게임 런타임용 Export 형식 점검 및 재정의](./STORY-011-Export-스키마-재정의.md)
+- [STORY-012: 코드베이스 리팩터링](./STORY-012-코드베이스-리팩터링.md)
+- [STORY-013: 전 기능 회귀 테스트 플랜 수립 및 실행](./STORY-013-회귀-테스트-플랜.md)
+- [STORY-014: 씬/이벤트 노드 키 중복 방지](./STORY-014-씬-이벤트-키-중복-방지.md)
+- [STORY-015: InputDialogue 후손 정렬 버그 수정](./STORY-015-입력-노드-후손-정렬-버그.md)
+- [STORY-016: 로컬라이징 키 추출 및 네이밍 규칙 개선](./STORY-016-로컬라이징-키-네이밍-개선.md)
+- [STORY-017: onShow 칩 슬롯 UX 개선 및 드래그 추가](./STORY-017-onShow-칩-UX-개선.md)
+- [STORY-018: 전역 린트/any 정리 2차](./STORY-018-전역-lint-any-정리-2차.md)
+- [STORY-019: 명시적 종료 노드 도입](./STORY-019-명시적-종료-노드.md)
+- [STORY-020: 콜백 키 CRUD 페이지 및 검색](./STORY-020-콜백-키-CRUD-페이지.md)
+- [STORY-021: 커스텀 메타데이터 시스템](./STORY-021-커스텀-메타데이터-시스템.md)
+- [STORY-022: 버전 관리 및 협업 지원](./STORY-022-버전-관리-및-협업.md)
 
-3. **[STORY-003: InputDialogue 노드 UI](./STORY-003-InputDialogue-노드-UI.md)**
-   - 기능 완성도 향상
-   - 예상 작업: 3-4일
-   - 스토리 포인트: 8
+## Maintenance Notes
 
-### 🟢 낮은 우선순위 (폴리싱)
-
-4. **[STORY-004: 폴리싱 - UI/UX 개선](./STORY-004-폴리싱-UI-UX-개선.md)**
-   - 사용자 경험 개선
-   - 예상 작업: 3-5일
-   - 스토리 포인트: 8
-
-## 📊 진행 상황
-
-| 스토리 | 상태 | 시작일 | 완료일 | 담당자 |
-|--------|------|--------|--------|--------|
-| STORY-000 | 📝 계획됨 | - | - | - |
-| STORY-001 | 📝 계획됨 | - | - | - |
-| STORY-002 | 📝 계획됨 | - | - | - |
-| STORY-003 | 📝 계획됨 | - | - | - |
-| STORY-004 | 📝 계획됨 | - | - | - |
-
-## 🎯 다음 스프린트 추천
-
-리팩토링이 완료되고 표면상 에러가 없는 현재 상태를 고려할 때:
-
-1. **즉시 시작**: STORY-000 (Export JSON 구조 변경)
-   - STORY-001의 선행 작업
-   - 실제 게임 프로젝트에서 검증된 구조로 변경
-   - 2-3일 내 완료 가능
-
-2. **다음 단계**: STORY-001 (onEnter/onExit 계산 및 표시)
-   - STORY-000 완료 후 진행
-   - G-02 완성의 마지막 단계
-
-2. **다음 단계**: STORY-002 (플로우 시뮬레이터) 또는 STORY-003 (InputDialogue)
-   - 사용자 가치가 높은 기능
-   - STORY-001 완료 후 진행
-
-3. **여유 있을 때**: STORY-004 (폴리싱)
-   - MVP 완성 후 사용자 피드백 수집 후 진행 권장
-
-## 📝 스토리 작성 가이드
-
-새로운 스토리를 작성할 때는 다음 템플릿을 사용하세요:
-
-```markdown
-# STORY-XXX: [제목]
-
-## 📋 개요
-[스토리 한 줄 요약]
-
-## 🎯 목표
-[달성하고자 하는 목표]
-
-## 📝 상세 요구사항
-[구체적인 요구사항]
-
-## ✅ Acceptance Criteria
-[완료 기준 체크리스트]
-
-## 🔗 관련 문서
-[관련 PRD, TODO, 아키텍처 문서]
-
-## 📅 예상 작업 시간
-[예상 소요 시간]
-
----
-**우선순위**: [높음/중간/낮음]
-**스토리 포인트**: [숫자]
-```
-
-## 🔄 업데이트 이력
-
-- **2025-01-XX**: 초기 스토리 작성 (BMad Master)
-
-
+- 이 디렉토리의 story 파일은 요구사항과 완료 이력 보존 목적도 가진다.
+- 현재 우선순위 판단은 개별 story보다 [../epics.md](../epics.md)와 ZEP Quiz 마스터 플랜을 우선한다.
+- 새 story를 추가하면 [../epics.md](../epics.md)와 이 인덱스를 함께 갱신한다.

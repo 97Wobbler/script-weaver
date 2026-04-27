@@ -4,6 +4,7 @@
 > **프로젝트**: ScriptWeaver
 > **상태**: Phase 4 - Implementation
 > **최종 업데이트**: 2025-01-16
+> **정리 메모(2026-04-27)**: 기존 ScriptWeaver backlog의 기준 문서다. ZEP Quiz 연동 작업은 `docs/03-implementation/zep-quiz-script-weaver-master-plan.md`와 progress YAML을 우선한다.
 
 ---
 

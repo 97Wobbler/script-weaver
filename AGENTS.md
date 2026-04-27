@@ -6,7 +6,7 @@
 
 - Master plan: `docs/03-implementation/zep-quiz-script-weaver-master-plan.md`
 - Progress tracker: `docs/03-implementation/zep-quiz-script-weaver-progress.yaml`
-- Deprecated background report: `docs/reports/dialogue-pipeline-compatibility-report-2026-04-26.md`
+- Deprecated background report: `docs/archive/reports/dialogue-pipeline-compatibility-report-2026-04-26.md`
 
 ## Progress Tracking Rule
 

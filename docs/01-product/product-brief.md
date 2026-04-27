@@ -2,6 +2,7 @@
 
 > **최종 업데이트**: 2025-11-07
 > **프로젝트 상태**: MVP Phase 완료, G-02 진행 중
+> **정리 메모(2026-04-27)**: 최신 ZEP Quiz 연동 계획은 `docs/03-implementation/zep-quiz-script-weaver-master-plan.md`를 우선한다. 이 문서는 제품 개요용으로 보존하되 상태/로드맵 갱신이 필요하다.
 
 ---
 
@@ -128,7 +129,8 @@
 - [아키텍처 문서](../02-architecture/architecture.md)
 - [데이터 모델](../02-architecture/data-model.md)
 - [기능 목록](../03-implementation/features.md)
-- [작업 로드맵](../03-implementation/todo.md)
+- [Epic 및 Story 목록](../epics.md)
+- [ZEP Quiz 연동 마스터 플랜](../03-implementation/zep-quiz-script-weaver-master-plan.md)
 
 ---
 

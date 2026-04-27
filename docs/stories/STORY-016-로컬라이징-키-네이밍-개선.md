@@ -37,7 +37,7 @@
 
 ## 🔗 관련 문서
 
-- `docs/03-implementation/todo.md` – 단기 계획: 로컬라이징 키 추출 개선
+- `docs/epics.md` – 단기 계획: 로컬라이징 키 추출 개선
 - `docs/epics.md` – Epic 8: 로컬라이징 시스템 고도화
 
 ## 📅 예상 작업 시간

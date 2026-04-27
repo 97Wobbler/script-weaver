@@ -62,7 +62,7 @@ Editor → LocalizationStore ← LocalizationTab
 ## 🔗 관련 문서
 
 - `docs/epics.md` – Epic 8: 로컬라이징 시스템 고도화
-- `docs/03-implementation/todo.md` – G-01 로컬라이징 전용 탭
+- `docs/epics.md` – G-01 로컬라이징 전용 탭
 
 ## 📅 예상 작업 시간
 

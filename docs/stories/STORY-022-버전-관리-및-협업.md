@@ -33,7 +33,7 @@
 
 ## 🔗 관련 문서
 
-- `docs/03-implementation/todo.md` – 중기 계획: 버전 관리 (Git, 다중 사용자 협업)
+- `docs/epics.md` – 중기 계획: 버전 관리 (Git, 다중 사용자 협업)
 
 ## 📅 예상 작업 시간
 

@@ -35,7 +35,7 @@
 
 ## 🔗 관련 문서
 
-- `docs/03-implementation/todo.md` – 단기 계획: 씬/이벤트 노드 중복 이름 방지
+- `docs/epics.md` – 단기 계획: 씬/이벤트 노드 중복 이름 방지
 - `docs/epics.md` – Epic 9: Export/Import 및 데이터 무결성
 
 ## 📅 예상 작업 시간

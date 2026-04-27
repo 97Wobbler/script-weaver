@@ -64,7 +64,7 @@ Redo: 노드 삭제 다시 실행됨
 ## 🔗 관련 문서
 
 - `docs/epics.md` – Epic 6: Undo/Redo 복구
-- `docs/04-reference/memo.md` – undo/redo 관련 메모
+- `docs/archive/reference/memo.md` – undo/redo 관련 메모
 
 ## 📅 예상 작업 시간
 

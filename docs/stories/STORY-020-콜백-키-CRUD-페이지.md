@@ -36,7 +36,7 @@
 
 ## 🔗 관련 문서
 
-- `docs/03-implementation/todo.md` – 중기 계획: 콜백 키 CRUD 페이지 + 검색
+- `docs/epics.md` – 중기 계획: 콜백 키 CRUD 페이지 + 검색
 
 ## 📅 예상 작업 시간
 

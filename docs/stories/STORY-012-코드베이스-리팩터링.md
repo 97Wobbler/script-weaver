@@ -84,7 +84,7 @@ const conversionStrategies: Record<string, ConversionStrategy> = {
 ## 🔗 관련 문서
 
 - `docs/epics.md` – Epic 10: 리팩터링 및 품질 개선
-- `docs/04-reference/memo.md` – 리팩터링 관련 메모
+- `docs/archive/reference/memo.md` – 리팩터링 관련 메모
 
 ## 📅 예상 작업 시간
 
