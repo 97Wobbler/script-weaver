@@ -294,9 +294,18 @@ phases:
           - pnpm exec prettier --check libs/dialogue/DialogueLoader.ts libs/dialogue/__fixtures__/legacyTemplateDialogueData.fixture.ts
       zep_quiz_dialogue_repository:
         repo: zep-quiz-script
-        status: not_started
+        status: done
         implementation_time: "1h"
         validation_time: "2h"
+        completed_at: "2026-04-28"
+        notes:
+          - Added DialogueRepository as the template storage and lookup boundary.
+          - Existing Dialogues global remains compatible for legacy template content.
+        evidence:
+          - /Users/whchoi/Projects/1-work/zep-quiz-script/ZEP_QUIZ_ORIGINAL/libs/dialogue/DialogueRepository.ts
+          - zep-quiz-script commit fa871f23
+          - pnpm exec tsc --noEmit -p tsconfig.json
+          - repository normalize smoke
       zep_quiz_dialogue_runtime:
         repo: zep-quiz-script
         status: not_started
@@ -345,14 +354,28 @@ phases:
     items:
       zep_quiz_schema_detection:
         repo: zep-quiz-script
-        status: not_started
+        status: done
         implementation_time: "0.75h"
         validation_time: "1.5h"
+        completed_at: "2026-04-28"
+        notes:
+          - DialogueRepository detects legacy { content, metadata } artifacts and Script Weaver v3 { scenes, nodes } artifacts.
+        evidence:
+          - /Users/whchoi/Projects/1-work/zep-quiz-script/ZEP_QUIZ_ORIGINAL/libs/dialogue/DialogueRepository.ts
+          - zep-quiz-script commit fa871f23
       zep_quiz_v3_normalize_reader:
         repo: zep-quiz-script
-        status: not_started
+        status: done
         implementation_time: "1.5h"
         validation_time: "3h"
+        completed_at: "2026-04-28"
+        notes:
+          - v3 scene start lookup now reads scenes[sceneKey].startNodeKey.
+          - v3 node lookup reads from the artifact nodes map through the repository boundary.
+        evidence:
+          - /Users/whchoi/Projects/1-work/zep-quiz-script/ZEP_QUIZ_ORIGINAL/libs/dialogue/DialogueRepository.ts
+          - /Users/whchoi/Projects/1-work/zep-quiz-script/ZEP_QUIZ_ORIGINAL/libs/dialogue/__fixtures__/v3TemplateDialogueData.fixture.ts
+          - repository normalize smoke
       zep_quiz_end_node_executor:
         repo: zep-quiz-script
         status: not_started
@@ -435,6 +458,18 @@ phases:
           - /Users/whchoi/Projects/1-work/zep-script-resources/README.md
 
 activity_log:
+  - date: "2026-04-28"
+    actor: codex
+    summary: Added zep-quiz-script DialogueRepository with legacy/v3 schema detection and normalized scene/node lookup.
+    changed_items:
+      - phase-3-runtime-adapter-foundation.zep_quiz_dialogue_repository
+      - phase-4-latest-schema-enablement.zep_quiz_schema_detection
+      - phase-4-latest-schema-enablement.zep_quiz_v3_normalize_reader
+    evidence:
+      - zep-quiz-script commit fa871f23
+      - pnpm exec tsc --noEmit -p tsconfig.json
+      - pnpm exec prettier --check libs/dialogue/Dialogues.ts libs/dialogue/DialogueRepository.ts libs/dialogue/DialogueLoader.ts libs/dialogue/DialogueManager.ts libs/dialogue/__fixtures__/legacyTemplateDialogueData.fixture.ts libs/dialogue/__fixtures__/v3TemplateDialogueData.fixture.ts
+      - repository normalize smoke
   - date: "2026-04-28"
     actor: codex
     summary: Added zep-quiz-script loader baseline fixture, safe CDN override, and same-template callback queueing.

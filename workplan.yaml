@@ -177,7 +177,7 @@ tasks:
     name: zep-quiz-script repository and schema normalize reader
     blocked_by: [T06]
     human_gate: null
-    done: false
+    done: true
     category: feat
     repo: zep-quiz-script
     estimated_size: M
