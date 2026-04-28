@@ -140,24 +140,52 @@ phases:
     items:
       script_weaver_project_version_model:
         repo: script-weaver
-        status: not_started
+        status: done
         implementation_time: "1h"
         validation_time: "2h"
+        completed_at: "2026-04-28"
+        notes:
+          - Added file-backed project records with publishedVersions and legacy/v3 artifact storage.
+        evidence:
+          - server/artifactStore.ts
+          - server/types.ts
+          - tests/unit/ZEP-QUIZ-PUBLISH-SERVER.test.ts
       script_weaver_publish_manifest:
         repo: script-weaver
-        status: not_started
+        status: done
         implementation_time: "0.75h"
         validation_time: "1.5h"
+        completed_at: "2026-04-28"
+        notes:
+          - Publish responses now include manifest URLs, legacy/v3 URLs, sha256 hashes, and publishedAt.
+          - Manifest read endpoints were added for latest and versioned artifacts.
+        evidence:
+          - server/publishService.ts
+          - server/httpServer.ts
+          - tests/unit/ZEP-QUIZ-PUBLISH-SERVER.test.ts
       script_weaver_compatibility_report_api:
         repo: script-weaver
-        status: not_started
+        status: done
         implementation_time: "1h"
         validation_time: "2h"
+        completed_at: "2026-04-28"
+        notes:
+          - Publish now rejects missing scene starts as compatibility errors.
+          - Legacy exporter warnings are surfaced as compatibility warnings.
+        evidence:
+          - server/compatibility.ts
+          - tests/unit/ZEP-QUIZ-PUBLISH-SERVER.test.ts
       script_weaver_import_existing_legacy_json:
         repo: script-weaver
-        status: not_started
+        status: done
         implementation_time: "1.5h"
         validation_time: "3h"
+        completed_at: "2026-04-28"
+        notes:
+          - Added a server-side legacy JSON importer that converts { content, metadata } into Script Weaver nodes for round-trip export checks.
+        evidence:
+          - server/legacyImport.ts
+          - tests/unit/ZEP-QUIZ-PUBLISH-SERVER.test.ts
       script_weaver_planner_handoff_view:
         repo: script-weaver
         status: not_started
@@ -220,9 +248,15 @@ phases:
         validation_time: "1h"
       script_weaver_dual_publish:
         repo: script-weaver
-        status: not_started
+        status: done
         implementation_time: "1h"
         validation_time: "2h"
+        completed_at: "2026-04-28"
+        notes:
+          - Publish now creates legacy JSON and v3 Script Weaver artifacts for the same project version.
+        evidence:
+          - server/publishService.ts
+          - tests/unit/ZEP-QUIZ-PUBLISH-SERVER.test.ts
       resources_v3_mirror_decision:
         repo: zep-script-resources
         status: not_started
@@ -295,6 +329,20 @@ phases:
         validation_time: "0.5h"
 
 activity_log:
+  - date: "2026-04-28"
+    actor: codex
+    summary: Added publish manifest, compatibility reporting, legacy import, and dual artifact generation.
+    changed_items:
+      - phase-2-server-source-of-truth-hardening.script_weaver_project_version_model
+      - phase-2-server-source-of-truth-hardening.script_weaver_publish_manifest
+      - phase-2-server-source-of-truth-hardening.script_weaver_compatibility_report_api
+      - phase-2-server-source-of-truth-hardening.script_weaver_import_existing_legacy_json
+      - phase-3-runtime-adapter-foundation.script_weaver_dual_publish
+    evidence:
+      - npm run test:server
+      - npm run server:check
+      - npm run build
+      - npx eslint server/**/*.ts tests/unit/ZEP-QUIZ-PUBLISH-SERVER.test.ts
   - date: "2026-04-28"
     actor: codex
     summary: Added minimal script-weaver publish/read server API for ZEP Quiz legacy artifacts.

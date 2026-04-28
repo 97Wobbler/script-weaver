@@ -52,7 +52,7 @@ tasks:
     name: script-weaver manifest and compatibility hardening
     blocked_by: [T01]
     human_gate: null
-    done: false
+    done: true
     category: feat
     repo: script-weaver
     estimated_size: M

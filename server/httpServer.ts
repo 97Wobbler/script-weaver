@@ -38,6 +38,13 @@ export const createRequestHandler = (service: PublishService) => {
           return;
         }
 
+        const manifestMatch = url.pathname.match(/^\/api\/zep-quiz\/dialogues\/([^/]+)\/manifest\.json$/);
+        if (manifestMatch) {
+          const manifest = await service.getLatestManifest(decodeURIComponent(manifestMatch[1]));
+          sendJson(response, 200, manifest);
+          return;
+        }
+
         const versionMatch = url.pathname.match(/^\/api\/zep-quiz\/dialogues\/([^/]+)\/versions\/([^/]+)\.json$/);
         if (versionMatch) {
           const artifact = await service.getLegacyArtifactVersion(
@@ -45,6 +52,28 @@ export const createRequestHandler = (service: PublishService) => {
             decodeURIComponent(versionMatch[2])
           );
           sendJson(response, 200, artifact);
+          return;
+        }
+
+        const v3Match = url.pathname.match(/^\/api\/zep-quiz\/dialogues\/([^/]+)\/versions\/([^/]+)\.v3\.json$/);
+        if (v3Match) {
+          const artifact = await service.getV3ArtifactVersion(
+            decodeURIComponent(v3Match[1]),
+            decodeURIComponent(v3Match[2])
+          );
+          sendJson(response, 200, artifact);
+          return;
+        }
+
+        const versionManifestMatch = url.pathname.match(
+          /^\/api\/zep-quiz\/dialogues\/([^/]+)\/versions\/([^/]+)\/manifest\.json$/
+        );
+        if (versionManifestMatch) {
+          const manifest = await service.getManifestVersion(
+            decodeURIComponent(versionManifestMatch[1]),
+            decodeURIComponent(versionManifestMatch[2])
+          );
+          sendJson(response, 200, manifest);
           return;
         }
       }

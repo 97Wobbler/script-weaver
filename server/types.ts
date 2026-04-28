@@ -18,6 +18,8 @@ export interface PublishedArtifactVersion {
   version: string;
   legacyArtifact: ZepQuizLegacyJSON;
   v3Artifact?: unknown;
+  manifest: PublishManifest;
+  compatibility: CompatibilityReport;
   warnings: ZepQuizLegacyExportWarning[];
   createdAt: string;
   publishedAt: string;
@@ -37,6 +39,9 @@ export interface PublishResponseBody {
   version: string;
   legacyUrl: string;
   v3Url?: string;
+  manifestUrl: string;
+  manifest: PublishManifest;
+  compatibility: CompatibilityReport;
   warnings: ZepQuizLegacyExportWarning[];
   legacyArtifact: ZepQuizLegacyJSON;
 }
@@ -45,4 +50,29 @@ export interface PublishServiceOptions {
   dataDir: string;
   baseUrl?: string;
   now?: () => Date;
+}
+
+export interface ArtifactHashSet {
+  legacySha256: string;
+  v3Sha256?: string;
+}
+
+export interface PublishManifest extends ArtifactHashSet {
+  templateKey: string;
+  version: string;
+  legacyUrl: string;
+  v3Url?: string;
+  publishedAt: string;
+}
+
+export interface CompatibilityIssue {
+  severity: "error" | "warning";
+  nodeKey: string;
+  field?: string;
+  message: string;
+}
+
+export interface CompatibilityReport {
+  errors: CompatibilityIssue[];
+  warnings: CompatibilityIssue[];
 }

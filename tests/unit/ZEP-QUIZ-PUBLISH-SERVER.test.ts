@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { createHttpServer } from "../../server/httpServer";
+import { importZepQuizLegacyJSON } from "../../server/legacyImport";
 import { PublishService, PublishServiceError } from "../../server/publishService";
 import type { NodeWrapper } from "@/types/dialogue";
 
@@ -75,6 +76,19 @@ describe("ZEP Quiz publish server", () => {
 
     expect(first.version).not.toBe(second.version);
     expect(second.legacyUrl).toBe("http://localhost:4317/api/zep-quiz/dialogues/quiz_template_intro.json");
+    expect(second.manifest).toMatchObject({
+      templateKey: "quiz_template_intro",
+      version: second.version,
+      legacyUrl: second.legacyUrl,
+      v3Url: second.v3Url,
+      publishedAt: "2026-04-28T02:00:00.000Z",
+    });
+    expect(second.manifest.legacySha256).toHaveLength(64);
+    expect(second.manifest.v3Sha256).toHaveLength(64);
+    expect(second.compatibility).toEqual({
+      errors: [],
+      warnings: [],
+    });
 
     await expect(service.getLegacyArtifactVersion("quiz_template_intro", first.version)).resolves.toMatchObject({
       metadata: {
@@ -84,6 +98,22 @@ describe("ZEP Quiz publish server", () => {
     await expect(service.getLatestLegacyArtifact("quiz_template_intro")).resolves.toMatchObject({
       metadata: {
         localizeKeys: ["intro_line_02", "npc_guide"],
+      },
+    });
+    await expect(service.getLatestManifest("quiz_template_intro")).resolves.toMatchObject({
+      version: second.version,
+      legacySha256: second.manifest.legacySha256,
+    });
+    await expect(service.getV3ArtifactVersion("quiz_template_intro", second.version)).resolves.toMatchObject({
+      version: "3.0.0",
+      scenes: {
+        intro: {
+          startNodeKey: "intro_01",
+        },
+      },
+      localizationData: {
+        npc_guide: "Guide",
+        intro_line_02: "Updated",
       },
     });
   });
@@ -117,5 +147,70 @@ describe("ZEP Quiz publish server", () => {
       statusCode: 400,
       message: "Either nodes or legacyArtifact is required",
     } satisfies Partial<PublishServiceError>);
+  });
+
+  it("rejects missing scene starts as compatibility errors", async () => {
+    const dataDir = await createTempDataDir();
+    const service = new PublishService({ dataDir });
+    const nodes = createNodes("intro_line_01");
+    nodes.scene_intro = {
+      ...nodes.scene_intro,
+      nodeType: "scene",
+      scene: {
+        key: "intro",
+      },
+    };
+
+    await expect(
+      service.publish("project_1", {
+        templateKey: "quiz_template_intro",
+        nodes,
+      })
+    ).rejects.toMatchObject({
+      statusCode: 422,
+      message: 'Publish compatibility check failed: Scene "intro" has no startNodeKey and cannot be published.',
+    });
+  });
+
+  it("imports existing legacy JSON into script-weaver nodes for round-trip export", async () => {
+    const dataDir = await createTempDataDir();
+    const service = new PublishService({ dataDir });
+    const legacyArtifact = {
+      content: {
+        intro: {
+          intro_01: {
+            type: "text" as const,
+            speakerKey: "npc_guide",
+            textKey: "intro_line_01",
+            nextNodeKey: "intro_02",
+          },
+          intro_02: {
+            type: "text" as const,
+            textKey: "intro_line_02",
+          },
+        },
+      },
+      metadata: {
+        localizeKeys: ["intro_line_01", "intro_line_02", "npc_guide"],
+      },
+    };
+
+    const nodes = importZepQuizLegacyJSON(legacyArtifact);
+    const response = await service.publish("project_1", {
+      templateKey: "quiz_template_intro",
+      nodes,
+    });
+
+    expect(response.legacyArtifact.content.intro.intro_01).toMatchObject({
+      type: "text",
+      speakerKey: "npc_guide",
+      textKey: "intro_line_01",
+      nextNodeKey: "intro_02",
+    });
+    expect(response.legacyArtifact.metadata.localizeKeys).toEqual([
+      "intro_line_01",
+      "intro_line_02",
+      "npc_guide",
+    ]);
   });
 });
