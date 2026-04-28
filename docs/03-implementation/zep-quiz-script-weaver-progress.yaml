@@ -13,7 +13,7 @@ status_definitions:
 
 overall:
   status: in_progress
-  current_phase: phase-2-server-source-of-truth-hardening
+  current_phase: phase-3-runtime-adapter-foundation
   notes:
     - Master plan promoted from report to implementation planning document.
     - Progress tracker created so future agents update this YAML at task completion.
@@ -164,7 +164,8 @@ phases:
 
   phase-2-server-source-of-truth-hardening:
     title: Server Source of Truth Hardening
-    status: in_progress
+    status: done
+    completed_at: "2026-04-28"
     items:
       script_weaver_project_version_model:
         repo: script-weaver
@@ -226,34 +227,71 @@ phases:
           - src/App.tsx
       resources_manifest_based_sync:
         repo: zep-script-resources
-        status: not_started
+        status: done
         implementation_time: "0.75h"
         validation_time: "1.5h"
+        completed_at: "2026-04-28"
+        notes:
+          - Added manifest sync for Script Weaver single-template manifests and artifact-list manifests.
+          - Manifest artifacts are downloaded and stored unchanged in the dialogue mirror directories.
+        evidence:
+          - /Users/whchoi/Projects/1-work/zep-script-resources/scripts/syncDialogueManifestFromScriptWeaver.js
+          - zep-script-resources commit 452d7ff
+          - local manifest sync smoke
       resources_batch_sync:
         repo: zep-script-resources
-        status: not_started
+        status: done
         implementation_time: "0.5h"
         validation_time: "1h"
+        completed_at: "2026-04-28"
+        notes:
+          - Added templateKey argument and file-list based batch sync for legacy mirror artifacts.
+        evidence:
+          - /Users/whchoi/Projects/1-work/zep-script-resources/scripts/syncDialogueBatchFromScriptWeaver.js
+          - zep-script-resources commit 452d7ff
+          - local batch sync smoke
       resources_ci_smoke:
         repo: zep-script-resources
-        status: not_started
+        status: done
         implementation_time: "0.5h"
         validation_time: "1h"
+        completed_at: "2026-04-28"
+        notes:
+          - Added package smoke validation for committed legacy and v3 dialogue JSON files.
+          - Validation intentionally checks only JSON parseability and top-level container shape.
+        evidence:
+          - /Users/whchoi/Projects/1-work/zep-script-resources/scripts/validateDialogues.js
+          - npm run validate
       zep_quiz_cdn_base_override:
         repo: zep-quiz-script
-        status: not_started
+        status: done
         implementation_time: "0.5h"
         validation_time: "1h"
+        completed_at: "2026-04-28"
+        notes:
+          - Added a safe DialogueLoader CDN base URL override that is ignored in live server env.
+        evidence:
+          - /Users/whchoi/Projects/1-work/zep-quiz-script/ZEP_QUIZ_ORIGINAL/libs/dialogue/DialogueLoader.ts
+          - zep-quiz-script commit ec0380b4
 
   phase-3-runtime-adapter-foundation:
     title: zep-quiz-script Runtime Adapter Foundation
-    status: not_started
+    status: in_progress
     items:
       zep_quiz_dialogue_loader_fixture:
         repo: zep-quiz-script
-        status: not_started
+        status: done
         implementation_time: "0.5h"
         validation_time: "1.5h"
+        completed_at: "2026-04-28"
+        notes:
+          - Added a legacy { content, metadata } fixture and normalization helper to lock the current loader contract.
+          - Same-template concurrent load requests now retain all callbacks until the load completes.
+        evidence:
+          - /Users/whchoi/Projects/1-work/zep-quiz-script/ZEP_QUIZ_ORIGINAL/libs/dialogue/__fixtures__/legacyTemplateDialogueData.fixture.ts
+          - /Users/whchoi/Projects/1-work/zep-quiz-script/ZEP_QUIZ_ORIGINAL/libs/dialogue/DialogueLoader.ts
+          - pnpm exec tsc --noEmit -p tsconfig.json
+          - pnpm exec prettier --check libs/dialogue/DialogueLoader.ts libs/dialogue/__fixtures__/legacyTemplateDialogueData.fixture.ts
       zep_quiz_dialogue_repository:
         repo: zep-quiz-script
         status: not_started
@@ -292,13 +330,18 @@ phases:
           - tests/unit/ZEP-QUIZ-PUBLISH-SERVER.test.ts
       resources_v3_mirror_decision:
         repo: zep-script-resources
-        status: not_started
+        status: done
         implementation_time: "0.25h"
         validation_time: "0.5h"
+        completed_at: "2026-04-28"
+        notes:
+          - Documented legacy JSON as the production mirror and res/dialogues-v3 as canary-only.
+        evidence:
+          - /Users/whchoi/Projects/1-work/zep-script-resources/docs/decisions/dialogue-mirror-policy.md
 
   phase-4-latest-schema-enablement:
     title: Latest Script Weaver Schema Enablement
-    status: not_started
+    status: in_progress
     items:
       zep_quiz_schema_detection:
         repo: zep-quiz-script
@@ -370,16 +413,55 @@ phases:
           - src/App.tsx
       resources_v3_canary_mirror:
         repo: zep-script-resources
-        status: not_started
+        status: done
         implementation_time: "0.5h"
         validation_time: "1h"
+        completed_at: "2026-04-28"
+        notes:
+          - Added res/dialogues-v3 mirror support for canary artifacts without transformation.
+        evidence:
+          - /Users/whchoi/Projects/1-work/zep-script-resources/res/dialogues-v3/.gitkeep
+          - /Users/whchoi/Projects/1-work/zep-script-resources/scripts/syncDialogueManifestFromScriptWeaver.js
       resources_rollback_notes:
         repo: zep-script-resources
-        status: not_started
+        status: done
         implementation_time: "0.25h"
         validation_time: "0.5h"
+        completed_at: "2026-04-28"
+        notes:
+          - Added rollback notes for legacy mirror updates and v3 canary artifacts.
+        evidence:
+          - /Users/whchoi/Projects/1-work/zep-script-resources/docs/decisions/dialogue-mirror-policy.md
+          - /Users/whchoi/Projects/1-work/zep-script-resources/README.md
 
 activity_log:
+  - date: "2026-04-28"
+    actor: codex
+    summary: Added zep-quiz-script loader baseline fixture, safe CDN override, and same-template callback queueing.
+    changed_items:
+      - phase-2-server-source-of-truth-hardening.zep_quiz_cdn_base_override
+      - phase-3-runtime-adapter-foundation.zep_quiz_dialogue_loader_fixture
+    evidence:
+      - zep-quiz-script commit ec0380b4
+      - pnpm exec tsc --noEmit -p tsconfig.json
+      - pnpm exec prettier --check libs/dialogue/DialogueLoader.ts libs/dialogue/__fixtures__/legacyTemplateDialogueData.fixture.ts
+      - git diff --check -- ZEP_QUIZ_ORIGINAL/libs/dialogue/DialogueLoader.ts ZEP_QUIZ_ORIGINAL/libs/dialogue/__fixtures__/legacyTemplateDialogueData.fixture.ts
+  - date: "2026-04-28"
+    actor: codex
+    summary: Added zep-script-resources manifest sync, batch sync, smoke validation, v3 canary mirror directory, and rollback notes.
+    changed_items:
+      - phase-2-server-source-of-truth-hardening.resources_manifest_based_sync
+      - phase-2-server-source-of-truth-hardening.resources_batch_sync
+      - phase-2-server-source-of-truth-hardening.resources_ci_smoke
+      - phase-3-runtime-adapter-foundation.resources_v3_mirror_decision
+      - phase-4-latest-schema-enablement.resources_v3_canary_mirror
+      - phase-4-latest-schema-enablement.resources_rollback_notes
+    evidence:
+      - zep-script-resources commit 452d7ff
+      - npm run validate
+      - npm run sync-dialogue-manifest -- --help
+      - npm run sync-dialogue-batch -- --help
+      - local manifest and batch smoke
   - date: "2026-04-28"
     actor: codex
     summary: Added editor-side ZEP Quiz publish control, planner handoff summary, profiles, canary flag, and guardrails.

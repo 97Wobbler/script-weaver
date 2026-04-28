@@ -128,7 +128,7 @@ tasks:
     name: zep-script-resources manifest batch smoke and rollback
     blocked_by: [T02, T04]
     human_gate: null
-    done: false
+    done: true
     category: feat
     repo: zep-script-resources
     estimated_size: M
@@ -154,7 +154,7 @@ tasks:
     name: zep-quiz-script loader fixtures and CDN override
     blocked_by: [T04]
     human_gate: null
-    done: false
+    done: true
     category: test
     repo: zep-quiz-script
     estimated_size: S
