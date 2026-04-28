@@ -3,7 +3,7 @@
 project: script-weaver
 plan_id: zep-quiz-script-weaver-master-plan
 plan_document: docs/03-implementation/zep-quiz-script-weaver-master-plan.md
-last_updated: "2026-04-27"
+last_updated: "2026-04-28"
 status_definitions:
   not_started: Work has not begun.
   in_progress: Implementation or validation is actively underway.
@@ -13,10 +13,11 @@ status_definitions:
 
 overall:
   status: in_progress
-  current_phase: phase-0-documentation-setup
+  current_phase: phase-1-legacy-artifact-server-mvp
   notes:
     - Master plan promoted from report to implementation planning document.
     - Progress tracker created so future agents update this YAML at task completion.
+    - Phase 1 legacy exporter and fixture coverage started on 2026-04-28.
 
 phases:
   phase-0-documentation-setup:
@@ -48,7 +49,7 @@ phases:
 
   phase-1-legacy-artifact-server-mvp:
     title: Legacy Artifact Server MVP
-    status: not_started
+    status: in_progress
     success_criteria:
       - script-weaver can generate templateKey-specific legacy JSON.
       - script-weaver server exposes GET /api/zep-quiz/dialogues/{templateKey}.json.
@@ -57,14 +58,30 @@ phases:
     items:
       script_weaver_legacy_exporter:
         repo: script-weaver
-        status: not_started
+        status: done
         implementation_time: "1h"
         validation_time: "2h"
+        completed_at: "2026-04-28"
+        notes:
+          - Added exportToZepQuizLegacyJSON(nodes, localizationData, options) for the existing ZEP Quiz CDN JSON contract.
+          - "Export output is limited to { content, metadata: { localizeKeys } }; unsupported v3-only fields are surfaced through warning callbacks."
+        evidence:
+          - src/utils/importExport.ts
+          - npx vitest run tests/unit/ZEP-QUIZ-LEGACY-EXPORT.test.ts
+          - npm run build
+          - npx eslint src/utils/importExport.ts tests/unit/ZEP-QUIZ-LEGACY-EXPORT.test.ts
       script_weaver_legacy_export_fixtures:
         repo: script-weaver
-        status: not_started
+        status: done
         implementation_time: "0.5h"
         validation_time: "1h"
+        completed_at: "2026-04-28"
+        notes:
+          - Added text-only, choice branch, and input callback fixture coverage.
+          - Input fixture also verifies warnings for unsupported condition-router/onShow/metadata/input presentation fields.
+        evidence:
+          - tests/unit/ZEP-QUIZ-LEGACY-EXPORT.test.ts
+          - npx vitest run tests/unit/ZEP-QUIZ-LEGACY-EXPORT.test.ts
       script_weaver_minimal_server:
         repo: script-weaver
         status: not_started
@@ -257,6 +274,18 @@ phases:
         validation_time: "0.5h"
 
 activity_log:
+  - date: "2026-04-28"
+    actor: codex
+    summary: Implemented script-weaver legacy ZEP Quiz JSON exporter and unit fixtures.
+    changed_items:
+      - phase-1-legacy-artifact-server-mvp.script_weaver_legacy_exporter
+      - phase-1-legacy-artifact-server-mvp.script_weaver_legacy_export_fixtures
+    evidence:
+      - npx vitest run tests/unit/ZEP-QUIZ-LEGACY-EXPORT.test.ts
+      - npm run build
+      - npx eslint src/utils/importExport.ts tests/unit/ZEP-QUIZ-LEGACY-EXPORT.test.ts
+    notes:
+      - npm run lint still fails on pre-existing unrelated lint errors across existing source and test files.
   - date: "2026-04-27"
     actor: codex
     summary: Promoted report to master plan and created progress tracking YAML.

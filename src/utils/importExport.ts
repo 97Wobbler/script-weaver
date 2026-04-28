@@ -79,6 +79,49 @@ export interface GameDialogueExport {
   };
 }
 
+export interface ZepQuizLegacyChoice {
+  textKey: string;
+  nextNodeKey?: string;
+  onSelectCallbackKey?: string;
+  params?: unknown[];
+}
+
+export interface ZepQuizLegacyDialogue {
+  type: "text" | "choice" | "input";
+  speakerKey?: string;
+  textKey?: string;
+  characterImages?: {
+    left?: { imageUrl: string };
+    right?: { imageUrl: string };
+  };
+  nextNodeKey?: string;
+  choices?: Record<string, ZepQuizLegacyChoice>;
+  onSubmitCallbackKey?: string;
+  onEnterCallbackKey?: string;
+  onExitCallbackKey?: string;
+  onSkipCallbackKey?: string;
+  isSkippable?: boolean;
+  speed?: "slow" | "normal" | "fast";
+  shuffle?: boolean;
+}
+
+export interface ZepQuizLegacyJSON {
+  content: Record<string, Record<string, ZepQuizLegacyDialogue>>;
+  metadata: {
+    localizeKeys: string[];
+  };
+}
+
+export interface ZepQuizLegacyExportWarning {
+  nodeKey: string;
+  field?: string;
+  message: string;
+}
+
+export interface ZepQuizLegacyExportOptions {
+  onWarning?: (warning: ZepQuizLegacyExportWarning) => void;
+}
+
 // 노드 ID 변환 맵 (내부 ID → Export ID)
 interface NodeIdMapping {
   [internalId: string]: string;
@@ -736,6 +779,469 @@ export function exportToGameJSONLegacy(
 
   return exportToGameJSON(nodes, localizationData);
 }
+
+const emitZepQuizLegacyWarning = (
+  options: ZepQuizLegacyExportOptions | undefined,
+  warning: ZepQuizLegacyExportWarning
+) => {
+  if (options?.onWarning) {
+    options.onWarning(warning);
+    return;
+  }
+
+  console.warn(`[ZepQuizLegacyExport] ${warning.nodeKey}${warning.field ? `.${warning.field}` : ""}: ${warning.message}`);
+};
+
+const getEventKey = (eventNode: EventNodeWrapper): string => eventNode.event.eventKey || eventNode.nodeKey;
+
+const isLegacySupportedDialogueTarget = (node: NodeWrapper | undefined): node is EditorNodeWrapper =>
+  Boolean(node && node.nodeType === "dialogue");
+
+const getCharacterImages = (
+  dialogue: EditorNodeWrapper["dialogue"]
+): ZepQuizLegacyDialogue["characterImages"] | undefined => {
+  const candidate = dialogue as EditorNodeWrapper["dialogue"] & {
+    characterImages?: ZepQuizLegacyDialogue["characterImages"];
+  };
+  return candidate.characterImages;
+};
+
+const getLegacySpeed = (speed: EditorNodeWrapper["dialogue"]["speed"]): "slow" | "normal" | "fast" | undefined => {
+  if (!speed) return undefined;
+  const speedValue = String(speed).toLowerCase();
+  if (speedValue === "slow" || speedValue === "normal" || speedValue === "fast") {
+    return speedValue;
+  }
+  return undefined;
+};
+
+const createLegacySceneEventKeyGenerator = () => {
+  const sceneEventIndices: Record<string, number> = {};
+  return {
+    sceneEventIndices,
+    generateEventKey: (sceneKey: string, eventIndex: number): string =>
+      `scene_${sceneKey}_event_${String(eventIndex).padStart(3, "0")}`,
+  };
+};
+
+const warnUnsupportedLegacyTarget = (
+  nodeKey: string,
+  field: string,
+  targetKey: string,
+  targetNode: NodeWrapper | undefined,
+  options?: ZepQuizLegacyExportOptions
+) => {
+  emitZepQuizLegacyWarning(options, {
+    nodeKey,
+    field,
+    message: targetNode
+      ? `Legacy ZEP Quiz export does not support target node type "${targetNode.nodeType}" (${targetKey}).`
+      : `Legacy ZEP Quiz export target "${targetKey}" was not found.`,
+  });
+};
+
+const resolveLegacyNextNodeKey = (
+  ownerNodeKey: string,
+  field: string,
+  targetKey: string | undefined,
+  nodes: { [nodeKey: string]: NodeWrapper },
+  options?: ZepQuizLegacyExportOptions
+): string | undefined => {
+  if (!targetKey) return undefined;
+
+  const targetNode = nodes[targetKey];
+  if (isLegacySupportedDialogueTarget(targetNode)) {
+    return targetNode.nodeKey;
+  }
+
+  if (targetNode?.nodeType === "event") {
+    if (targetNode.childNodeKey && isLegacySupportedDialogueTarget(nodes[targetNode.childNodeKey])) {
+      return targetNode.childNodeKey;
+    }
+
+    emitZepQuizLegacyWarning(options, {
+      nodeKey: ownerNodeKey,
+      field,
+      message: `Event target "${targetKey}" has no dialogue child, so no nextNodeKey can be emitted.`,
+    });
+    return undefined;
+  }
+
+  warnUnsupportedLegacyTarget(ownerNodeKey, field, targetKey, targetNode, options);
+  return undefined;
+};
+
+const collectReachableDialogueNodes = (
+  startNodeKey: string,
+  nodes: { [nodeKey: string]: NodeWrapper },
+  options?: ZepQuizLegacyExportOptions
+): EditorNodeWrapper[] => {
+  const result: EditorNodeWrapper[] = [];
+  const visited = new Set<string>();
+  const queue: string[] = [startNodeKey];
+
+  const enqueueTarget = (ownerNodeKey: string, field: string, targetKey: string | undefined) => {
+    if (!targetKey) return;
+
+    const targetNode = nodes[targetKey];
+    if (isLegacySupportedDialogueTarget(targetNode)) {
+      queue.push(targetNode.nodeKey);
+      return;
+    }
+
+    if (targetNode?.nodeType === "event") {
+      if (targetNode.childNodeKey) {
+        queue.push(targetNode.childNodeKey);
+      }
+      return;
+    }
+
+    warnUnsupportedLegacyTarget(ownerNodeKey, field, targetKey, targetNode, options);
+  };
+
+  while (queue.length > 0) {
+    const currentNodeKey = queue.shift()!;
+    if (visited.has(currentNodeKey)) continue;
+    visited.add(currentNodeKey);
+
+    const node = nodes[currentNodeKey];
+    if (node?.nodeType === "event") {
+      if (node.childNodeKey) {
+        queue.push(node.childNodeKey);
+      }
+      continue;
+    }
+
+    if (!isLegacySupportedDialogueTarget(node)) {
+      warnUnsupportedLegacyTarget(startNodeKey, "startNodeKey", currentNodeKey, node, options);
+      continue;
+    }
+
+    result.push(node);
+
+    const { dialogue } = node;
+    if (dialogue.type === "text") {
+      enqueueTarget(node.nodeKey, "nextNodeKey", dialogue.nextNodeKey);
+    } else if (dialogue.type === "choice") {
+      Object.entries(dialogue.choices).forEach(([choiceKey, choice]) => {
+        enqueueTarget(node.nodeKey, `choices.${choiceKey}.nextNodeKey`, choice.nextNodeKey);
+      });
+    } else if (dialogue.type === "input" && dialogue.nextTarget) {
+      enqueueTarget(node.nodeKey, "nextTarget", dialogue.nextTarget.targetKey);
+    }
+  }
+
+  return result;
+};
+
+const buildZepQuizLegacySceneMap = (
+  nodes: { [nodeKey: string]: NodeWrapper },
+  options?: ZepQuizLegacyExportOptions
+): Record<string, EditorNodeWrapper[]> => {
+  const sceneNodes = Object.values(nodes).filter((node): node is SceneNodeWrapper => node.nodeType === "scene");
+  const dialogueNodes = Object.values(nodes).filter((node): node is EditorNodeWrapper => node.nodeType === "dialogue");
+  const sceneMap: Record<string, EditorNodeWrapper[]> = {};
+  const assignedDialogueKeys = new Set<string>();
+
+  sceneNodes.forEach((sceneNode) => {
+    const sceneKey = sceneNode.scene.key;
+    const startNodeKey = sceneNode.scene.startNodeKey;
+
+    if (!startNodeKey) {
+      emitZepQuizLegacyWarning(options, {
+        nodeKey: sceneNode.nodeKey,
+        field: "scene.startNodeKey",
+        message: `Scene "${sceneKey}" has no start node and will be exported as an empty scene.`,
+      });
+      sceneMap[sceneKey] = [];
+      return;
+    }
+
+    const sceneDialogueNodes = collectReachableDialogueNodes(startNodeKey, nodes, options);
+    sceneMap[sceneKey] = sceneDialogueNodes;
+    sceneDialogueNodes.forEach((dialogueNode) => assignedDialogueKeys.add(dialogueNode.nodeKey));
+  });
+
+  const unassignedNodes = dialogueNodes.filter((node) => !assignedDialogueKeys.has(node.nodeKey));
+  if (unassignedNodes.length > 0 || sceneNodes.length === 0) {
+    sceneMap.main = unassignedNodes.length > 0 ? unassignedNodes : dialogueNodes;
+  }
+
+  return sceneMap;
+};
+
+const collectLegacyLocalizeKeys = (content: ZepQuizLegacyJSON["content"]): string[] => {
+  const keys = new Set<string>();
+
+  Object.values(content).forEach((scene) => {
+    Object.values(scene).forEach((node) => {
+      if (node.speakerKey?.trim()) {
+        keys.add(node.speakerKey);
+      }
+      if (node.textKey?.trim()) {
+        keys.add(node.textKey);
+      }
+      Object.values(node.choices || {}).forEach((choice) => {
+        if (choice.textKey?.trim()) {
+          keys.add(choice.textKey);
+        }
+      });
+    });
+  });
+
+  return Array.from(keys).sort();
+};
+
+const warnUnsupportedDialogueFields = (
+  nodeWrapper: EditorNodeWrapper,
+  options?: ZepQuizLegacyExportOptions
+) => {
+  const { dialogue } = nodeWrapper;
+
+  if (dialogue.onShow?.length) {
+    emitZepQuizLegacyWarning(options, {
+      nodeKey: nodeWrapper.nodeKey,
+      field: "onShow",
+      message: "Legacy ZEP Quiz runtime does not support onShow chips.",
+    });
+  }
+
+  if (dialogue.metadata?.length) {
+    emitZepQuizLegacyWarning(options, {
+      nodeKey: nodeWrapper.nodeKey,
+      field: "metadata",
+      message: "Legacy ZEP Quiz runtime does not support dialogue metadata cues.",
+    });
+  }
+
+  if (dialogue.type === "input") {
+    if (dialogue.placeholder) {
+      emitZepQuizLegacyWarning(options, {
+        nodeKey: nodeWrapper.nodeKey,
+        field: "placeholder",
+        message: "Legacy ZEP Quiz input nodes ignore placeholder text.",
+      });
+    }
+    if (dialogue.maxLength) {
+      emitZepQuizLegacyWarning(options, {
+        nodeKey: nodeWrapper.nodeKey,
+        field: "maxLength",
+        message: "Legacy ZEP Quiz input nodes ignore maxLength.",
+      });
+    }
+    if (dialogue.pattern) {
+      emitZepQuizLegacyWarning(options, {
+        nodeKey: nodeWrapper.nodeKey,
+        field: "pattern",
+        message: "Legacy ZEP Quiz input nodes ignore pattern validation.",
+      });
+    }
+  }
+};
+
+const buildZepQuizLegacyDialogue = (
+  nodeWrapper: EditorNodeWrapper,
+  nodes: { [nodeKey: string]: NodeWrapper },
+  eventNodeMap: Map<string, EventNodeWrapper>,
+  sceneToNodes: Record<string, EditorNodeWrapper[]>,
+  generateEventKey: (sceneKey: string, eventIndex: number) => string,
+  sceneEventIndices: Record<string, number>,
+  options?: ZepQuizLegacyExportOptions
+): ZepQuizLegacyDialogue => {
+  const { dialogue } = nodeWrapper;
+  const legacyDialogue: ZepQuizLegacyDialogue = {
+    type: dialogue.type,
+  };
+
+  if (dialogue.speakerKeyRef !== undefined) {
+    legacyDialogue.speakerKey = dialogue.speakerKeyRef;
+  }
+  if (dialogue.textKeyRef !== undefined) {
+    legacyDialogue.textKey = dialogue.textKeyRef;
+  }
+
+  const characterImages = getCharacterImages(dialogue);
+  if (characterImages) {
+    legacyDialogue.characterImages = characterImages;
+  }
+
+  if (dialogue.isSkippable !== undefined) {
+    legacyDialogue.isSkippable = dialogue.isSkippable;
+  }
+
+  const speed = getLegacySpeed(dialogue.speed);
+  if (speed && (dialogue.type === "text" || dialogue.type === "choice")) {
+    legacyDialogue.speed = speed;
+  }
+
+  if (dialogue.onTrySkipTarget?.targetType === "event") {
+    const eventNode = eventNodeMap.get(dialogue.onTrySkipTarget.targetKey);
+    legacyDialogue.onSkipCallbackKey = eventNode ? getEventKey(eventNode) : dialogue.onTrySkipTarget.targetKey;
+  } else if (dialogue.onTrySkipTarget) {
+    warnUnsupportedLegacyTarget(
+      nodeWrapper.nodeKey,
+      "onTrySkipTarget",
+      dialogue.onTrySkipTarget.targetKey,
+      nodes[dialogue.onTrySkipTarget.targetKey],
+      options
+    );
+  }
+
+  const onEnterKey = calculateOnEnterKey(
+    nodeWrapper,
+    nodes,
+    eventNodeMap,
+    sceneToNodes,
+    generateEventKey,
+    sceneEventIndices
+  );
+  if (onEnterKey) {
+    legacyDialogue.onEnterCallbackKey = onEnterKey;
+  }
+
+  const onExitKey = calculateOnExitKey(
+    nodeWrapper,
+    nodes,
+    sceneToNodes,
+    generateEventKey,
+    sceneEventIndices
+  );
+  if (onExitKey) {
+    legacyDialogue.onExitCallbackKey = onExitKey;
+  }
+
+  if (dialogue.type === "text") {
+    const nextNodeKey = resolveLegacyNextNodeKey(
+      nodeWrapper.nodeKey,
+      "nextNodeKey",
+      dialogue.nextNodeKey,
+      nodes,
+      options
+    );
+    if (nextNodeKey) {
+      legacyDialogue.nextNodeKey = nextNodeKey;
+    }
+  }
+
+  if (dialogue.type === "choice") {
+    legacyDialogue.choices = {};
+    Object.entries(dialogue.choices).forEach(([choiceKey, choice]) => {
+      const legacyChoice: ZepQuizLegacyChoice = {
+        textKey: choice.textKeyRef || "",
+      };
+      const targetNode = nodes[choice.nextNodeKey];
+
+      if (targetNode?.nodeType === "event") {
+        legacyChoice.onSelectCallbackKey = choice.onSelectedCallbackKey || getEventKey(targetNode);
+        if (targetNode.childNodeKey && isLegacySupportedDialogueTarget(nodes[targetNode.childNodeKey])) {
+          legacyChoice.nextNodeKey = targetNode.childNodeKey;
+        } else {
+          emitZepQuizLegacyWarning(options, {
+            nodeKey: nodeWrapper.nodeKey,
+            field: `choices.${choiceKey}.nextNodeKey`,
+            message: `Event target "${choice.nextNodeKey}" has no dialogue child, so this choice will not emit nextNodeKey.`,
+          });
+        }
+      } else {
+        const nextNodeKey = resolveLegacyNextNodeKey(
+          nodeWrapper.nodeKey,
+          `choices.${choiceKey}.nextNodeKey`,
+          choice.nextNodeKey,
+          nodes,
+          options
+        );
+        if (nextNodeKey) {
+          legacyChoice.nextNodeKey = nextNodeKey;
+        }
+        if (choice.onSelectedCallbackKey) {
+          legacyChoice.onSelectCallbackKey = choice.onSelectedCallbackKey;
+        }
+      }
+
+      const choiceWithParams = choice as typeof choice & { params?: unknown[] };
+      if (choiceWithParams.params) {
+        legacyChoice.params = choiceWithParams.params;
+      }
+
+      legacyDialogue.choices![choiceKey] = legacyChoice;
+    });
+
+    if (dialogue.shuffle !== undefined) {
+      legacyDialogue.shuffle = dialogue.shuffle;
+    }
+  }
+
+  if (dialogue.type === "input") {
+    const legacySubmitCallback = (dialogue as typeof dialogue & { onSubmitCallbackKey?: string }).onSubmitCallbackKey;
+    if (legacySubmitCallback) {
+      legacyDialogue.onSubmitCallbackKey = legacySubmitCallback;
+    } else if (dialogue.nextTarget?.targetType === "event") {
+      const eventNode = eventNodeMap.get(dialogue.nextTarget.targetKey);
+      legacyDialogue.onSubmitCallbackKey = eventNode ? getEventKey(eventNode) : dialogue.nextTarget.targetKey;
+    } else if (dialogue.nextTarget) {
+      warnUnsupportedLegacyTarget(
+        nodeWrapper.nodeKey,
+        "nextTarget",
+        dialogue.nextTarget.targetKey,
+        nodes[dialogue.nextTarget.targetKey],
+        options
+      );
+    }
+  }
+
+  warnUnsupportedDialogueFields(nodeWrapper, options);
+
+  return legacyDialogue;
+};
+
+// ZEP Quiz 현재 런타임이 읽는 CDN JSON 계약 생성: { content, metadata: { localizeKeys } }.
+export const exportToZepQuizLegacyJSON = (
+  nodes: { [nodeKey: string]: NodeWrapper },
+  _localizationData?: LocalizationData,
+  options?: ZepQuizLegacyExportOptions
+): ZepQuizLegacyJSON => {
+  const sceneToNodes = buildZepQuizLegacySceneMap(nodes, options);
+  const eventNodeMap = new Map<string, EventNodeWrapper>();
+  Object.values(nodes).forEach((node) => {
+    if (node.nodeType === "event") {
+      eventNodeMap.set(node.nodeKey, node);
+    } else if (node.nodeType === "condition-router") {
+      emitZepQuizLegacyWarning(options, {
+        nodeKey: node.nodeKey,
+        message: "Legacy ZEP Quiz runtime does not support condition-router nodes.",
+      });
+    } else if (node.nodeType === "end") {
+      emitZepQuizLegacyWarning(options, {
+        nodeKey: node.nodeKey,
+        message: "Legacy ZEP Quiz runtime does not support explicit end nodes.",
+      });
+    }
+  });
+
+  const content: ZepQuizLegacyJSON["content"] = {};
+  const { generateEventKey, sceneEventIndices } = createLegacySceneEventKeyGenerator();
+  Object.entries(sceneToNodes).forEach(([sceneKey, sceneDialogueNodes]) => {
+    content[sceneKey] = {};
+    sceneDialogueNodes.forEach((nodeWrapper) => {
+      content[sceneKey][nodeWrapper.nodeKey] = buildZepQuizLegacyDialogue(
+        nodeWrapper,
+        nodes,
+        eventNodeMap,
+        sceneToNodes,
+        generateEventKey,
+        sceneEventIndices,
+        options
+      );
+    });
+  });
+
+  return {
+    content,
+    metadata: {
+      localizeKeys: collectLegacyLocalizeKeys(content),
+    },
+  };
+};
 
 // JSON Import 함수 - v3.0, v2.0, 레거시 형식 모두 지원
 export const importFromJSON = (
