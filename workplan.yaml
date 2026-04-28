@@ -102,7 +102,7 @@ tasks:
     name: zep-script-resources thin legacy mirror
     blocked_by: [T01]
     human_gate: null
-    done: false
+    done: true
     category: feat
     repo: zep-script-resources
     estimated_size: S

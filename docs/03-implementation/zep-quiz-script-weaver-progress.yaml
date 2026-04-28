@@ -120,19 +120,38 @@ phases:
         validation_time: "2h"
       resources_script_weaver_sync_script:
         repo: zep-script-resources
-        status: not_started
+        status: done
         implementation_time: "0.5h"
         validation_time: "1h"
+        completed_at: "2026-04-28"
+        notes:
+          - Added a thin Script Weaver sync script that fetches legacy JSON from the publish API and writes it unchanged to res/dialogues/{templateKey}.json.
+        evidence:
+          - /Users/whchoi/Projects/1-work/zep-script-resources/scripts/syncDialogueFromScriptWeaver.js
+          - node --check scripts/syncDialogueFromScriptWeaver.js
+          - npm run sync-dialogue -- --help
+          - local mock server fetch/write verification
       resources_mark_google_sheets_legacy:
         repo: zep-script-resources
-        status: not_started
+        status: done
         implementation_time: "0.25h"
         validation_time: "0.5h"
+        completed_at: "2026-04-28"
+        notes:
+          - Google Sheets export remains available as export-dialogues:legacy and is documented as a fallback.
+        evidence:
+          - /Users/whchoi/Projects/1-work/zep-script-resources/package.json
+          - /Users/whchoi/Projects/1-work/zep-script-resources/README.md
       resources_mirror_integrity_check:
         repo: zep-script-resources
-        status: not_started
+        status: done
         implementation_time: "0.5h"
         validation_time: "1h"
+        completed_at: "2026-04-28"
+        notes:
+          - Sync script verifies only JSON parseability plus content and metadata.localizeKeys presence.
+        evidence:
+          - /Users/whchoi/Projects/1-work/zep-script-resources/scripts/syncDialogueFromScriptWeaver.js
 
   phase-2-server-source-of-truth-hardening:
     title: Server Source of Truth Hardening
@@ -329,6 +348,18 @@ phases:
         validation_time: "0.5h"
 
 activity_log:
+  - date: "2026-04-28"
+    actor: codex
+    summary: Added zep-script-resources thin mirror script for Script Weaver legacy JSON.
+    changed_items:
+      - phase-1-legacy-artifact-server-mvp.resources_script_weaver_sync_script
+      - phase-1-legacy-artifact-server-mvp.resources_mark_google_sheets_legacy
+      - phase-1-legacy-artifact-server-mvp.resources_mirror_integrity_check
+    evidence:
+      - zep-script-resources commit d71d104
+      - node --check scripts/syncDialogueFromScriptWeaver.js
+      - npm run sync-dialogue -- --help
+      - local mock server fetch/write verification
   - date: "2026-04-28"
     actor: codex
     summary: Added publish manifest, compatibility reporting, legacy import, and dual artifact generation.
