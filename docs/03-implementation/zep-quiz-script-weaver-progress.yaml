@@ -308,19 +308,41 @@ phases:
           - repository normalize smoke
       zep_quiz_dialogue_runtime:
         repo: zep-quiz-script
-        status: not_started
+        status: done
         implementation_time: "1h"
         validation_time: "2h"
+        completed_at: "2026-04-28"
+        notes:
+          - Added DialogueRuntime to own next/select/submit/skip progression decisions.
+          - DialogueWidgetManager now applies runtime decisions while preserving the existing showScript API.
+        evidence:
+          - /Users/whchoi/Projects/1-work/zep-quiz-script/ZEP_QUIZ_ORIGINAL/libs/dialogue/DialogueRuntime.ts
+          - zep-quiz-script commit 71474d06
+          - runtime legacy smoke
       zep_quiz_event_dispatcher:
         repo: zep-quiz-script
-        status: not_started
+        status: done
         implementation_time: "1h"
         validation_time: "2h"
+        completed_at: "2026-04-28"
+        notes:
+          - Added EventDispatcher around DialogueCallback lookup and invocation.
+        evidence:
+          - /Users/whchoi/Projects/1-work/zep-quiz-script/ZEP_QUIZ_ORIGINAL/libs/dialogue/EventDispatcher.ts
+          - zep-quiz-script commit 71474d06
       zep_quiz_legacy_regression_tests:
         repo: zep-quiz-script
-        status: not_started
+        status: done
         implementation_time: "1h"
         validation_time: "3h"
+        completed_at: "2026-04-28"
+        notes:
+          - Added legacy runtime fixtures covering text next, choice select, callback-only choice, input submit, and skip.
+          - Ran an ad-hoc runtime smoke through ts-node to verify callback order and runtime decisions.
+        evidence:
+          - /Users/whchoi/Projects/1-work/zep-quiz-script/ZEP_QUIZ_ORIGINAL/libs/dialogue/__fixtures__/legacyRuntime.fixture.ts
+          - runtime legacy smoke
+          - pnpm exec tsc --noEmit -p tsconfig.json
       script_weaver_v3_contract_freeze:
         repo: script-weaver
         status: not_started
@@ -458,6 +480,18 @@ phases:
           - /Users/whchoi/Projects/1-work/zep-script-resources/README.md
 
 activity_log:
+  - date: "2026-04-28"
+    actor: codex
+    summary: Split zep-quiz-script dialogue progression into DialogueRuntime and EventDispatcher while keeping manager behavior stable.
+    changed_items:
+      - phase-3-runtime-adapter-foundation.zep_quiz_dialogue_runtime
+      - phase-3-runtime-adapter-foundation.zep_quiz_event_dispatcher
+      - phase-3-runtime-adapter-foundation.zep_quiz_legacy_regression_tests
+    evidence:
+      - zep-quiz-script commit 71474d06
+      - pnpm exec tsc --noEmit -p tsconfig.json
+      - pnpm exec prettier --check libs/dialogue/DialogueManager.ts libs/dialogue/DialogueRuntime.ts libs/dialogue/EventDispatcher.ts libs/dialogue/__fixtures__/legacyRuntime.fixture.ts
+      - runtime legacy smoke
   - date: "2026-04-28"
     actor: codex
     summary: Added zep-quiz-script DialogueRepository with legacy/v3 schema detection and normalized scene/node lookup.

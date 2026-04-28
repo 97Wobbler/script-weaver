@@ -201,7 +201,7 @@ tasks:
     name: zep-quiz-script runtime dispatcher foundation
     blocked_by: [T07]
     human_gate: null
-    done: false
+    done: true
     category: refactor
     repo: zep-quiz-script
     estimated_size: M
