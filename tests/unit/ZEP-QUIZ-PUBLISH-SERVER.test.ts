@@ -172,6 +172,50 @@ describe("ZEP Quiz publish server", () => {
     });
   });
 
+  it("rejects router without fallback and unconnected event guardrail errors", async () => {
+    const dataDir = await createTempDataDir();
+    const service = new PublishService({ dataDir });
+    const nodes: Record<string, NodeWrapper> = {
+      ...createNodes("intro_line_01"),
+      router_1: {
+        nodeKey: "router_1",
+        nodeType: "condition-router",
+        router: {
+          type: "condition-router",
+          conditions: {
+            pass: {
+              description: "passes",
+              nextTarget: {
+                targetType: "dialogue",
+                targetKey: "intro_01",
+              },
+            },
+          },
+          position,
+        },
+        position,
+      },
+      event_orphan: {
+        nodeKey: "event_orphan",
+        nodeType: "event",
+        event: {
+          eventKey: "orphan",
+        },
+        position,
+      },
+    };
+
+    await expect(
+      service.publish("project_1", {
+        templateKey: "quiz_template_intro",
+        nodes,
+      })
+    ).rejects.toMatchObject({
+      statusCode: 422,
+      message: "Publish compatibility check failed: Condition router must define a fallback target before publish.",
+    });
+  });
+
   it("imports existing legacy JSON into script-weaver nodes for round-trip export", async () => {
     const dataDir = await createTempDataDir();
     const service = new PublishService({ dataDir });

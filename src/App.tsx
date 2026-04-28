@@ -9,6 +9,12 @@ import LocalizationTools from "./components/LocalizationTools";
 import { useEditorStore } from "./store/editorStore";
 import { globalAsyncOperationManager, type SystemStatus } from "./store/asyncOperationManager";
 import { downloadFile, uploadFile } from "./utils/importExport";
+import {
+  normalizeTemplateKey,
+  publishForZepQuiz,
+  type ZepQuizPublishProfile,
+  type ZepQuizPublishResult,
+} from "./utils/zepQuizPublishClient";
 import { resetAllData } from "./utils/storageManager";
 import iconUrl from "../public/icon.svg";
 import SimulatorContainer from "./components/Simulator/SimulatorContainer";
@@ -37,6 +43,13 @@ interface ToastState {
 
 type MainTabType = "editor" | "localization" | "callbackKeys";
 
+interface PublishState {
+  profile: ZepQuizPublishProfile;
+  isPublishing: boolean;
+  result?: ZepQuizPublishResult;
+  error?: string;
+}
+
 function App() {
   const [activeTab, setActiveTab] = useState<MainTabType>("editor");
   const [isSimulatorOpen, setIsSimulatorOpen] = useState(false);
@@ -55,6 +68,10 @@ function App() {
   };
   const [isTemplateNameModalOpen, setIsTemplateNameModalOpen] = useState(false);
   const [templateNameInput, setTemplateNameInput] = useState("");
+  const [publishState, setPublishState] = useState<PublishState>({
+    profile: "legacy",
+    isPublishing: false,
+  });
   
   const {
     createTextNode,
@@ -290,6 +307,45 @@ function App() {
     }
   };
 
+  const handlePublishForZepQuiz = async () => {
+    if (nodeCount === 0) {
+      showToast("게시할 노드가 없습니다.", "warning");
+      return;
+    }
+
+    const { syncFromEditor, localizationData } = useLocalizationStore.getState();
+    syncFromEditor();
+    const latestLocalizationData = useLocalizationStore.getState().localizationData || localizationData;
+    const templateKey = normalizeTemplateKey(templateName || "untitled_project");
+
+    setPublishState((prev) => ({ ...prev, isPublishing: true, error: undefined }));
+
+    try {
+      const result = await publishForZepQuiz({
+        templateName: templateName || "Untitled Project",
+        templateKey,
+        profile: publishState.profile,
+        nodes,
+        localizationData: latestLocalizationData,
+      });
+
+      setPublishState((prev) => ({
+        ...prev,
+        isPublishing: false,
+        result,
+      }));
+      showToast("ZEP Quiz artifact가 게시되었습니다.", "success");
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "알 수 없는 오류";
+      setPublishState((prev) => ({
+        ...prev,
+        isPublishing: false,
+        error: message,
+      }));
+      showToast(`게시 실패: ${message}`, "warning");
+    }
+  };
+
   // CSV 내보내기는 Localization 탭에서 제공
 
   // Import 핸들러
@@ -390,6 +446,27 @@ function App() {
             </div>
             
             <div className="flex items-center space-x-2">
+              <select
+                value={publishState.profile}
+                onChange={(event) =>
+                  setPublishState((prev) => ({
+                    ...prev,
+                    profile: event.target.value as ZepQuizPublishProfile,
+                  }))
+                }
+                className="px-2 py-1 text-xs bg-white text-gray-700 border border-gray-200 rounded"
+                title="ZEP Quiz publish profile">
+                <option value="legacy">Legacy</option>
+                <option value="v3-canary">V3 Canary</option>
+              </select>
+              <button
+                onClick={handlePublishForZepQuiz}
+                disabled={publishState.isPublishing}
+                className="sw-btn flex items-center gap-1.5"
+                title="Publish for ZEP Quiz">
+                <ShareIcon className="w-4 h-4" />
+                {publishState.isPublishing ? "게시 중" : "ZEP 게시"}
+              </button>
               <button
                 onClick={handleExportJSON}
                 className="sw-btn sw-btn--primary flex items-center gap-1.5">
@@ -419,6 +496,37 @@ function App() {
             <span className="text-sm text-gray-600">MVP v0.1.0</span>
           </div>
         </div>
+        {(publishState.result || publishState.error) && (
+          <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-gray-600">
+            {publishState.result && (
+              <>
+                <span className="font-medium text-gray-800">templateKey: {publishState.result.templateKey}</span>
+                <span>version: {publishState.result.version}</span>
+                <a className="text-[var(--sw-color-primary)] hover:underline" href={publishState.result.legacyUrl} target="_blank" rel="noreferrer">
+                  legacy JSON
+                </a>
+                {publishState.profile === "v3-canary" && publishState.result.v3Url && (
+                  <a className="text-[var(--sw-color-primary)] hover:underline" href={publishState.result.v3Url} target="_blank" rel="noreferrer">
+                    v3 canary
+                  </a>
+                )}
+                <a className="text-[var(--sw-color-primary)] hover:underline" href={publishState.result.manifestUrl} target="_blank" rel="noreferrer">
+                  manifest
+                </a>
+                {publishState.result.compatibility.warnings.length > 0 && (
+                  <span className="text-yellow-700">
+                    warnings: {publishState.result.compatibility.warnings.length} ·{" "}
+                    {publishState.result.compatibility.warnings
+                      .slice(0, 3)
+                      .map((warning) => `${warning.nodeKey}${warning.field ? `.${warning.field}` : ""}`)
+                      .join(", ")}
+                  </span>
+                )}
+              </>
+            )}
+            {publishState.error && <span className="text-red-600">publish error: {publishState.error}</span>}
+          </div>
+        )}
       </header>
 
       {/* Main Content */}

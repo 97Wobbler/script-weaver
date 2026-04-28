@@ -77,7 +77,7 @@ tasks:
     name: script-weaver editor publish and planner handoff
     blocked_by: [T02]
     human_gate: null
-    done: false
+    done: true
     category: feat
     repo: script-weaver
     estimated_size: M

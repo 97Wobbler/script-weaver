@@ -13,7 +13,7 @@ status_definitions:
 
 overall:
   status: in_progress
-  current_phase: phase-1-legacy-artifact-server-mvp
+  current_phase: phase-2-server-source-of-truth-hardening
   notes:
     - Master plan promoted from report to implementation planning document.
     - Progress tracker created so future agents update this YAML at task completion.
@@ -49,7 +49,8 @@ phases:
 
   phase-1-legacy-artifact-server-mvp:
     title: Legacy Artifact Server MVP
-    status: in_progress
+    status: done
+    completed_at: "2026-04-28"
     success_criteria:
       - script-weaver can generate templateKey-specific legacy JSON.
       - script-weaver server exposes GET /api/zep-quiz/dialogues/{templateKey}.json.
@@ -115,9 +116,17 @@ phases:
           - npm run test:server
       script_weaver_publish_button:
         repo: script-weaver
-        status: not_started
+        status: done
         implementation_time: "1h"
         validation_time: "2h"
+        completed_at: "2026-04-28"
+        notes:
+          - Added ZEP publish control with Legacy and V3 Canary profile selection.
+          - Publish result shows templateKey, version, legacy URL, v3 canary URL, manifest URL, and compatibility warning summary.
+        evidence:
+          - src/App.tsx
+          - src/utils/zepQuizPublishClient.ts
+          - npm run build
       resources_script_weaver_sync_script:
         repo: zep-script-resources
         status: done
@@ -155,7 +164,7 @@ phases:
 
   phase-2-server-source-of-truth-hardening:
     title: Server Source of Truth Hardening
-    status: not_started
+    status: in_progress
     items:
       script_weaver_project_version_model:
         repo: script-weaver
@@ -207,9 +216,14 @@ phases:
           - tests/unit/ZEP-QUIZ-PUBLISH-SERVER.test.ts
       script_weaver_planner_handoff_view:
         repo: script-weaver
-        status: not_started
+        status: done
         implementation_time: "1h"
         validation_time: "2h"
+        completed_at: "2026-04-28"
+        notes:
+          - Header publish panel exposes templateKey, publish status, artifact URLs, and unsupported warning summary.
+        evidence:
+          - src/App.tsx
       resources_manifest_based_sync:
         repo: zep-script-resources
         status: not_started
@@ -323,19 +337,37 @@ phases:
         validation_time: "4h"
       script_weaver_legacy_and_v3_profiles:
         repo: script-weaver
-        status: not_started
+        status: done
         implementation_time: "1h"
         validation_time: "2h"
+        completed_at: "2026-04-28"
+        notes:
+          - Added Legacy and V3 Canary publish profile selection in the editor publish control.
+        evidence:
+          - src/App.tsx
+          - src/utils/zepQuizPublishClient.ts
       script_weaver_event_condition_guardrails:
         repo: script-weaver
-        status: not_started
+        status: done
         implementation_time: "1h"
         validation_time: "2h"
+        completed_at: "2026-04-28"
+        notes:
+          - Publish compatibility errors now cover missing router fallback, empty router conditions, missing router targets, and unconnected event nodes.
+        evidence:
+          - server/compatibility.ts
+          - tests/unit/ZEP-QUIZ-PUBLISH-SERVER.test.ts
       script_weaver_canary_publish_flag:
         repo: script-weaver
-        status: not_started
+        status: done
         implementation_time: "0.5h"
         validation_time: "1h"
+        completed_at: "2026-04-28"
+        notes:
+          - V3 Canary publish profile sends canary publish intent to the publish API and exposes the v3 artifact URL.
+        evidence:
+          - src/utils/zepQuizPublishClient.ts
+          - src/App.tsx
       resources_v3_canary_mirror:
         repo: zep-script-resources
         status: not_started
@@ -348,6 +380,20 @@ phases:
         validation_time: "0.5h"
 
 activity_log:
+  - date: "2026-04-28"
+    actor: codex
+    summary: Added editor-side ZEP Quiz publish control, planner handoff summary, profiles, canary flag, and guardrails.
+    changed_items:
+      - phase-1-legacy-artifact-server-mvp.script_weaver_publish_button
+      - phase-2-server-source-of-truth-hardening.script_weaver_planner_handoff_view
+      - phase-4-latest-schema-enablement.script_weaver_legacy_and_v3_profiles
+      - phase-4-latest-schema-enablement.script_weaver_event_condition_guardrails
+      - phase-4-latest-schema-enablement.script_weaver_canary_publish_flag
+    evidence:
+      - npm run test:server
+      - npm run server:check
+      - npm run build
+      - npx eslint src/App.tsx src/utils/zepQuizPublishClient.ts server/**/*.ts tests/unit/ZEP-QUIZ-PUBLISH-SERVER.test.ts
   - date: "2026-04-28"
     actor: codex
     summary: Added zep-script-resources thin mirror script for Script Weaver legacy JSON.
