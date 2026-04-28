@@ -1,0 +1,271 @@
+meta:
+  created: "2026-04-28"
+  spec_source: "User request: run autorun for ZEP Quiz Script Weaver Phase 1 remaining through Phase 4 across script-weaver, zep-script-resources, and zep-quiz-script"
+  as_is: |
+    `script-weaver` is on `feat/script-weaver` and already has the Phase 1 legacy exporter plus unit fixtures. It has no server, publish API, manifest, compatibility API, dual publish workflow, or editor publish button. `zep-script-resources` is on `feat/script-weaver` and still mirrors dialogue data through the Google Sheets `scripts/exportDialogueData.js` path; it has no Script Weaver sync script, manifest sync, batch sync, smoke validation, v3 canary mirror, or rollback notes. `zep-quiz-script` is on `feat/script-weaver`; dialogue runtime is still legacy `{ content, metadata }` only, with `DialogueLoader` hardcoding the CDN base URL and `DialogueWidgetManager` directly reading `Dialogues[templateKey][sceneKey][nodeKey]`.
+  to_be: |
+    Script Weaver acts as the source-of-truth publisher for legacy and v3 dialogue artifacts. zep-script-resources mirrors published artifacts as a thin CDN data repo without schema transformation. zep-quiz-script keeps legacy behavior while gaining a repository/runtime/dispatcher boundary and a canary-capable v3 normalize/execution path for scene starts, end nodes, event nodes, condition routers, and input presentation metadata.
+  human_gate_values:
+    null: AI 단독 진행
+    approve: AI 산출물 생성 후 인간 승인 대기
+    execute: 인간 직접 수행 (AI는 준비물만)
+  principles:
+    - "Do not revert user changes in any repo."
+    - "Keep zep-script-resources as a thin mirror; do not add graph transformation or business validation there."
+    - "Maintain existing zep-quiz-script showScript(player, templateKey, sceneKey, nodeKey?) API."
+    - "Update script-weaver docs/03-implementation/zep-quiz-script-weaver-progress.yaml whenever a master-plan item changes state."
+    - "Use one commit per completed task in the repo or repos touched by that task; stage explicit paths only."
+  repos:
+    script-weaver: "/Users/whchoi/Projects/2-work-lab/script-weaver"
+    zep-script-resources: "/Users/whchoi/Projects/1-work/zep-script-resources"
+    zep-quiz-script: "/Users/whchoi/Projects/1-work/zep-quiz-script"
+
+tasks:
+  - id: T01
+    name: script-weaver minimal publish server
+    blocked_by: []
+    human_gate: null
+    done: false
+    category: feat
+    repo: script-weaver
+    estimated_size: M
+    spec: |
+      In `/Users/whchoi/Projects/2-work-lab/script-weaver`, add a minimal Node server under `server/`.
+      - Provide a file-backed project/artifact store suitable for local development.
+      - Add `POST /api/projects/{projectId}/publish`.
+      - Add `GET /api/zep-quiz/dialogues/{templateKey}.json`.
+      - Add `GET /api/zep-quiz/dialogues/{templateKey}/versions/{version}.json`.
+      - Use the existing `exportToZepQuizLegacyJSON` output for legacy artifact generation.
+      - Do not add auth/permissions.
+      - Add npm scripts needed to run/test this server.
+      - Update progress YAML items for `script_weaver_minimal_server` and `script_weaver_publish_artifact_api`.
+    output:
+      - server/
+      - package.json
+      - docs/03-implementation/zep-quiz-script-weaver-progress.yaml
+    verify_checks:
+      - "Repeated publish for one templateKey creates distinct versions and keeps latest read stable."
+      - "Missing templateKey returns 404."
+      - "Published legacy artifact has content and metadata.localizeKeys."
+
+  - id: T02
+    name: script-weaver manifest and compatibility hardening
+    blocked_by: [T01]
+    human_gate: null
+    done: false
+    category: feat
+    repo: script-weaver
+    estimated_size: M
+    spec: |
+      Extend the Script Weaver publish server with source-of-truth hardening.
+      - Introduce a durable project/version model containing projectId, templateKey, draft project JSON, publishedVersions, legacyArtifact, v3Artifact, createdAt, publishedAt.
+      - Generate a publish manifest containing templateKey, version, legacyUrl, v3Url, sha256 values, and publishedAt.
+      - Add compatibility reporting before publish with errors for missing scene starts or impossible legacy export, and warnings for condition-router degrade, onShow unsupported, metadata unused, and input presentation fields ignored by legacy.
+      - Add import/round-trip support for existing legacy JSON where feasible without overbuilding UI.
+      - Update progress YAML Phase 2 script-weaver items that are completed or partially completed.
+    output:
+      - server/
+      - src/utils/importExport.ts
+      - tests/
+      - docs/03-implementation/zep-quiz-script-weaver-progress.yaml
+    verify_checks:
+      - "Manifest exposes both legacy and v3 artifact URLs and sha256 hashes."
+      - "Compatibility report distinguishes errors from warnings."
+      - "Legacy import/export fixture round-trips content shape for existing sample JSON."
+
+  - id: T03
+    name: script-weaver editor publish and planner handoff
+    blocked_by: [T02]
+    human_gate: null
+    done: false
+    category: feat
+    repo: script-weaver
+    estimated_size: M
+    spec: |
+      Wire the editor to the publish server with a small planner-facing UI.
+      - Add a `Publish for ZEP Quiz` control near the existing save/open actions.
+      - Show latest artifact URL, publish status, templateKey, scene list, and unsupported feature warnings.
+      - Add Legacy and V3 Canary publish profiles, event/condition guardrails, and a canary publish flag.
+      - Keep release workflow minimal; do not implement auth or multi-environment approvals.
+      - Update progress YAML Phase 1/2/4 script-weaver UI/profile/guardrail/canary items.
+    output:
+      - src/App.tsx
+      - src/components/
+      - src/store/
+      - docs/03-implementation/zep-quiz-script-weaver-progress.yaml
+    verify_checks:
+      - "Editor can call local publish API and display returned URLs."
+      - "Unsupported feature warnings are visible before or after publish."
+      - "Legacy and V3 Canary profiles produce distinct publish intent."
+
+  - id: T04
+    name: zep-script-resources thin legacy mirror
+    blocked_by: [T01]
+    human_gate: null
+    done: false
+    category: feat
+    repo: zep-script-resources
+    estimated_size: S
+    spec: |
+      In `/Users/whchoi/Projects/1-work/zep-script-resources`, add the Phase 1 thin mirror path.
+      - Add `scripts/syncDialogueFromScriptWeaver.js`.
+      - Inputs: `SCRIPT_WEAVER_BASE_URL` and templateKey CLI argument.
+      - Fetch `/api/zep-quiz/dialogues/{templateKey}.json`.
+      - Verify only that the response is JSON with `content` and `metadata.localizeKeys`.
+      - Write the response unchanged to `res/dialogues/{templateKey}.json`.
+      - Mark the existing Google Sheets export script as legacy fallback via comments/README/package scripts.
+      - Do not add graph/schema transformation.
+    output:
+      - scripts/syncDialogueFromScriptWeaver.js
+      - package.json
+      - README.md
+    verify_checks:
+      - "Script rejects responses missing content or metadata.localizeKeys."
+      - "Script writes exact JSON shape to res/dialogues/{templateKey}.json."
+      - "Google Sheets path remains available as legacy fallback."
+
+  - id: T05
+    name: zep-script-resources manifest batch smoke and rollback
+    blocked_by: [T02, T04]
+    human_gate: null
+    done: false
+    category: feat
+    repo: zep-script-resources
+    estimated_size: M
+    spec: |
+      Extend resources mirror support while keeping the repo thin.
+      - Add manifest-based sync that downloads artifact URLs from Script Weaver manifest and stores them unchanged.
+      - Add batch sync for a simple list of templateKeys.
+      - Add CI/package smoke validation that committed JSON files parse and have expected top-level shape only.
+      - Add decision docs that legacy JSON is the default mirror and v3 mirror is canary-only.
+      - Add `res/dialogues-v3/{templateKey}.json` support for v3 canary artifacts without transforming them.
+      - Add rollback notes.
+    output:
+      - scripts/
+      - package.json
+      - README.md
+      - res/dialogues-v3/
+    verify_checks:
+      - "Manifest sync stores server artifacts unchanged."
+      - "Batch sync uses a simple templateKey list."
+      - "Smoke validation avoids graph interpretation."
+
+  - id: T06
+    name: zep-quiz-script loader fixtures and CDN override
+    blocked_by: [T04]
+    human_gate: null
+    done: false
+    category: test
+    repo: zep-quiz-script
+    estimated_size: S
+    spec: |
+      In `/Users/whchoi/Projects/1-work/zep-quiz-script`, create baseline coverage and minimal config needed before runtime refactors.
+      - Add a legacy `{ content, metadata }` fixture for DialogueLoader/normalization.
+      - Add a safe CDN base URL override for dev/staging without changing production default.
+      - Fix or document the current load-callback behavior if `loadDialogues` is called while the same template is already loading.
+      - Keep external `showScript` API unchanged.
+    output:
+      - ZEP_QUIZ_ORIGINAL/libs/dialogue/
+      - ZEP_QUIZ_ORIGINAL/package.json
+      - ZEP_QUIZ_ORIGINAL/widgets/test/
+    verify_checks:
+      - "Default CDN base URL remains https://cdn-static-script.zep.us/dialogues."
+      - "Dev/staging override can be set without monkey patching private static fields."
+      - "Legacy fixture locks current content/metadata shape."
+
+  - id: T07
+    name: zep-quiz-script repository and schema normalize reader
+    blocked_by: [T06]
+    human_gate: null
+    done: false
+    category: feat
+    repo: zep-quiz-script
+    estimated_size: M
+    spec: |
+      Introduce a dialogue repository and schema detection/normalization layer.
+      - Add `DialogueRepository` to own template storage, scene start node lookup, and node lookup.
+      - Support legacy `{ content, metadata }`.
+      - Detect v3 artifacts using `{ version, scenes, nodes }` or `{ scenes, nodes }`.
+      - Normalize v3 scene starts using `scenes[sceneKey].startNodeKey`.
+      - Keep `Dialogues` compatibility or provide an adapter so existing callers do not break.
+    output:
+      - ZEP_QUIZ_ORIGINAL/libs/dialogue/Dialogues.ts
+      - ZEP_QUIZ_ORIGINAL/libs/dialogue/DialogueLoader.ts
+      - ZEP_QUIZ_ORIGINAL/libs/dialogue/DialogueRepository.ts
+    verify_checks:
+      - "Legacy JSON lookup behavior is unchanged."
+      - "v3 normalized lookup can resolve scene start and node by key."
+      - "showScript external API remains unchanged."
+
+  - id: T08
+    name: zep-quiz-script runtime dispatcher foundation
+    blocked_by: [T07]
+    human_gate: null
+    done: false
+    category: refactor
+    repo: zep-quiz-script
+    estimated_size: M
+    spec: |
+      Split DialogueWidgetManager internals into runtime and event-dispatch boundaries.
+      - Add `DialogueRuntime` for player dialogue state and next/select/submit/skip progression.
+      - Add `EventDispatcher` wrapping existing `DialogueCallback` calls.
+      - Preserve existing behavior: text next, choice select, input submit callback-only, skip callback, missing node hides widget.
+      - Add legacy behavior regression tests or fixtures around these cases.
+    output:
+      - ZEP_QUIZ_ORIGINAL/libs/dialogue/DialogueManager.ts
+      - ZEP_QUIZ_ORIGINAL/libs/dialogue/DialogueRuntime.ts
+      - ZEP_QUIZ_ORIGINAL/libs/dialogue/EventDispatcher.ts
+      - ZEP_QUIZ_ORIGINAL/libs/dialogue/
+    verify_checks:
+      - "onEnter/onExit/onSelect/onSubmit/onSkip still call DialogueCallback."
+      - "Missing node behavior still hides widget."
+      - "Input submit does not auto-next unless explicitly supported later."
+
+  - id: T09
+    name: zep-quiz-script v3 node execution
+    blocked_by: [T08]
+    human_gate: null
+    done: false
+    category: feat
+    repo: zep-quiz-script
+    estimated_size: M
+    spec: |
+      Enable latest Script Weaver schema execution for canary artifacts.
+      - Add end node execution: hide widget.
+      - Add event node execution: dispatch callback then move to child/next node.
+      - Add condition-router execution via resolver/callback policy, with tested fallback branch behavior.
+      - Add input presentation metadata support in the widget/runtime for placeholder, maxLength, and pattern.
+      - Maintain legacy fallback.
+    output:
+      - ZEP_QUIZ_ORIGINAL/libs/dialogue/
+      - ZEP_QUIZ_ORIGINAL/widgets/src/common/dialogue/main.ts
+      - ZEP_QUIZ_ORIGINAL/widgets/test/
+    verify_checks:
+      - "end nodes close dialogue."
+      - "event nodes dispatch and continue according to policy."
+      - "condition-router fallback behavior is explicit and tested."
+      - "input placeholder/maxLength/pattern reach the widget."
+
+  - id: T10
+    name: canary rollout package and progress closure
+    blocked_by: [T03, T05, T09]
+    human_gate: approve
+    done: false
+    category: docs
+    repo: multi
+    estimated_size: S
+    spec: |
+      Prepare the canary rollout package after implementation is ready.
+      - Select or confirm one low-risk templateKey for v3 canary rollout.
+      - Publish both legacy stable and v3 canary artifacts from Script Weaver.
+      - Mirror legacy and canary artifacts through zep-script-resources.
+      - Document rollback to legacy artifact.
+      - Update Script Weaver progress YAML through Phase 4 item statuses.
+      This task requires approval because the actual canary template selection affects runtime behavior.
+    output:
+      - docs/03-implementation/zep-quiz-script-weaver-progress.yaml
+      - /Users/whchoi/Projects/1-work/zep-script-resources/README.md
+      - /Users/whchoi/Projects/1-work/zep-quiz-script/ZEP_QUIZ_ORIGINAL/docs/
+    verify_checks:
+      - "Canary templateKey is explicit."
+      - "Rollback path is documented and does not require code changes."
