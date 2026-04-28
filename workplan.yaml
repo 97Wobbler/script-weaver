@@ -225,7 +225,7 @@ tasks:
     name: zep-quiz-script v3 node execution
     blocked_by: [T08]
     human_gate: null
-    done: false
+    done: true
     category: feat
     repo: zep-quiz-script
     estimated_size: M

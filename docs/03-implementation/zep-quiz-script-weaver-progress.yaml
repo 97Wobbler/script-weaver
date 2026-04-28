@@ -400,29 +400,59 @@ phases:
           - repository normalize smoke
       zep_quiz_end_node_executor:
         repo: zep-quiz-script
-        status: not_started
+        status: done
         implementation_time: "0.5h"
         validation_time: "1h"
+        completed_at: "2026-04-28"
+        notes:
+          - v3 end nodes are normalized into runtime nodes and hide the dialogue widget.
+        evidence:
+          - /Users/whchoi/Projects/1-work/zep-quiz-script/ZEP_QUIZ_ORIGINAL/libs/dialogue/DialogueRuntime.ts
+          - zep-quiz-script commit 0396361a
+          - v3 runtime smoke
       zep_quiz_event_node_execution:
         repo: zep-quiz-script
-        status: not_started
+        status: done
         implementation_time: "1h"
         validation_time: "2h"
+        completed_at: "2026-04-28"
+        notes:
+          - v3 event nodes dispatch DialogueCallback by eventKey and continue to childNodeKey when present.
+        evidence:
+          - /Users/whchoi/Projects/1-work/zep-quiz-script/ZEP_QUIZ_ORIGINAL/libs/dialogue/DialogueRepository.ts
+          - /Users/whchoi/Projects/1-work/zep-quiz-script/ZEP_QUIZ_ORIGINAL/libs/dialogue/DialogueRuntime.ts
+          - v3 runtime smoke
       zep_quiz_condition_router_execution:
         repo: zep-quiz-script
-        status: not_started
+        status: done
         implementation_time: "1.5h"
         validation_time: "3h"
+        completed_at: "2026-04-28"
+        notes:
+          - v3 condition-router nodes resolve condition keys through EventDispatcher callbacks and use defaultNextTarget as fallback.
+        evidence:
+          - /Users/whchoi/Projects/1-work/zep-quiz-script/ZEP_QUIZ_ORIGINAL/libs/dialogue/DialogueRuntime.ts
+          - /Users/whchoi/Projects/1-work/zep-quiz-script/ZEP_QUIZ_ORIGINAL/libs/dialogue/EventDispatcher.ts
+          - v3 runtime smoke
       zep_quiz_input_metadata_widget_support:
         repo: zep-quiz-script
-        status: not_started
+        status: done
         implementation_time: "1h"
         validation_time: "2h"
+        completed_at: "2026-04-28"
+        notes:
+          - v3 input placeholder, maxLength, and pattern are normalized and sent to the dialogue widget input element.
+        evidence:
+          - /Users/whchoi/Projects/1-work/zep-quiz-script/ZEP_QUIZ_ORIGINAL/libs/dialogue/DialogueRepository.ts
+          - /Users/whchoi/Projects/1-work/zep-quiz-script/ZEP_QUIZ_ORIGINAL/widgets/src/common/dialogue/main.ts
+          - pnpm exec tsc --noEmit -p widgets/tsconfig.json
       zep_quiz_canary_template_rollout:
         repo: zep-quiz-script
-        status: not_started
+        status: blocked
         implementation_time: "1h"
         validation_time: "4h"
+        notes:
+          - Waiting for human approval of the low-risk canary templateKey and rollout target.
       script_weaver_legacy_and_v3_profiles:
         repo: script-weaver
         status: done
@@ -480,6 +510,27 @@ phases:
           - /Users/whchoi/Projects/1-work/zep-script-resources/README.md
 
 activity_log:
+  - date: "2026-04-28"
+    actor: codex
+    summary: Enabled zep-quiz-script runtime execution for normalized Script Weaver v3 end, event, condition-router, and input metadata nodes.
+    changed_items:
+      - phase-4-latest-schema-enablement.zep_quiz_end_node_executor
+      - phase-4-latest-schema-enablement.zep_quiz_event_node_execution
+      - phase-4-latest-schema-enablement.zep_quiz_condition_router_execution
+      - phase-4-latest-schema-enablement.zep_quiz_input_metadata_widget_support
+    evidence:
+      - zep-quiz-script commit 0396361a
+      - pnpm exec tsc --noEmit -p tsconfig.json
+      - pnpm exec tsc --noEmit -p widgets/tsconfig.json
+      - pnpm exec prettier --check libs/dialogue/Dialogues.ts libs/dialogue/DialogueRepository.ts libs/dialogue/DialogueManager.ts libs/dialogue/DialogueRuntime.ts libs/dialogue/EventDispatcher.ts libs/dialogue/__fixtures__/v3TemplateDialogueData.fixture.ts widgets/src/common/dialogue/main.ts
+      - v3 runtime smoke
+  - date: "2026-04-28"
+    actor: codex
+    summary: Left canary rollout blocked at the planned human approval gate until a templateKey and rollout target are confirmed.
+    changed_items:
+      - phase-4-latest-schema-enablement.zep_quiz_canary_template_rollout
+    evidence:
+      - workplan.yaml T10 human_gate: approve
   - date: "2026-04-28"
     actor: codex
     summary: Split zep-quiz-script dialogue progression into DialogueRuntime and EventDispatcher while keeping manager behavior stable.
