@@ -25,7 +25,7 @@ tasks:
     name: script-weaver minimal publish server
     blocked_by: []
     human_gate: null
-    done: false
+    done: true
     category: feat
     repo: script-weaver
     estimated_size: M

@@ -84,14 +84,35 @@ phases:
           - npx vitest run tests/unit/ZEP-QUIZ-LEGACY-EXPORT.test.ts
       script_weaver_minimal_server:
         repo: script-weaver
-        status: not_started
+        status: done
         implementation_time: "1.5h"
         validation_time: "2h"
+        completed_at: "2026-04-28"
+        notes:
+          - Added a minimal file-backed Node publish server under server/.
+          - Added local server scripts and Node typecheck configuration.
+        evidence:
+          - server/
+          - package.json
+          - tsconfig.server.json
+          - npm run test:server
+          - npm run server:check
+          - npm run build
       script_weaver_publish_artifact_api:
         repo: script-weaver
-        status: not_started
+        status: done
         implementation_time: "1h"
         validation_time: "2h"
+        completed_at: "2026-04-28"
+        notes:
+          - Added POST /api/projects/{projectId}/publish.
+          - Added GET /api/zep-quiz/dialogues/{templateKey}.json and versioned legacy artifact reads.
+          - Repeated publish and missing template behavior are covered by unit tests.
+        evidence:
+          - server/httpServer.ts
+          - server/publishService.ts
+          - tests/unit/ZEP-QUIZ-PUBLISH-SERVER.test.ts
+          - npm run test:server
       script_weaver_publish_button:
         repo: script-weaver
         status: not_started
@@ -274,6 +295,17 @@ phases:
         validation_time: "0.5h"
 
 activity_log:
+  - date: "2026-04-28"
+    actor: codex
+    summary: Added minimal script-weaver publish/read server API for ZEP Quiz legacy artifacts.
+    changed_items:
+      - phase-1-legacy-artifact-server-mvp.script_weaver_minimal_server
+      - phase-1-legacy-artifact-server-mvp.script_weaver_publish_artifact_api
+    evidence:
+      - npm run test:server
+      - npm run server:check
+      - npm run build
+      - npx eslint server/**/*.ts tests/unit/ZEP-QUIZ-PUBLISH-SERVER.test.ts
   - date: "2026-04-28"
     actor: codex
     summary: Implemented script-weaver legacy ZEP Quiz JSON exporter and unit fixtures.

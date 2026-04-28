@@ -40,3 +40,6 @@ playwright/.auth/
 
 # Vitest
 .vitest/
+
+# Script Weaver local publish server data
+.script-weaver-data/
